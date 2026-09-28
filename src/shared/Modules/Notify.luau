@@ -6,9 +6,10 @@
 	for RemoteConfig.Notifications.Notify itself. The client half lives in
 	NotificationController.luau, which stacks one independent toast per fire.
 
-	`kind` is "error" | "success" | "info" - it picks both the gradient and
-	the SoundService.SFX sound on the client, so anything else falls back to
-	"info" there.
+	`kind` is "error" | "success" | "info" | "count" - it picks both the
+	gradient and the SoundService.SFX sound on the client, so anything else
+	falls back to "info" there. "count" is Info-colored but plays
+	CountdownBeep (the night countdown uses it).
 
 	Lives in src/shared/Modules (not the server tree) only because that's the
 	folder both bootstraps auto-require - the whole API is server-only and

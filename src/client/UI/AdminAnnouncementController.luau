@@ -3,8 +3,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local UIRef = require(script.Parent.UIRef)
 
-local LocalPlayer = Players.LocalPlayer
 
 local HOLD_TIME = 6
 local FADE_IN_TIME = .3
@@ -53,8 +53,7 @@ local function tweenFadeTargets(fadeTargets, tweenInfo, showing: boolean)
 end
 
 function AdminAnnouncementController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local mainGui = playerGui:WaitForChild("Main")
+	local mainGui = UIRef.Main()
 	local template = mainGui:WaitForChild("Frames"):WaitForChild("AdminAnnouncementTemplate")
 
 	Net:Connect("AdminAnnouncement", function(playerName: string, userId: number, message: string)

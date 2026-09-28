@@ -6,7 +6,9 @@
 	marker, purely client-side - this Instance only ever exists in the local
 	player's own Instance tree, never replicated or visible to anyone else
 	(same convention as TreadmillController's UpgradeTreadmillSign). Wires
-	its button to fire the base-upgrade remote and refreshes the price/level
+	its button (the SurfaceGui lives on the sign's Anchor part) to fire the
+	base-upgrade remote, hangs the "you can afford this" "!" off that same
+	Anchor through AffordNoticeController, and refreshes the price/level
 	text whenever PlayerData.BaseLevel changes. The base model itself needs
 	no client handling here - PlotBaseSpawner.SpawnBase respawns a real,
 	server-owned Workspace model that replicates to everyone automatically.
@@ -18,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 --//Configs
+local AffordabilityConfig = require(ReplicatedStorage.Shared.Configs.AffordabilityConfig)
 local BaseUpgradesConfig = require(ReplicatedStorage.Shared.Configs.BaseUpgradesConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
@@ -25,6 +28,10 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+
+--//Controllers
+local AffordNoticeController = require(script.Parent.Parent.UI.AffordNoticeController)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 local BaseModels = ReplicatedStorage.Shared.Assets.BaseModels
 
@@ -79,7 +86,8 @@ local function SpawnUpgradeSignSetup(plotFolder: Instance)
 	upgradeSign:PivotTo((markers:WaitForChild("UpgradeBaseSignCFrame") :: BasePart).CFrame)
 	upgradeSign.Parent = container
 
-	local frame = upgradeSign.GuiHolder.SurfaceGui.Frame
+	local signAnchor = upgradeSign.Anchor :: BasePart
+	local frame = signAnchor.SurfaceGui.Frame
 	local upgradeButton = frame.UpgradeButton :: TextButton
 	upgradeSignGui = {
 		Price = upgradeButton.UpgradePrice :: TextLabel,
@@ -88,6 +96,9 @@ local function SpawnUpgradeSignSetup(plotFolder: Instance)
 	upgradeButton.Activated:Connect(function()
 		Net:RemoteEvent(RemoteConfig.Base.RequestUpgrade.Name):FireServer()
 	end)
+	-- Goes away with the sign (it's parented under the Anchor), so ClearSetup
+	-- needs nothing extra.
+	AffordNoticeController.Attach(signAnchor, { "BaseUpgrade" }, AffordabilityConfig.NOTICE_SIZE_PLOT_SIGN)
 
 	RefreshSignText(localPlayer.PlayerData.BaseLevel.Value)
 end
@@ -108,8 +119,7 @@ local function SetupPlot(plotFolder: Instance)
 end
 
 function PlotUpgradeController.Start()
-	local playerData = localPlayer:WaitForChild("PlayerData")
-	local baseLevelValue = playerData:WaitForChild("BaseLevel") :: NumberValue
+	local baseLevelValue = PlayerDataClient.Await("BaseLevel") :: NumberValue
 
 	baseLevelValue:GetPropertyChangedSignal("Value"):Connect(function()
 		RefreshSignText(baseLevelValue.Value)

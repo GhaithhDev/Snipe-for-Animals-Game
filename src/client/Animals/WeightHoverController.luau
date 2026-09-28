@@ -25,6 +25,7 @@ local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
 --//Packages
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 local localPlayer = Players.LocalPlayer
 
@@ -192,8 +193,7 @@ local function ListenToPlot(plotFolder: Instance)
 end
 
 function WeightHoverController.Start()
-	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	weightFrame = playerGui:WaitForChild("Main"):WaitForChild("WeightFrame") :: Frame
+	weightFrame = UIRef.Await({ "Main", "WeightFrame" }) :: Frame
 	weightLabel = weightFrame:WaitForChild("Weight") :: TextLabel
 	weightStroke = weightLabel:WaitForChild("UIStroke") :: UIStroke
 

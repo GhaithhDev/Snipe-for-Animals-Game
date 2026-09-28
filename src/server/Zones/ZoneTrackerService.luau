@@ -18,6 +18,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Services
+local FunnelAnalytics = require(ServerScriptService.Server.Analytics.FunnelAnalytics)
 local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
@@ -37,23 +38,31 @@ local function GetZone(rootPart: BasePart, borderZ: number): string
 	return ZoneConfig.Zones.Bases
 end
 
--- claims whatever egg the rig is carrying (if any) into the player's
--- inventory instead of it staying carried/dropped
+-- claims whatever eggs the rig is carrying (if any) into the player's
+-- inventory instead of them staying carried/dropped. A full load is one run,
+-- so it gets one toast, one flash and one confetti rather than five of each.
 local function ClaimCarriedEggIfAny(player: Player, rig: Model)
-	local egg = CarryEggsService.ClaimCarriedEgg(rig)
-	if not egg then
+	local eggs = CarryEggsService.ClaimCarriedEggs(rig)
+	if #eggs == 0 then
 		return
 	end
 
-	local eggName = egg:GetAttribute("EggName") or egg.Name
-	local eggScale = egg:GetAttribute("EggScale") or 1
-	egg:Destroy()
+	local firstName
+	for _, egg in eggs do
+		local eggName = egg:GetAttribute("EggName") or egg.Name
+		local eggScale = egg:GetAttribute("EggScale") or 1
+		FunnelAnalytics.LogEggStolen(player, egg:GetAttribute("Area"))
+		egg:Destroy()
 
-	InventoryService.GrantEgg(player, eggName, eggScale)
-	-- The world model vanishes the instant they cross the border, so without
-	-- this the reward for a whole run is a Tool quietly appearing in the
+		firstName = firstName or eggName
+		InventoryService.GrantEgg(player, eggName, eggScale)
+	end
+
+	-- The world models vanish the instant they cross the border, so without
+	-- this the reward for a whole run is a few Tools quietly appearing in the
 	-- backpack.
-	Notify.Send(player, "success", `Secured a {eggName}!`)
+	local message = if #eggs == 1 then `Secured a {firstName}!` else `Secured {#eggs} eggs!`
+	Notify.Send(player, "success", message)
 	Net:RemoteEvent(RemoteConfig.UIEffects.FlashScreen.Name):FireClient(player, "Green")
 	Net:RemoteEvent(RemoteConfig.Notifications.Confetti.Name):FireClient(player)
 	TutorialService.CompleteSection(player, "Escape")

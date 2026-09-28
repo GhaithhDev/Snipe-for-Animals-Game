@@ -1,9 +1,9 @@
 --[[
 	GlobalLeaderboardService
 
-	Populates the two world signboards under Workspace.Functional.GlobalLeaderboards
-	directly (they're Workspace instances, not per-player StarterGui, so normal
-	replication shows the result to everyone - no remotes/client controller needed).
+	Populates the world signboards under Workspace.Functional.LeaderBoards directly
+	(they're Workspace instances, not per-player StarterGui, so normal replication
+	shows the result to everyone - no remotes/client controller needed).
 
 	Cross-server ranking uses DataStoreService:GetOrderedDataStore, one store per
 	stat. Writes are rate-limit-safe: a periodic sync loop pushes each connected
@@ -12,8 +12,8 @@
 	separate, longer-interval loop re-fetches top N and repopulates the boards.
 
 	Stats are stored as BigNumber ordered keys (BigNumber.ToOrderedKey), since an
-	OrderedDataStore only takes integers and Cash is a BigNumber table - the board
-	rows decode the key back with BigNumber.FromOrderedKey for display.
+	OrderedDataStore only takes integers and a stat may be a BigNumber table - the
+	board rows decode the key back with BigNumber.FromOrderedKey for display.
 ]]
 
 local Players = game:GetService("Players")
@@ -25,16 +25,31 @@ local LeaderboardConfig = require(ReplicatedStorage.Shared.Configs.LeaderboardCo
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 
+local CurrencyService
+
 local GlobalLeaderboardService = {}
 
 -- Resolved in Start() rather than at require time: init.server.luau requires
 -- every service unprotected, so a missing board model here would take the whole
 -- server bootstrap down with it.
+--
+-- GetValue is a function rather than a profile key because the ranked stat isn't
+-- one: Cash/s is computed from the player's placed animals. It's the *base* rate,
+-- with MoneyBoostService's timed x2 left out - a player who logged off mid-boost
+-- would otherwise sit at a frozen double rank until they came back.
 local BOARD_DEFINITIONS = {
 	{
-		StoreName = "GlobalCashLeaderboard",
+		-- Deliberately not the old "GlobalCashLeaderboard": that store holds
+		-- cash-scale ordered keys, and leaving them in would pin lifetime balances
+		-- above every real Cash/s entry forever. The old store is untouched, so the
+		-- cash ranking is still there if it's ever wanted back.
+		StoreName = "GlobalCashPerSecondLeaderboard",
 		BoardPath = { "Functional", "LeaderBoards", "Cash", "BoardPart" },
-		DataKey = "Cash",
+		DataKey = "CashPerSecond",
+		GetValue = function(player: Player): number
+			return CurrencyService.GetBaseIncomePerSecond(player)
+		end,
+		ValueSuffix = "/s",
 	},
 }
 
@@ -62,13 +77,21 @@ end
 
 local function syncPlayerStats()
 	for _, player in Players:GetPlayers() do
+		-- Every GetValue reads the profile, and a missing one reads as a zeroed
+		-- stat rather than an error - without this guard a player whose profile is
+		-- still loading (or already released) would overwrite their real standing
+		-- with a 0.
+		if not DataManager.GetData(player) then
+			continue
+		end
+
 		lastSyncedValue[player] = lastSyncedValue[player] or {}
 
 		for _, board in boards do
 			local synced = lastSyncedValue[player]
-			local stat = DataManager.Get(player, board.DataKey)
-			-- FromAny accepts both a BigNumber and a plain number, so a future
-			-- board stat that never became a BigNumber still encodes correctly.
+			local stat = board.GetValue(player)
+			-- FromAny accepts both a BigNumber and a plain number, so a board stat
+			-- like Cash/s that never became a BigNumber still encodes correctly.
 			local value = stat and BigNumber.ToOrderedKey(BigNumber.FromAny(stat))
 			if value and synced[board.DataKey] ~= value then
 				local ok, err = pcall(function()
@@ -113,6 +136,11 @@ local function refreshBoard(board)
 	for rank, entry in entries do
 		local userId = tonumber(entry.key)
 		if not userId then continue end
+		-- A zero is still written (so selling off every animal really does drop a
+		-- player off the board), it just isn't drawn - otherwise a freshly created
+		-- store would render a page of "0/s" rows. GetSortedAsync is descending, so
+		-- the zeros are last and skipping them can't disturb the ranks above.
+		if entry.value <= 0 then continue end
 
 		local row = template:Clone()
 		row.Name = entry.key
@@ -124,7 +152,9 @@ local function refreshBoard(board)
 
 		if rankLabel then rankLabel.Text = tostring(rank) end
 		if nameLabel then nameLabel.Text = getPlayerName(userId) end
-		if valueLabel then valueLabel.Text = BigNumber.Format(BigNumber.FromOrderedKey(entry.value)) end
+		if valueLabel then
+			valueLabel.Text = BigNumber.Format(BigNumber.FromOrderedKey(entry.value)) .. (board.ValueSuffix or "")
+		end
 
 		row.Parent = scrollingFrame
 	end
@@ -146,11 +176,18 @@ local function resolveBoards()
 			Store = DataStoreService:GetOrderedDataStore(definition.StoreName),
 			BoardPart = instance,
 			DataKey = definition.DataKey,
+			GetValue = definition.GetValue,
+			ValueSuffix = definition.ValueSuffix,
 		})
 	end
 end
 
-function GlobalLeaderboardService.Start()
+function GlobalLeaderboardService.Start(Services)
+	-- Injected rather than required at the top: init.server.luau registers every
+	-- service synchronously before a single Start runs, so this can't be nil, and
+	-- the board definitions only call GetValue from inside the sync loop.
+	CurrencyService = Services.CurrencyService
+
 	resolveBoards()
 
 	syncPlayerStats()

@@ -1,6 +1,5 @@
 --//Services
 local ReplicatedStorage = game.ReplicatedStorage
-local Players = game:GetService("Players")
 
 --//CONSTS
 local NOT_SELECTED_ICON = "rbxassetid://119590912997690"
@@ -8,16 +7,14 @@ local SELECTED_ICON = "rbxassetid://119590912997690"
 
 --//Pacakges
 local TopBarPlusIcon: any = require(ReplicatedStorage.Shared.Packages.topbarplus)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
 
-local localPlayer = Players.LocalPlayer
 local settingsFrame
 local PopupController = nil
 local RegisterSettingsFrame = {}
 
 function RegisterSettingsFrame.Start(Controllers)
-    settingsFrame = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
-		:WaitForChild("Frames")
-		:WaitForChild("Settings")
+    settingsFrame = UIRef.Await({ "Main", "Frames", "Settings" })
     local closeButton = settingsFrame:WaitForChild("Header"):WaitForChild("X")
 
     PopupController = Controllers.PopupController

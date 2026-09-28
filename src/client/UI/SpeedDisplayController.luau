@@ -1,11 +1,12 @@
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Packages
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 
-local localPlayer = Players.LocalPlayer
+--//Controllers
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
+local UIRef = require(script.Parent.UIRef)
 
 local SpeedDisplayController = {}
 
@@ -16,11 +17,9 @@ local function Refresh(speedValue: NumberValue)
 end
 
 function SpeedDisplayController.Start()
-	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	amountLabel = playerGui:WaitForChild("Main"):WaitForChild("SpeedBackground"):WaitForChild("SpeedAmount") :: TextLabel
+	amountLabel = UIRef.Await({ "HUD", "SpeedBackground", "SpeedAmount" }) :: TextLabel
 
-	local playerData = localPlayer:WaitForChild("PlayerData")
-	local speedValue = playerData:WaitForChild("Speed") :: NumberValue
+	local speedValue = PlayerDataClient.Await("Speed") :: NumberValue
 
 	speedValue:GetPropertyChangedSignal("Value"):Connect(function()
 		Refresh(speedValue)

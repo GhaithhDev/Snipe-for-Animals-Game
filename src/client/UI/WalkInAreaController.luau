@@ -22,6 +22,7 @@ local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 --//Packages
 local GuiFadeUtils = require(ReplicatedStorage.Shared.Packages.GuiFadeUtils)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local UIRef = require(script.Parent.UIRef)
 
 local localPlayer = Players.LocalPlayer
 
@@ -139,8 +140,7 @@ function WalkInAreaController.Start()
 	local animalsBasesBorder =
 		Workspace:WaitForChild("Functional"):WaitForChild("ZoneBorders"):WaitForChild("AnimalsBasesAreas") :: BasePart
 
-	local areasIndicatorFolder = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
-		:WaitForChild("Notifications"):WaitForChild("AreasIndicator")
+	local areasIndicatorFolder = UIRef.Await({ "Main", "Notifications", "AreasIndicator" })
 
 	local frames: { [string]: Frame } = {}
 	local allFrameData: { [Frame]: FrameData } = {}

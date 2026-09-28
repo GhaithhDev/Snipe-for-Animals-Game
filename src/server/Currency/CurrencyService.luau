@@ -18,6 +18,11 @@
 	already use for other continuously-changing values. SyncCash also writes the
 	formatted string into the leaderstats StringValue for the Roblox player list;
 	every cash mutation funnels through it, so no call site updates that itself.
+
+	The player list's second column, "Cash/s", is written by the same Tick from the
+	rate it already has in hand - deliberately the *base* rate (GetBaseIncomePerSecond),
+	so a five-minute x2 boost doesn't make the whole list jump and then halve again,
+	and so the number matches the one rewards and packs are sized from.
 ]]
 
 --//Services
@@ -30,10 +35,12 @@ local CurrencyConfig = require(ReplicatedStorage.Shared.Configs.CurrencyConfig)
 
 --//Modules
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
+local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 
 --//Services
 local AnimalsService = require(ServerScriptService.Server.NPCs.AnimalsService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
+local MoneyBoostService = require(ServerScriptService.Server.Currency.MoneyBoostService)
 
 local CurrencyService = {}
 
@@ -45,6 +52,16 @@ local function SyncCash(player: Player, cash: BigNumber.BigNumber)
 	local cashStat = leaderstats and leaderstats:FindFirstChild("Cash")
 	if cashStat then
 		cashStat.Value = BigNumber.Format(cash)
+	end
+end
+
+-- Same job as SyncCash for the "Cash/s" player-list column. Takes the rate rather
+-- than computing it, so Tick can pass the figure it already has.
+local function SyncIncomePerSecond(player: Player, perSecond: number)
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local incomeStat = leaderstats and leaderstats:FindFirstChild("Cash/s")
+	if incomeStat then
+		incomeStat.Value = `{NumberFormat.Format(perSecond)}/s`
 	end
 end
 
@@ -91,21 +108,51 @@ local function InitPlayerCash(player: Player)
 	-- yet. SetupLeaderstats is idempotent - calling it here just closes that gap.
 	DataManager.SetupLeaderstats(player)
 	SyncCash(player, BigNumber.FromAny(DataManager.Get(player, "Cash")))
+	-- Populated at join rather than a tick later, so the column never shows a
+	-- placeholder 0/s to a player who joined with a full base.
+	SyncIncomePerSecond(player, CurrencyService.GetBaseIncomePerSecond(player))
+end
+
+-- Cash/s the player's placed base animals pay - what Tick adds every second,
+-- boosts and all. 0 before the profile loads.
+function CurrencyService.GetIncomePerSecond(player: Player): number
+	local baseAnimals = DataManager.Get(player, "BaseAnimals")
+	if not baseAnimals then
+		return 0
+	end
+
+	-- Same function that writes each animal's MoneyPerSecond attribute, so
+	-- the client's popups always add up to exactly what's paid here.
+	local perSecond = 0
+	for _, data in baseAnimals do
+		perSecond += AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale)
+	end
+	return perSecond
+end
+
+-- The same figure with MoneyBoostService's temporary x2 divided back out - the
+-- one progress-scaled rewards and packs are sized from (PlayerProgress, via
+-- RewardsService.GetProgress).
+--
+-- Without this, a five-minute boost would silently double every daily reward,
+-- playtime tier and pack offer for as long as it ran, and a player could time
+-- their claims around it. It's the same call TreadmillService.GetBaseSpeedPerSecond
+-- already makes for Speed. Dividing is exact here: the boost is a single scalar
+-- factor applied to every animal alike in GetAnimalMoneyPerSecond.
+function CurrencyService.GetBaseIncomePerSecond(player: Player): number
+	return CurrencyService.GetIncomePerSecond(player) / MoneyBoostService.GetMultiplierForPlayer(player)
 end
 
 local function Tick()
 	for _, player in Players:GetPlayers() do
-		local baseAnimals = DataManager.Get(player, "BaseAnimals")
-		if not baseAnimals then
-			continue
-		end
+		local perSecond = CurrencyService.GetIncomePerSecond(player)
 
-		-- Same function that writes each animal's MoneyPerSecond attribute, so
-		-- the client's popups always add up to exactly what's paid here.
-		local perSecond = 0
-		for _, data in baseAnimals do
-			perSecond += AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale)
-		end
+		-- Before the skip below, so unequipping every animal actually drops the
+		-- column back to 0/s instead of leaving the last rate on screen. Dividing
+		-- the figure already in hand is exactly what GetBaseIncomePerSecond does,
+		-- and saves a second walk over BaseAnimals per player per second.
+		SyncIncomePerSecond(player, perSecond / MoneyBoostService.GetMultiplierForPlayer(player))
+
 		if perSecond <= 0 then
 			continue
 		end

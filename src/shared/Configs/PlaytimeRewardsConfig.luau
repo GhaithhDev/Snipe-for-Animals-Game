@@ -17,19 +17,23 @@ export type PlaytimeTier = { Minutes: number, Reward: PlaytimeReward }
 local PlaytimeRewardsConfig = {}
 
 -- Ascending by Minutes; the array index is the tier index sent over Claim.
+-- Progress-scaled (see DailyRewardsConfig's reward kinds): every tier resets
+-- on each join, so fixed late-game pets here were a free skip for anyone
+-- willing to sit in a fresh server.
 PlaytimeRewardsConfig.Tiers = {
-	{ Minutes = 5, Reward = { Type = "Cash", Amount = 250_000, Image = "rbxassetid://108701568917800" } },
-	{ Minutes = 10, Reward = { Type = "Speed", Amount = 50_000, Image = "rbxassetid://72395019481669" } },
-	{ Minutes = 15, Reward = { Type = "Cash", Amount = 1_000_000, Image = "rbxassetid://79110240248425" } },
-	{ Minutes = 20, Reward = { Type = "Egg", Name = "Frozen Scorpion Egg" } },
-	{ Minutes = 30, Reward = { Type = "Speed", Amount = 500_000, Image = "rbxassetid://138769738525923" } },
-	{ Minutes = 45, Reward = { Type = "Cash", Amount = 5_000_000, Image = "rbxassetid://81206330782536" } },
-	{ Minutes = 60, Reward = { Type = "Pet", Name = "Lava Tiger" } },
-	{ Minutes = 90, Reward = { Type = "Pet", Name = "Lava Scorpion" } },
+	{ Minutes = 5, Reward = { Type = "CashMinutes", Minutes = 2, Amount = 5_000, Image = "rbxassetid://108701568917800" } },
+	{ Minutes = 10, Reward = { Type = "SpeedMinutes", Minutes = 3, Amount = 2_000, Image = "rbxassetid://72395019481669" } },
+	{ Minutes = 15, Reward = { Type = "AreaEgg" } },
+	{ Minutes = 20, Reward = { Type = "CashMinutes", Minutes = 5, Amount = 10_000, Image = "rbxassetid://79110240248425" } },
+	{ Minutes = 30, Reward = { Type = "SpeedMinutes", Minutes = 5, Amount = 4_000, Image = "rbxassetid://138769738525923" } },
+	{ Minutes = 45, Reward = { Type = "AreaEgg", RareOdds = 3 } },
+	{ Minutes = 60, Reward = { Type = "CashMinutes", Minutes = 10, Amount = 25_000, Image = "rbxassetid://81206330782536" } },
+	{ Minutes = 90, Reward = { Type = "AreaPet", RareOdds = 5 } },
 } :: { PlaytimeTier }
 
 PlaytimeRewardsConfig.TierCount = #PlaytimeRewardsConfig.Tiers
 
+PlaytimeRewardsConfig.Resolve = DailyRewardsConfig.Resolve
 PlaytimeRewardsConfig.GetDisplay = DailyRewardsConfig.GetDisplay
 
 return PlaytimeRewardsConfig

@@ -25,7 +25,7 @@ function GrowingEggScale.Apply(eggModel: Model, scaleFractionValue: NumberValue)
 	end
 
 	eggModel:ScaleTo(eggScale * scaleFractionValue.Value)
-	local gui = eggModel:FindFirstChild("GrowingEggGui")
+	local gui = eggModel:FindFirstChild("EggGui")
 	if gui then
 		gui.Size = GrowingEggsConfig.GUI_SIZE
 	end

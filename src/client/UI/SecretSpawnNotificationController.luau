@@ -2,10 +2,11 @@
 	SecretSpawnNotificationController
 
 	Listens for the server's SecretEggSpawned remote (fired by AreaEggsService
-	whenever a fresh nest roll lands a Secret-rarity egg) and, for every player,
-	stamps a clone of Main.Notifications.NotificationsFrame.SecretSpawnTemplate
-	into the shared toast stack and posts a system chat message naming the egg
-	and area.
+	at the start of each morning for every Secret egg a nest reset rolled, and
+	for the Eternal egg EternalEggService placed) and, for every player, stamps
+	a clone of Main.Notifications.NotificationsFrame.<Rarity>SpawnTemplate
+	(SecretSpawnTemplate / EternalSpawnTemplate) into the shared toast stack
+	and posts a system chat message naming the egg and area.
 
 	Each spawn gets its own clone, so several Secrets landing at once (a night
 	reset re-rolls every nest together) stack alongside the generic toasts and
@@ -13,7 +14,6 @@
 ]]
 
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TextChatService = game:GetService("TextChatService")
@@ -27,8 +27,8 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local GuiFadeUtils = require(ReplicatedStorage.Shared.Packages.GuiFadeUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local UIRef = require(script.Parent.UIRef)
 
-local localPlayer = Players.LocalPlayer
 
 local ENTER_TIME = 0.5
 local HOLD_TIME = 4
@@ -42,7 +42,8 @@ local SPAWNED_IN_LAYOUT_ORDER = 3
 local SecretSpawnNotificationController = {}
 
 local notificationsFrame: Frame
-local template: Frame
+-- [rarity] = its <Rarity>SpawnTemplate, for every rarity that has one.
+local templates: { [string]: Frame } = {}
 local areasGradientFolder: Folder
 local generalChannel: TextChannel
 
@@ -94,7 +95,7 @@ local function EnsureUIScale(instance: GuiObject): UIScale
 	return uiScale
 end
 
-local function ShowToast(eggName: string, areaName: string)
+local function ShowToast(template: Frame, eggName: string, areaName: string)
 	local notif = template:Clone()
 
 	local spawnedInLabel = FindSpawnedInLabel(notif)
@@ -114,7 +115,7 @@ local function ShowToast(eggName: string, areaName: string)
 	notif.Visible = true
 	notif.Parent = notificationsFrame
 
-	SoundController.PlayLocalSound(SoundService.SFX:FindFirstChild("Success"))
+	SoundController.PlayLocalSound(SoundService.SFX:FindFirstChild("Secret/Eternal Spawning"))
 
 	local enterTween = TweenService:Create(
 		uiScale,
@@ -148,22 +149,34 @@ local function ColorTag(text: string, color: Color3): string
 end
 
 local function OnSecretEggSpawned(eggName: string, areaName: string)
+	local rarity = EggsConfig.GetEggRarity(eggName) or "Secret"
 	local gradient = FindAreaGradient(areaName)
 	local areaText = gradient and ColorTag(areaName, gradient.Color.Keypoints[1].Value) or areaName
-	local secretText = ColorTag("Secret", EggsConfig.SECRET_HIGHLIGHT_COLOR)
-	generalChannel:DisplaySystemMessage(`A {secretText} {eggName} spawned in {areaText}!`)
+	local rarityColor = EggsConfig.RARITY_HIGHLIGHT_COLORS[rarity]
+	local rarityText = if rarityColor then ColorTag(rarity, rarityColor) else rarity
+	local article = if string.find(rarity, "^[AEIOUaeiou]") then "An" else "A"
+	generalChannel:DisplaySystemMessage(`{article} {rarityText} {eggName} spawned in {areaText}!`)
 
-	task.spawn(ShowToast, eggName, areaName)
+	local template = templates[rarity] or templates.Secret
+	if template then
+		task.spawn(ShowToast, template, eggName, areaName)
+	end
 end
 
 function SecretSpawnNotificationController.Start()
-	local mainGui = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
+	local mainGui = UIRef.Main()
 	notificationsFrame = mainGui:WaitForChild("Notifications"):WaitForChild("NotificationsFrame") :: Frame
-	template = notificationsFrame:WaitForChild("SecretSpawnTemplate") :: Frame
+	for rarity in EggsConfig.RARITY_HIGHLIGHT_COLORS do
+		local template = notificationsFrame:WaitForChild(`{rarity}SpawnTemplate`, 10)
+		if template and template:IsA("Frame") then
+			template.Visible = false
+			templates[rarity] = template
+		else
+			warn(`SecretSpawnNotificationController: no {rarity}SpawnTemplate in NotificationsFrame`)
+		end
+	end
 	areasGradientFolder = mainGui:WaitForChild("AreasGradient") :: Folder
 	generalChannel = TextChatService:WaitForChild("TextChannels"):WaitForChild("RBXGeneral") :: TextChannel
-
-	template.Visible = false
 
 	Net:Connect(RemoteConfig.Notifications.SecretEggSpawned.Name, OnSecretEggSpawned)
 end

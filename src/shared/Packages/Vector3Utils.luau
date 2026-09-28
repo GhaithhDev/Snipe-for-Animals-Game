@@ -27,4 +27,15 @@ function Vector3Utils.isInsideBox(position: Vector3, box: BasePart): boolean
 		and math.abs(localPosition.Z) <= halfSize.Z
 end
 
+-- Same local-space test as isInsideBox with the Y term dropped - "is this over
+-- the part", not "inside it" - plus optional `padding` grown onto both
+-- horizontal half-sizes (in the box's own axes, so a rotated box still works).
+function Vector3Utils.isInsideBoxXZ(position: Vector3, box: BasePart, padding: number?): boolean
+	local halfSize = box.Size / 2
+	local pad = padding or 0
+	local localPosition = box.CFrame:PointToObjectSpace(position)
+	return math.abs(localPosition.X) <= halfSize.X + pad
+		and math.abs(localPosition.Z) <= halfSize.Z + pad
+end
+
 return Vector3Utils

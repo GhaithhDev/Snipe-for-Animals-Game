@@ -20,6 +20,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 --//Configs
 local GiftConfig = require(ReplicatedStorage.Shared.Configs.GiftConfig)
 
+--//Packages
+local ProximityPromptsUtils = require(ReplicatedStorage.Shared.Packages.ProximityPromptsUtils)
+
 --//Controllers
 local GiftController = require(script.Parent.GiftController)
 
@@ -56,7 +59,7 @@ local function DestroyPrompt(player: Player)
 end
 
 local function CreatePrompt(player: Player, rootPart: BasePart): ProximityPrompt
-	local prompt = Instance.new("ProximityPrompt")
+	local prompt = ProximityPromptsUtils.Create()
 	prompt.Name = "GiftPrompt"
 	prompt.ActionText = GiftConfig.PROMPT_ACTION_TEXT
 	prompt.HoldDuration = GiftConfig.PROMPT_HOLD_DURATION

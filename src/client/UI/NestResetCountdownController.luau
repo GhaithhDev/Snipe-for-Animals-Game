@@ -10,14 +10,14 @@
 ]]
 
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 --//Packages
 local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
 
-local localPlayer = Players.LocalPlayer
+--//Controllers
+local UIRef = require(script.Parent.UIRef)
 
 local REFRESH_INTERVAL = 1
 
@@ -30,9 +30,7 @@ local function UpdateBarrierTime(secondsLeft: number)
 end
 
 function NestResetCountdownController.Start()
-	local nightMorningFrame = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
-		:WaitForChild("Frames"):WaitForChild("Night/Morning")
-
+	local nightMorningFrame = UIRef.Await({ "HUD", "Night/Morning" })
 	local label = nightMorningFrame:WaitForChild("TextLabel")
 
 	local resetState = ReplicatedStorage:WaitForChild("NestResetState")

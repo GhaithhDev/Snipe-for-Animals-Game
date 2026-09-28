@@ -145,6 +145,17 @@ function AnimationController.Resume(character: Model?, animationName: string, fa
 	track:Play(fadeTime, weight, speed)
 end
 
+-- Changes speed in place on an already-loaded track - keeps TimePosition, so a
+-- looping run cycle doesn't hitch the way a re-Play would.
+function AnimationController.AdjustSpeed(character: Model?, animationName: string, speed: number)
+	local track = getCachedTrack(character, animationName)
+	if not track then
+		warn("AnimationController: cannot adjust speed of", animationName, "- never loaded for", character and character.Name or "<nil character>")
+		return
+	end
+	track:AdjustSpeed(speed)
+end
+
 function AnimationController.Start()
 	Net:Connect(RemoteConfig.Animations.PlayAnimation.Name, function(character, animationName, looped, priority)
 		AnimationController.Play(character, animationName, looped, priority)
@@ -154,6 +165,9 @@ function AnimationController.Start()
 	end)
 	Net:Connect(RemoteConfig.Animations.ResumeAnimation.Name, function(character, animationName, fadeTime, weight, speed)
 		AnimationController.Resume(character, animationName, fadeTime, weight, speed)
+	end)
+	Net:Connect(RemoteConfig.Animations.AdjustAnimationSpeed.Name, function(character, animationName, speed)
+		AnimationController.AdjustSpeed(character, animationName, speed)
 	end)
 end
 

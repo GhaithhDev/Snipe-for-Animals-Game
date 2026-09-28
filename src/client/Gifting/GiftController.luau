@@ -13,7 +13,6 @@
 ]]
 
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
@@ -26,6 +25,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Controllers
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 local PopupController = nil
 
@@ -120,14 +120,13 @@ end
 function GiftController.Start(Controllers)
 	PopupController = Controllers.PopupController
 
-	local localPlayer = Players.LocalPlayer
-	local frames = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main"):WaitForChild("Frames")
+	local frames = UIRef.Await({ "Main", "Frames" })
 	confirmGiftFrame = frames:WaitForChild("ConfirmGift")
 	acceptGiftFrame = frames:WaitForChild("AcceptGift")
 
-	-- Neither frame carries a CloseButton ObjectValue, so PopupController.Init
-	-- skips both - and without a registration their resting positions are never
-	-- captured, which is what Open and Close tween against.
+	-- Neither frame carries a ToggleButton or CloseButton ObjectValue: they're
+	-- opened and closed entirely from here, and these register them so their
+	-- resting positions are on record, which is what Open and Close tween against.
 	PopupController.Register(confirmGiftFrame, nil, nil, true, nil)
 	PopupController.Register(acceptGiftFrame, nil, nil, true, nil)
 

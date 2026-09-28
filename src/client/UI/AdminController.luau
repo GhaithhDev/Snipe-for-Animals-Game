@@ -17,7 +17,6 @@
 ]]
 
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
@@ -33,8 +32,8 @@ local TrailsConfig = require(ReplicatedStorage.Shared.Configs.TrailsConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local UIRef = require(script.Parent.UIRef)
 
-local LocalPlayer = Players.LocalPlayer
 
 local AdminController = {}
 
@@ -130,8 +129,7 @@ function AdminController.Start(Controllers)
 		return
 	end
 
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local panel = playerGui:WaitForChild("Main"):WaitForChild("Frames"):WaitForChild("AdminPanel")
+	local panel = UIRef.Await({ "Main", "Frames", "AdminPanel" })
 	local popupController = Controllers.PopupController
 	local notificationController = Controllers.NotificationController
 

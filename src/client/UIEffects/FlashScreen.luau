@@ -1,6 +1,5 @@
 
 --//Services
-local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
 
@@ -11,9 +10,9 @@ local FlashScreenConfig = require(game:GetService("ReplicatedStorage").Shared.Co
 --//Packages
 local Net = require(game:GetService("ReplicatedStorage").Shared.Packages.Net)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 --//Cache
-local localPlayer : Player = nil
 local mainGui = nil
 local FlashScreenController = {}
 
@@ -45,8 +44,7 @@ local function Flash(mode: string, overrideFadeTime: number?)
 end
 
 function FlashScreenController.Start()
-    localPlayer = Players.LocalPlayer
-    mainGui = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
+    mainGui = UIRef.Main()
 
     Net:Connect(RemoteConfig.UIEffects.FlashScreen.Name, Flash)
 end

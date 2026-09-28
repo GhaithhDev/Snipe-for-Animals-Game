@@ -17,11 +17,11 @@ export type Item = {
 -- Boost" label authored on each card. CashCost is spent through
 -- CurrencyService.TrySpend, and the card's price label is written from it.
 TrailsConfig.Items = {
-	Green = { Name = "Green Trail", CashCost = 10_000, Multiplier = 1.5 },
-	Blue = { Name = "Blue Trail", CashCost = 10_000_000, Multiplier = 2 },
-	Purple = { Name = "Purple Trail", CashCost = 100_000_000, Multiplier = 3 },
-	Red = { Name = "Red Trail", CashCost = 500_000_000, Multiplier = 4 },
-	Yellow = { Name = "Yellow Trail", CashCost = 1_000_000_000, Multiplier = 5 },
+	Green = { Name = "Green Trail", CashCost = 8_000, Multiplier = 1.5 },
+	Blue = { Name = "Blue Trail", CashCost = 1_000_000, Multiplier = 2 },
+	Purple = { Name = "Purple Trail", CashCost = 40_000_000, Multiplier = 3 },
+	Red = { Name = "Red Trail", CashCost = 1_000_000_000, Multiplier = 4 },
+	Yellow = { Name = "Yellow Trail", CashCost = 10_000_000_000, Multiplier = 5 },
 } :: { [string]: Item }
 
 -- Returns 1 for "" (unequipped) or an unknown id.

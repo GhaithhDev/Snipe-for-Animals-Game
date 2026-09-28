@@ -1,8 +1,6 @@
 --//Services
-local Players = game:GetService("Players")
 
 --//Cache
-local localPlayer = Players.LocalPlayer
 local settingsFrame
 
 --//Controllers
@@ -12,6 +10,7 @@ local HidePetsController = require(script.Parent.Parent.Animals.HidePetsControll
 --//Classes
 local SettingSlider = require(script.Parent.SettingSlider)
 local ToggleButton = require(script.Parent.ToggleButton)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 --//Configs
 local DEFAULT_SFX_VOLUME = 1
@@ -20,9 +19,7 @@ local SettingsController = {}
 
 
 function SettingsController.Start(controllers)
-	settingsFrame = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
-		:WaitForChild("Frames")
-		:WaitForChild("Settings")
+	settingsFrame = UIRef.Await({ "Main", "Frames", "Settings" })
 
 	SoundController.SetVolume(DEFAULT_SFX_VOLUME)
 

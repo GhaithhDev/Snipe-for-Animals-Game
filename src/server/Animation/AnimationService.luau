@@ -71,6 +71,15 @@ function AnimationService.Resume(character: Model, animationName: string, fadeTi
 	Net:RemoteEvent(RemoteConfig.Animations.ResumeAnimation.Name):FireAllClients(character, animationName, fadeTime, weight, speed)
 end
 
+-- Changes the playback speed of a track that's already playing, without
+-- touching its TimePosition (unlike a second Resume, which re-Plays it).
+-- Not recorded in animationMeta - a late joiner replays the track at the
+-- speed Play/Resume gave it, which is fine for the short-lived tweaks this
+-- is for (the treadmill x2 boost).
+function AnimationService.AdjustSpeed(character: Model, animationName: string, speed: number)
+	Net:RemoteEvent(RemoteConfig.Animations.AdjustAnimationSpeed.Name):FireAllClients(character, animationName, speed)
+end
+
 -- Replays every animation ever Play'd for each character (not just the
 -- currently-active one) - a track that was Play'd then Stop'd during warm-up
 -- (e.g. ZombieWalk) still needs to be loaded on a late joiner's client, since

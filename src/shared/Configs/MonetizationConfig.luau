@@ -11,10 +11,10 @@
 return {
 	GamePasses = {
 		SpeedPass = {
-			Tier2 = 3610006200,
-			Tier4 = 3610006259,
-			Tier8 = 3610006311,
-			Tier16 = 3610006357,
+			Tier2 = 3712827501,
+			Tier4 = 3712827520,
+			Tier8 = 3712827542,
+			Tier16 = 3712827577,
 		},
 
 		-- Permanent multiplier unlocks sold in the Shop's Gamepasses section.
@@ -25,48 +25,52 @@ return {
 		},
 		
 		Trails = {
-			Green = 3609493687,
-			Blue = 3609494338,
-			Purple = 3609494226,
-			Red = 3609493720,
-			Yellow = 3610057268,
+			Green = 3712827136,
+			Blue = 3712827158,
+			Purple = 3712827176,
+			Red = 3712827202,
+			Yellow = 3712827234,
 		},
 		Auras = {
-			Purple = 3609494603,
-			Red = 3609494562,
-			Yellow = 3609494511,
-			Green = 3609494450,
-			Blue = 3610059576,
+			Purple = 3712827272,
+			Red = 3712827290,
+			Yellow = 3712827336,
+			Green = 3712827395,
+			Blue = 3712827428,
 		},
 	},
 
 	DevProducts = {
 
 		ServerBoost = {
-			3610006541, --2x
-			3610006599, --4x
-			3610007385, -- 6x
-			3610007433, --8x
-			3610007469, --10x
+			3712826906, --2x
+			3712826931, --4x
+			3712826948, -- 6x
+			3712826967, --8x
+			3712826998, --10x
 		},
 
 		SpeedBoost = {
-			3609881067,
-			3609881433,
-			3609881495,
+			3712826652, -- 10 minutes
+			3712826674, -- 30 minutes
+			3712826690, -- 60 minutes
 		},
 		
 		MoneyPack = {
-			3556063206,
-			3556065216,
-			3556065681,
-			3556066181,
-			3556066721,
+			3712826366,
+			3712826385,
+			3712826405,
+			3712826422,
+			3712826445,
 		},
 
 		SpeedPack = { 3711171220, 3711171252, 3711171274, 3711171298, 3711171324 },
 
 		GrowAllEggs = 3710092607,
-		GrowOneEgg = 3710092651
+		GrowOneEgg = 3710092651,
+
+		-- Freezes every egg guard server-wide for EggGuardsConfig.FREEZE_DURATION
+		-- (FreezeGuardsService). PLACEHOLDER - create in the Creator Dashboard.
+		FreezeGuards = 0,
 	},
 }

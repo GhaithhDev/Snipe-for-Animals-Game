@@ -8,6 +8,7 @@ local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.Monetization
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TrailsConfig = require(ReplicatedStorage.Shared.Configs.TrailsConfig)
 local AurasConfig = require(ReplicatedStorage.Shared.Configs.AurasConfig)
+local UIRef = require(script.Parent.UIRef)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -42,9 +43,7 @@ local CATEGORIES = {
 }
 
 function TrailsAndAurasController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local inventoryFrame = playerGui:WaitForChild("Main"):WaitForChild("Frames")
-	:WaitForChild("Aura/Trail")
+	local inventoryFrame = UIRef.Await({ "Main", "Frames", "Aura/Trail" })
 
 	local lastStatus = nil
 	local refreshStatus -- forward-declared: button handlers below close over this
@@ -63,14 +62,6 @@ function TrailsAndAurasController.Start()
 			buyRobuxFrame.Visible = not owned
 		end
 
-		-- Leftover from the Wins economy this UI was authored against - a few
-		-- cards still carry one, and nothing wires it up. Keep it hidden rather
-		-- than rendering a dead button.
-		local legacyBuyWinsFrame = card:FindFirstChild("BuywithWins")
-		if legacyBuyWinsFrame then
-			legacyBuyWinsFrame.Visible = false
-		end
-
 		if equipFrame then
 			equipFrame.Visible = owned
 
@@ -84,11 +75,6 @@ function TrailsAndAurasController.Start()
 	end
 
 	local function buildCard(categoryEntry, itemId: string, scrollingFrame: Instance): Frame?
-		scrollingFrame = scrollingFrame and scrollingFrame:FindFirstChild(scrollingFrame.Name)
-		if not scrollingFrame then
-			return nil
-		end
-
 		local card = scrollingFrame:FindFirstChild(itemId)
 		if not card then return nil end
 
@@ -195,8 +181,8 @@ function TrailsAndAurasController.Start()
 
 	local trailsPanel = inventoryFrame:WaitForChild("Trails")
 	local aurasPanel = inventoryFrame:WaitForChild("Auras")
-	local openTrailButton = inventoryFrame:WaitForChild("OpenTrailButton"):FindFirstChildOfClass("TextButton")
-	local openAurasButton = inventoryFrame:WaitForChild("OpenAurasButton"):FindFirstChildOfClass("TextButton")
+	local openTrailButton = inventoryFrame:WaitForChild("Header"):WaitForChild("OpenTrailButton"):FindFirstChildOfClass("TextButton")
+	local openAurasButton = inventoryFrame:WaitForChild("Header"):WaitForChild("OpenAurasButton"):FindFirstChildOfClass("TextButton")
 
 	-- Two-way tab: each button shows its own panel and hides the other.
 	local function showPanel(panel: Instance)

@@ -8,7 +8,8 @@
 	the same way SpeedBoostConfig matches DevProducts.SpeedBoost.
 
 	The client only ever sends a section name and an index - the granted amount
-	is looked up server-side from PacksConfig, never taken from the request.
+	is worked out server-side at fulfilment (PacksConfig.GetAmount against the
+	buyer's current PlayerProgress), never taken from the request.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,6 +29,7 @@ local PacksService = {}
 -- Injected in Start() from the Services table rather than require()d directly,
 -- the same way IndexService takes both of these - avoids a require cycle.
 local CurrencyService
+local RewardsService
 local TreadmillService
 
 local function grantMoneyPack(player: Player, amount: number)
@@ -71,19 +73,19 @@ end
 
 function PacksService.Start(Services)
 	CurrencyService = Services.CurrencyService
+	RewardsService = Services.RewardsService
 	TreadmillService = Services.TreadmillService
 
-	for _, section in SECTIONS do
+	for packType, section in SECTIONS do
 		local products = MonetizationConfig.DevProducts[section.ProductsKey]
 		if not products then
 			continue
 		end
 
 		for index, productId in products do
-			local entry = section.Entries[index]
-			if entry and productId ~= 0 then
+			if section.Entries[index] and productId ~= 0 then
 				MonetizationService.RegisterConsumable(productId, function(player: Player)
-					section.Grant(player, entry.Amount)
+					section.Grant(player, PacksConfig.GetAmount(packType, index, RewardsService.GetProgress(player)))
 				end)
 			end
 		end

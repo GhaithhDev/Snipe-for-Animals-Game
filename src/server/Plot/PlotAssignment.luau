@@ -30,7 +30,9 @@ local function FindEmptyPlot(): Instance?
 	return emptyPlots[math.random(#emptyPlots)]
 end
 
-local function GetOwnedPlotFolder(player: Player): Instance?
+-- Public so other services can find where a player's
+-- base is without re-implementing the Owner-attribute scan.
+function PlotAssignment.GetOwnedPlotFolder(player: Player): Instance?
 	for _, plotFolder in plotSpawns:GetChildren() do
 		if plotFolder:GetAttribute(PlotConfig.OWNER_ATTRIBUTE) == player.UserId then
 			return plotFolder
@@ -155,7 +157,7 @@ end
 -- of it, and an upgrade doesn't move or despawn anything placed there, so
 -- there's nothing to restore.
 function PlotAssignment.RefreshPlotBase(player: Player)
-	local plotFolder = GetOwnedPlotFolder(player)
+	local plotFolder = PlotAssignment.GetOwnedPlotFolder(player)
 	if not plotFolder then
 		return
 	end

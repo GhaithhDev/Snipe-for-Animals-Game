@@ -25,9 +25,11 @@ function SoundController.GetVolume(): number
 	return volumeMultiplier
 end
 
-function SoundController.PlayLocalSound(sourceSound: Sound?)
+-- Returns the playing clone (nil when there was nothing to play) for callers
+-- that want to watch or stop it.
+function SoundController.PlayLocalSound(sourceSound: Sound?): Sound?
 	if not sourceSound then
-		return
+		return nil
 	end
 
 	local sound = sourceSound:Clone()
@@ -38,6 +40,7 @@ function SoundController.PlayLocalSound(sourceSound: Sound?)
 	sound.Ended:Once(function()
 		sound:Destroy()
 	end)
+	return sound
 end
 
 -- Lets the server cue a UI/feedback sound for one player by SFX name (e.g.

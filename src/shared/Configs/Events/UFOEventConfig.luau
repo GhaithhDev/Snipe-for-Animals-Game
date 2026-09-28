@@ -18,55 +18,13 @@ UFOEventConfig.TotalSequenceDuration = UFOEventConfig.CharacterMovingUpDuration
 	+ UFOEventConfig.ApplyingRewardDuration
 	+ UFOEventConfig.CharacterMovingDownDuration
 
--- Humanoid.WalkSpeed -> Speed stat granted per abduction. GetSpeedReward
--- linearly interpolates between consecutive breakpoints and clamps outside
--- the table's range.
-UFOEventConfig.SpeedStatPerWalkSpeed = {
-	[10] = 1_000,
-	[20] = 30_000,
-	[30] = 75_000,
-	[40] = 150_000,
-	[50] = 275_000,
-	[60] = 450_000,
-	[70] = 650_000,
-	[80] = 800_000,
-	[90] = 920_000,
-	[100] = 1_000_000,
-	[110] = 1_150_000,
-	[120] = 1_350_000,
-	[130] = 1_600_000,
-	[140] = 1_900_000,
-	[150] = 2_250_000,
-}
+-- Seconds of the player's base Speed/s (TreadmillService.GetBaseSpeedPerSecond:
+-- treadmill level, Speed Pass, trail/aura - no timed boosts) granted per
+-- abduction, so the reward scales with progress like packs and daily rewards.
+UFOEventConfig.RewardSeconds = 60
 
-local sortedBreakpoints = {}
-for walkSpeed, reward in UFOEventConfig.SpeedStatPerWalkSpeed do
-	table.insert(sortedBreakpoints, { WalkSpeed = walkSpeed, Reward = reward })
-end
-table.sort(sortedBreakpoints, function(a, b)
-	return a.WalkSpeed < b.WalkSpeed
-end)
-
-function UFOEventConfig.GetSpeedReward(walkSpeed: number): number
-	local first = sortedBreakpoints[1]
-	if walkSpeed <= first.WalkSpeed then
-		return first.Reward
-	end
-
-	local last = sortedBreakpoints[#sortedBreakpoints]
-	if walkSpeed >= last.WalkSpeed then
-		return last.Reward
-	end
-
-	for i = 1, #sortedBreakpoints - 1 do
-		local lower, upper = sortedBreakpoints[i], sortedBreakpoints[i + 1]
-		if walkSpeed <= upper.WalkSpeed then
-			local progress = (walkSpeed - lower.WalkSpeed) / (upper.WalkSpeed - lower.WalkSpeed)
-			return math.floor(lower.Reward + (upper.Reward - lower.Reward) * progress)
-		end
-	end
-
-	return last.Reward
+function UFOEventConfig.GetSpeedReward(speedPerSecond: number): number
+	return math.max(1, math.floor(speedPerSecond * UFOEventConfig.RewardSeconds))
 end
 
 return UFOEventConfig

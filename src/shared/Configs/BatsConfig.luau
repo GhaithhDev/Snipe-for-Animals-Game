@@ -27,7 +27,7 @@ BatsConfig.Items = {
 	WildWoods = { Name = "WildWoods Bat", Image = "rbxassetid://136157160887171", Area = "WildWoods" },
 	FrozenLands = { Name = "FrozenLands Bat", Image = "rbxassetid://100192388675273", Area = "FrozenLands" },
 	LavaLands = { Name = "LavaLands Bat", Image = "rbxassetid://98251002891280", Area = "LavaLands" },
-	OceanDepths = { Name = "OceanDepths Bat", Image = "rbxassetid://108871217138048 ", Area = "OceanDepths" },
+	OceanDepths = { Name = "OceanDepths Bat", Image = "rbxassetid://108871217138048", Area = "OceanDepths" },
 	AncientLands = { Name = "AncientLands Bat", Image = "rbxassetid://122606190925662", Area = "AncientLands"}
 } :: { [string]: Item }
 

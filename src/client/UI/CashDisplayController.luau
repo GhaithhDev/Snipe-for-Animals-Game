@@ -5,6 +5,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 --//Modules
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
 
+--//Controllers
+local UIRef = require(script.Parent.UIRef)
+
 local localPlayer = Players.LocalPlayer
 
 local CashDisplayController = {}
@@ -20,8 +23,7 @@ local function Refresh()
 end
 
 function CashDisplayController.Start()
-	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	amountLabel = playerGui:WaitForChild("Main"):WaitForChild("Currency") :: TextLabel
+	amountLabel = UIRef.Await({ "HUD", "Currency" }) :: TextLabel
 
 	localPlayer:GetAttributeChangedSignal("CashMantissa"):Connect(Refresh)
 	localPlayer:GetAttributeChangedSignal("CashExponent"):Connect(Refresh)

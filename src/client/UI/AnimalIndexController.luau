@@ -9,7 +9,14 @@
 	Manager.SyncToClient never replicates those). Clicking a card mirrors it
 	into AnimalStatAndRewards' matching rarity panel and shows that animal's
 	own Cash/Speed reward (IndexConfig.GetAnimalReward), claimable once it's
-	discovered. Completing the whole biome is what unlocks its bat.
+	discovered; Header.ClaimAll takes every unclaimed reward across all biomes
+	in one press. Completing the whole biome is what unlocks its bat.
+
+	Since the discovered/claimed tables never replicate, IndexService pushes a
+	PlayerData.UnclaimedIndexRewards count instead - that's what drives the
+	LeftIcons Index badge while the panel is closed, whether Header.ClaimAll is
+	shown at all, and what tells this to re-pull status if a hatch or claim
+	lands while it's open.
 
 	Opening/closing the panel itself (ToggleButton/CloseButton) is already
 	fully handled by the generic PopupController - this only reacts to the
@@ -17,7 +24,6 @@
 ]]
 
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
@@ -29,10 +35,11 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+local UIRef = require(script.Parent.UIRef)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
-local localPlayer = Players.LocalPlayer
 
-local RARITIES = { "Common", "UnCommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Cosmic" }
+local RARITIES = { "Common", "UnCommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Cosmic", "Eternal" }
 
 local DISCOVERED_COLOR = Color3.new(1, 1, 1)
 local UNDISCOVERED_COLOR = Color3.new(0, 0, 0)
@@ -48,6 +55,10 @@ local rewardFrame: Frame
 local speedRewardLabel: TextLabel
 local moneyRewardLabel: TextLabel
 local claimButton: TextButton
+local claimAllFrame: Frame
+local claimAllButton: TextButton
+local noticeImage: ImageLabel
+local unclaimedValue: NumberValue
 local unlockedCounterLabel: TextLabel
 local fillFrame: Frame
 local tabProgressFrame: Frame
@@ -60,6 +71,7 @@ local status = { Discovered = {}, Claimed = {} }
 local contentCards: { Frame } = {}
 local currentBiomeButtonName: string? = nil
 local currentAnimalName: string? = nil
+local claimingAll = false
 
 local function RefreshStatus()
 	local result = Net:Invoke(RemoteConfig.AnimalIndex.GetStatus.Name)
@@ -276,6 +288,42 @@ local function OnClaimPressed()
 	end
 end
 
+-- The server owns the "which ones" decision and sends the success / nothing-
+-- to-claim toast itself, so this only has to re-pull status once it's done.
+local function OnClaimAllPressed()
+	if claimingAll then
+		return
+	end
+	claimingAll = true
+	local claimedCount = Net:Invoke(RemoteConfig.AnimalIndex.ClaimAllAnimalRewards.Name)
+	claimingAll = false
+
+	if claimedCount and claimedCount > 0 then
+		RefreshStatus()
+		RefreshCurrentBiome()
+	end
+end
+
+-- Badge follows the server's pushed count so it's right while the panel is
+-- closed; if the panel is open when the count moves (a hatch, a claim), the
+-- cards and claim button are re-pulled too, since Visible won't fire again.
+-- Claim All rides the same count: with nothing to take it would only ever earn
+-- a "No rewards to claim!" toast, so it isn't shown at all.
+local function OnUnclaimedChanged()
+	local hasUnclaimed = unclaimedValue.Value > 0
+
+	if noticeImage then
+		noticeImage.Visible = hasUnclaimed
+	end
+	if claimAllFrame then
+		claimAllFrame.Visible = hasUnclaimed
+	end
+	if animalIndexFrame.Visible then
+		RefreshStatus()
+		RefreshCurrentBiome()
+	end
+end
+
 -- Pressing the button on the bat you're already holding takes it off again -
 -- the Normal Bat is what you hold when no biome bat is equipped, so "" is how
 -- you get back to it.
@@ -293,8 +341,18 @@ local function OnEquipBatPressed()
 	Net:Invoke(RemoteConfig.Bats.EquipBat.Name, if equipped then "" else area)
 end
 
-local function BuildUI(mainFrames: Instance)
+local function BuildUI()
+	local mainFrames = UIRef.Await({ "Main", "Frames" })
 	animalIndexFrame = mainFrames:WaitForChild("AnimalIndex") :: Frame
+
+	-- Held as the frame rather than just the button because hiding it has to take
+	-- the green background and stroke with it. It's absolutely positioned, not
+	-- under a layout, so hiding it reflows nothing else in the header.
+	claimAllFrame = animalIndexFrame:WaitForChild("Header"):WaitForChild("ClaimAll") :: Frame
+	claimAllButton = claimAllFrame:WaitForChild("TextButton") :: TextButton
+	claimAllButton.Activated:Connect(OnClaimAllPressed)
+
+	noticeImage = UIRef.Await({ "HUD", "LeftIcons", "LeftIconsFrame", "Index", "Notice" }) :: ImageLabel
 
 	biomesList = animalIndexFrame:WaitForChild("Biomes"):WaitForChild("BiomesList"):WaitForChild("ScrollingFrame") :: ScrollingFrame
 	content = animalIndexFrame:WaitForChild("Content") :: ScrollingFrame
@@ -336,8 +394,13 @@ local function BuildUI(mainFrames: Instance)
 
 	-- The server is the only writer, so the label follows PlayerData rather than
 	-- an optimistic local guess about whether the equip took.
-	equippedBatValue = localPlayer:WaitForChild("PlayerData"):WaitForChild("EquippedBat") :: StringValue
+	equippedBatValue = PlayerDataClient.Await("EquippedBat") :: StringValue
 	equippedBatValue.Changed:Connect(RefreshCurrentBiome)
+
+	-- Pushed by IndexService once the profile loads (not part of the saved
+	-- template), so waiting on it also guarantees GetStatus won't return nil.
+	unclaimedValue = PlayerDataClient.Await("UnclaimedIndexRewards") :: NumberValue
+	unclaimedValue.Changed:Connect(OnUnclaimedChanged)
 
 	for _, biomeFrame in biomesList:GetChildren() do
 		if not biomeFrame:IsA("Frame") then
@@ -360,11 +423,10 @@ local function BuildUI(mainFrames: Instance)
 end
 
 function AnimalIndexController.Start()
-	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	local mainFrames = playerGui:WaitForChild("Main"):WaitForChild("Frames")
-	BuildUI(mainFrames)
+	BuildUI()
 
 	RefreshStatus()
+	OnUnclaimedChanged()
 
 	local defaultBiomeName = "GreenFields"
 	if not biomesList:FindFirstChild(defaultBiomeName) then

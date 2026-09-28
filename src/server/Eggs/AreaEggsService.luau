@@ -1,4 +1,5 @@
---This service will keep track of what eggs are spawned in each area and their states
+--This service spawns a cluster of eggs at every workspace.Functional.EggsAreas part and
+--keeps track of what eggs are spawned in each area and their states
 
 --//Services
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6,11 +7,13 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 
 --//Configs
+local CarrySpeedConfig = require(ReplicatedStorage.Shared.Configs.CarrySpeedConfig)
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local Vector3Utils = require(ReplicatedStorage.Shared.Packages.Vector3Utils)
 
 --//Cache
 local AreaEggsService = {}
@@ -20,18 +23,67 @@ local AreaEggsService = {}
 -- so a slot's index into this array is a stable id an egg can carry forward
 -- as its "NestSlotIndex" attribute across carry/drop/re-spawn.
 AreaEggsService.EggsInNests = {}
-AreaEggsService.CarriedEggs = {} -- rig carrying it (player character or NPC)
+-- [rig] = { Model, ... } in pickup order, for the rig carrying them (player
+-- character or NPC). A rig carrying nothing is *absent*, never an empty list:
+-- an empty table is truthy, and several call sites gate on
+-- `if CarriedEggs[rig] then`. CarryEggsService owns every write; readers should
+-- go through the accessors below.
+--
+-- It lives here rather than in CarryEggsService to break a require cycle -
+-- TreadmillService reads it to recompute carry speed, and CarryEggsService
+-- requires TreadmillService.
+AreaEggsService.CarriedEggs = {}
 AreaEggsService.DroppedEggs = {}
+
+-- The eggs a rig is carrying, oldest first. Always a list, empty when none -
+-- callers that need "is it carrying anything" should use GetCarriedCount.
+function AreaEggsService.GetCarried(rig: Model): { Model }
+	return AreaEggsService.CarriedEggs[rig] or {}
+end
+
+function AreaEggsService.GetCarriedCount(rig: Model): number
+	local carried = AreaEggsService.CarriedEggs[rig]
+	return if carried then #carried else 0
+end
+
+-- The carried egg from the harshest area, by CarrySpeedConfig's modifier - the
+-- one that sets the carrier's walk speed, since the penalties don't stack.
+function AreaEggsService.GetSlowestCarried(rig: Model): Model?
+	local slowest: Model?, slowestModifier: number?
+	for _, egg in AreaEggsService.GetCarried(rig) do
+		local modifier = CarrySpeedConfig.GetModifier(egg:GetAttribute("Area"))
+		if not slowestModifier or modifier < slowestModifier then
+			slowest, slowestModifier = egg, modifier
+		end
+	end
+	return slowest
+end
 
 type PlacedEgg = { eggModel: Model?, nestModel: Model, position: Vector3, radius: number }
 
 local AreaEndAtFolder: Folder
+
+-- [areaName] = its workspace.Functional.SpawnEggFloors part. Filled lazily by
+-- GetAreaFloor rather than in Start: services start in no particular order
+-- (init.server.luau task.spawns each Start), and EggGuardsService runs its
+-- first think() the moment a guard spawns, which can land before this
+-- service's Start. Hits are re-validated against floor.Parent so a floor
+-- replaced in Studio doesn't leave a dead reference behind.
+local areaFloors: { [string]: BasePart } = {}
 
 -- Eggs spawned since the last yield - SpawnEggsInAllAreas resets it, Place
 -- bumps it and yields a frame every NEST_RESET_BATCH_SIZE so a full reset's
 -- clone/replication cost is spread instead of landing in one frame.
 local spawnedSinceYield = 0
 
+-- Spawn announcements (SecretEggSpawned) waiting for FlushSpawnAnnouncements -
+-- held back so a night reset's Secrets and Eternal all announce together at
+-- the start of the morning rather than mid-night behind the barrier.
+local pendingAnnouncements: { { eggName: string, area: string } } = {}
+
+-- Clusters EggsInEachArea nests around an EggsAreas marker part: the first two
+-- touch at the marker, every later one touches a random already-placed nest.
+-- MinX/MaxX (NumberValue children) bound the cluster along X.
 local function SpawnEggsInArea(area: BasePart)
     local placedEggs: { PlacedEgg } = {}
     AreaEggsService.EggsInNests[area.Name] = placedEggs
@@ -67,7 +119,7 @@ local function SpawnEggsInArea(area: BasePart)
             -- Only fresh rolls announce - RestockNest re-spawns an egg that was
             -- already announced when it first landed in the nest.
             if EggsConfig.Eggs[eggName].Rarity == "Secret" then
-                Net:RemoteEvent(RemoteConfig.Notifications.SecretEggSpawned.Name):FireAllClients(eggName, area.Name)
+                table.insert(pendingAnnouncements, { eggName = eggName, area = area.Name })
             end
 
             spawnedSinceYield += 1
@@ -176,13 +228,20 @@ local function ClearEggsInAllAreas()
     table.clear(AreaEggsService.EggsInNests)
 end
 
+-- One marker part per area under workspace.Functional.EggsAreas, named after
+-- the area - areas without one simply get no eggs.
 local function SpawnEggsInAllAreas()
     ClearEggsInAllAreas()
     spawnedSinceYield = 0
     for _, area in workspace.Functional.EggsAreas:GetChildren() do
-        if area:IsA("BasePart") then
-            SpawnEggsInArea(area)
+        if not area:IsA("BasePart") then
+            continue
         end
+        if not EggsConfig.EggsPerArea[area.Name] then
+            warn(`AreaEggsService: {area:GetFullName()} has no EggsConfig.EggsPerArea pool - skipped`)
+            continue
+        end
+        SpawnEggsInArea(area)
     end
 end
 
@@ -192,6 +251,9 @@ end
 -- whose boundary the position is still short of. Independent of any egg's
 -- own "Area" attribute (that tracks origin, not current location).
 function AreaEggsService.GetAreaAtPosition(position: Vector3): string?
+    if not AreaEndAtFolder then
+        return nil -- called before Start (see areaFloors for the start-order story)
+    end
     for _, areaName in EggsConfig.AreaOrder do
         local boundary = AreaEndAtFolder:FindFirstChild(areaName)
         if boundary and position.Z > boundary.Position.Z then
@@ -199,6 +261,50 @@ function AreaEggsService.GetAreaAtPosition(position: Vector3): string?
         end
     end
     return nil
+end
+
+-- The SpawnEggFloors part named after `area` - the walkable ground of that area,
+-- which is what "in the area" means for IsPositionInArea.
+-- nil for an area with no floor part yet (LavaLands/OceanDepths/AncientLands).
+function AreaEggsService.GetAreaFloor(area: string): BasePart?
+    local cached = areaFloors[area]
+    if cached and cached.Parent then
+        return cached
+    end
+
+    local floorsFolder = workspace.Functional:FindFirstChild("SpawnEggFloors")
+    local floor = floorsFolder and floorsFolder:FindFirstChild(area)
+    if not (floor and floor:IsA("BasePart")) then
+        areaFloors[area] = nil
+        return nil
+    end
+
+    areaFloors[area] = floor
+    return floor
+end
+
+-- Whether a world position is standing on `area`'s floor: over it in XZ (with
+-- `padding` studs of slack past the edge) and no more than `maxHeight` studs
+-- above its top surface. Y is otherwise ignored - players jump, stand on
+-- nests, and the floors never overlap in XZ - and there's no lower bound
+-- either, since dropping off a terrace edge means leaving the XZ box anyway.
+-- Both tests run in the floor's own axes so a rotated floor still works.
+-- Always false for an area with no floor part.
+function AreaEggsService.IsPositionInArea(position: Vector3, area: string, padding: number?, maxHeight: number?): boolean
+    local floor = AreaEggsService.GetAreaFloor(area)
+    if not floor then
+        return false
+    end
+    if not Vector3Utils.isInsideBoxXZ(position, floor, padding) then
+        return false
+    end
+    if maxHeight then
+        local localY = floor.CFrame:PointToObjectSpace(position).Y
+        if localY > floor.Size.Y / 2 + maxHeight then
+            return false
+        end
+    end
+    return true
 end
 
 -- Places a fresh egg back into the nest slot it originally came from (see
@@ -222,11 +328,70 @@ function AreaEggsService.RestockNest(area: string, nestSlotIndex: number?, eggNa
     slot.eggModel = eggModel
 end
 
+-- Swaps whatever egg sits in a random occupied nest of `area` for eggName,
+-- nest and all - the new egg gets a nest sized for itself. Returns false if
+-- the area has no occupied nest.
+local function PlaceInRandomNest(area: string, eggName: string, eggScale: number): boolean
+    local candidates = {}
+    for slotIndex, slot in AreaEggsService.EggsInNests[area] or {} do
+        if slot.eggModel and slot.eggModel.Parent then
+            table.insert(candidates, slotIndex)
+        end
+    end
+    if #candidates == 0 then
+        warn(`AreaEggsService: no occupied nest in {area} to put {eggName} in`)
+        return false
+    end
+
+    local slotIndex = candidates[math.random(#candidates)]
+    local slot = AreaEggsService.EggsInNests[area][slotIndex]
+    local eggModel = SpawnsEggsService.SpawnEgg(eggName, eggScale, slot.position, true, area, EggsConfig.BABY_SCALE_FRACTION)
+    if not eggModel then
+        return false
+    end
+
+    slot.nestModel:Destroy() -- takes the egg it held with it
+    slot.nestModel = eggModel.Parent :: Model
+    slot.eggModel = eggModel
+    eggModel:SetAttribute("NestSlotIndex", slotIndex)
+    return true
+end
+
 -- Clears every nest on the map (destroying whatever egg each one currently
--- holds, if any) and repopulates all of them fresh - the "as if the server
--- just started" reset NestResetService runs on its periodic night event.
-function AreaEggsService.ResetAllNests()
+-- holds, if any - an unstolen Eternal included) and repopulates all of them
+-- fresh - the "as if the server just started" reset NestResetService runs on
+-- its periodic night event.
+--
+-- eternalEggName (an Eternal night) places that Eternal into a random nest of
+-- its area and queues its announcement. Announcements go out on
+-- FlushSpawnAnnouncements, which NestResetService calls when morning starts.
+function AreaEggsService.ResetAllNests(eternalEggName: string?)
     SpawnEggsInAllAreas()
+
+    if eternalEggName then
+        local area
+        for _, eternal in EggsConfig.GetEternalEggs() do
+            if eternal.Name == eternalEggName then
+                area = eternal.Area
+                break
+            end
+        end
+        if not area then
+            warn(`AreaEggsService: {eternalEggName} isn't an Eternal egg in any EggsPerArea pool`)
+        elseif PlaceInRandomNest(area, eternalEggName, EggsConfig.RollGlobalScalePercent()) then
+            table.insert(pendingAnnouncements, { eggName = eternalEggName, area = area })
+        end
+    end
+end
+
+-- Sends every queued spawn announcement to all players.
+function AreaEggsService.FlushSpawnAnnouncements()
+    local announcements = pendingAnnouncements
+    pendingAnnouncements = {}
+    local remote = Net:RemoteEvent(RemoteConfig.Notifications.SecretEggSpawned.Name)
+    for _, announcement in announcements do
+        remote:FireAllClients(announcement.eggName, announcement.area)
+    end
 end
 
 -- Destroys every egg currently lying dropped in the wild (voluntarily dropped
@@ -243,6 +408,7 @@ function AreaEggsService.Start(Services)
     SpawnsEggsService = Services.SpawnsEggsService
     AreaEndAtFolder = workspace.Functional.AreaEndAt
     SpawnEggsInAllAreas()
+    AreaEggsService.FlushSpawnAnnouncements()
 end
 
 return AreaEggsService

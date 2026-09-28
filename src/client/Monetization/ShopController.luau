@@ -10,6 +10,10 @@ local SpeedBoostConfig = require(ReplicatedStorage.Shared.Configs.SpeedBoostConf
 local BoostPassesConfig = require(ReplicatedStorage.Shared.Configs.BoostPassesConfig)
 local PacksConfig = require(ReplicatedStorage.Shared.Configs.PacksConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
+local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -26,17 +30,6 @@ local SECTION_BUTTONS = {
 }
 
 local SCROLL_TWEEN_INFO = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-
--- Matches the comma-grouped style the pack tiles were authored with
--- ("$50,000", "+1,000,000") rather than NumberFormat's abbreviated "50K".
-local function formatWithCommas(value: number): string
-	local text = tostring(math.floor(value))
-	local grouped, replacements = text, 1
-	while replacements > 0 do
-		grouped, replacements = grouped:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
-	end
-	return grouped
-end
 
 -- Takes the label rather than the button: the Gamepasses tiles hold two
 -- TextLabels inside one button (RobuxText/OwnedText), so the caller has to say
@@ -123,21 +116,29 @@ end
 
 -- PurchaseMoneyFrame and PurchaseSpeedFrame are structurally identical (down to
 -- both reusing the "MoneyPacks" folder name), so one function drives both.
--- PacksConfig is the source of truth for the amount: it's written into the tile
--- label here and granted server-side by PacksService, so the two can't drift.
+-- PacksConfig.GetAmount is the source of truth for the amount: packs scale with
+-- the player's income / treadmill rate, so the labels are redrawn from the
+-- published PlayerProgress whenever it changes, and PacksService grants the
+-- same figure - the two can't drift.
 local function wirePackSection(sectionFrame: Frame, entries, productIds, packType: string, prefix: string)
 	local packsFolder = sectionFrame:WaitForChild("MoneyPacks")
+	local playerData = PlayerDataClient.AwaitFolder()
+	local amountLabels: { [number]: TextLabel } = {}
 
-	for index, entry in entries do
+	local function refreshAmounts()
+		local progress = PlayerProgress.Read(playerData)
+		for index, amountLabel in amountLabels do
+			amountLabel.Text = `{prefix}{NumberFormat.WithCommas(PacksConfig.GetAmount(packType, index, progress) or 0)}`
+		end
+	end
+
+	for index in entries do
 		local packFrame = packsFolder:FindFirstChild(tostring(index))
 		if not packFrame then
 			continue
 		end
 
-		local amountLabel = packFrame:FindFirstChildOfClass("TextLabel")
-		if amountLabel then
-			amountLabel.Text = `{prefix}{formatWithCommas(entry.Amount)}`
-		end
+		amountLabels[index] = packFrame:FindFirstChildOfClass("TextLabel")
 
 		local buyFrame = packFrame:FindFirstChild("Buy")
 		local buyButton = buyFrame and buyFrame:FindFirstChildOfClass("TextButton")
@@ -154,6 +155,9 @@ local function wirePackSection(sectionFrame: Frame, entries, productIds, packTyp
 			tryShowLivePrice(buyButton:FindFirstChildOfClass("TextLabel"), productId)
 		end
 	end
+
+	refreshAmounts()
+	PlayerProgress.OnChanged(playerData, refreshAmounts)
 end
 
 -- Unlike every other section, these tiles carry two TextLabels inside the same
@@ -263,8 +267,7 @@ local function wireShopButtons(shopFrame: Frame, scrollingFrame: ScrollingFrame)
 end
 
 function ShopController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local shopFrame = playerGui:WaitForChild("Main"):WaitForChild("Frames"):WaitForChild("Shop")
+	local shopFrame = UIRef.Await({ "Main", "Frames", "Shop" })
 	local scrollingFrame = shopFrame:WaitForChild("ScrollingFrame")
 
 	local x2SpeedFrame = scrollingFrame:WaitForChild("x2 SpeedFrame")

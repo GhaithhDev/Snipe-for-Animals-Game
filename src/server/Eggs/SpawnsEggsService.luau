@@ -14,6 +14,7 @@ local IsTesting = false
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
+local ProximityPromptsUtils = require(ReplicatedStorage.Shared.Packages.ProximityPromptsUtils)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Assets
@@ -85,11 +86,12 @@ end
 
 -- AlwaysOnTop so the egg reads through terrain and props from across the map.
 -- Only for eggs lying on the ground - CarryEggsService strips it on pickup.
-local function AddSecretHighlight(eggModel: Model)
+-- Named SecretHighlight for every rarity - CarryEggsService strips it by that name.
+local function AddRarityHighlight(eggModel: Model, color: Color3)
     local highlight = Instance.new("Highlight")
     highlight.Name = "SecretHighlight"
-    highlight.FillColor = EggsConfig.SECRET_HIGHLIGHT_COLOR
-    highlight.OutlineColor = EggsConfig.SECRET_HIGHLIGHT_COLOR
+    highlight.FillColor = color
+    highlight.OutlineColor = color
     highlight.FillTransparency = EggsConfig.SECRET_HIGHLIGHT_FILL_TRANSPARENCY
     highlight.OutlineTransparency = EggsConfig.SECRET_HIGHLIGHT_OUTLINE_TRANSPARENCY
     highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
@@ -102,7 +104,7 @@ local function AddCarryPrompt(eggModel: Model)
         return
     end
 
-    local prompt = Instance.new("ProximityPrompt")
+    local prompt = ProximityPromptsUtils.Create()
     prompt.Name = "CarryPrompt"
     prompt.ActionText = EggsConfig.CARRY_PROMPT_ACTION_TEXT
     prompt.ObjectText = eggModel.Name
@@ -139,8 +141,9 @@ function SpawnsEggsService.SpawnEgg(eggName: string, eggScale: number, spawnPosi
     eggModel:SetAttribute("EggName", eggName)
     eggModel:SetAttribute("EggScale", eggScale)
     eggModel:SetAttribute("Area", area)
-    local yPosition = workspace.Functional.EggsAreas[area].Position.Y
-    ModelUtils.AlignModelBottom(eggModel, Vector3.new(spawnPosition.X, yPosition,spawnPosition.Z))
+    -- spawnPosition.Y is the ground the caller wants the egg's bottom on (a
+    -- EggsAreas marker, a nest slot, or a raycast hit for a dropped egg)
+    ModelUtils.AlignModelBottom(eggModel, spawnPosition)
     -- Non-queryable: a map egg is only ever taken via its ProximityPrompt, and
     -- staying out of raycasts keeps it from blocking the ones aimed AT it - an
     -- egg guard's line-of-sight ray ends at the egg's center, so a queryable
@@ -153,8 +156,9 @@ function SpawnsEggsService.SpawnEgg(eggName: string, eggScale: number, spawnPosi
         SpawnNest(eggModel)
     end
 
-    if EggsConfig.Eggs[eggName].Rarity == "Secret" then
-        AddSecretHighlight(eggModel)
+    local highlightColor = EggsConfig.RARITY_HIGHLIGHT_COLORS[EggsConfig.Eggs[eggName].Rarity]
+    if highlightColor then
+        AddRarityHighlight(eggModel, highlightColor)
     end
     AddCarryPrompt(eggModel)
 

@@ -35,4 +35,17 @@ function TimeFormat.FormatDuration(totalSeconds: number): string
 	return table.concat(parts, " ")
 end
 
+-- Formats a number of seconds as a countdown clock, e.g. 350 -> "05:50",
+-- 3661 -> "1:01:01". Floors fractions and treats negative input as zero.
+function TimeFormat.FormatClock(totalSeconds: number): string
+	local remaining = math.max(0, math.floor(totalSeconds))
+	local hours = remaining // 3600
+	local minutes = (remaining % 3600) // 60
+	local seconds = remaining % 60
+	if hours > 0 then
+		return string.format("%d:%02d:%02d", hours, minutes, seconds)
+	end
+	return string.format("%02d:%02d", minutes, seconds)
+end
+
 return TimeFormat

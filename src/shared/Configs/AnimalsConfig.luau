@@ -57,40 +57,40 @@ AnimalsConfig.Pets = {
 		Image = "rbxassetid://105070264203710",
 	},
 	["Ruota Rana"] = {
-		MoneyPerSecond = 130,
+		MoneyPerSecond = 160,
 		HatchesFrom = "Ruota Rana Egg",
 		Image = "rbxassetid://112804643962007",
 	},
 	["Turtle"] = {
-		MoneyPerSecond = 130,
+		MoneyPerSecond = 200,
 		HatchesFrom = "Turtle Egg",
 		Image = "rbxassetid://77896801689258",
 	},
 	["Frog"] = {
-		MoneyPerSecond = 150,
+		MoneyPerSecond = 300,
 		HatchesFrom = "Frog Egg",
 		Image = "rbxassetid://102958959746423",
 	},
 
 	--SandLands
 	Camel = {
-		MoneyPerSecond = 150,
+		MoneyPerSecond = 200,
 		HatchesFrom = "Camel Egg",
 		Image = "rbxassetid://127213290198795",
 	},
 	Elephant = {
-		MoneyPerSecond = 200,
+		MoneyPerSecond = 300,
 		HatchesFrom = "Elephant Egg",
 		Image = "rbxassetid://91926676744621",
 	},
 
 	["Fragilo Camilo"] = {
-		MoneyPerSecond = 250,
+		MoneyPerSecond = 400,
 		HatchesFrom = "Fragilo Camilo Egg",
 		Image = "rbxassetid://128948529659427",
 	},
 	["Spider"] = {
-		MoneyPerSecond = 400,
+		MoneyPerSecond = 500,
 		HatchesFrom = "Spider Egg",
 		Image = "rbxassetid://111495451652785",
 	},
@@ -100,14 +100,14 @@ AnimalsConfig.Pets = {
 		Image = "rbxassetid://94784182967894",
 	},
 	Scorpion = {
-		MoneyPerSecond = 750,
+		MoneyPerSecond = 1_000,
 		HatchesFrom = "Scorpion Egg",
 		Image = "rbxassetid://117538563028814",
 	},
 
 	--WildWoods
 	Tiger = {
-		MoneyPerSecond = 1000,
+		MoneyPerSecond = 20_000,
 		HatchesFrom = "Tiger Egg",
 		Image = "rbxassetid://111085165570615",
 	},
@@ -134,12 +134,12 @@ AnimalsConfig.Pets = {
 	["Big Foot"] = {
 		MoneyPerSecond = 3000,
 		HatchesFrom = "Big Foot Egg",
-		Image = "rbxassetid://129733658519141 ",
+		Image = "rbxassetid://129733658519141",
 	},
 
 	--FrozenLands
 	Yeti = {
-		MoneyPerSecond = 4000,
+		MoneyPerSecond = 35_000,
 		HatchesFrom = "Yeti Egg",
 		Image = "rbxassetid://75449331235760",
 	},
@@ -171,96 +171,96 @@ AnimalsConfig.Pets = {
 
 	--LavaLands
 	["Lava Frog"] = {
-		MoneyPerSecond = 9000,
+		MoneyPerSecond = 12_000,
 		HatchesFrom = "Lava Frog Egg",
 		Image = "rbxassetid://106082372447894",
 	},
 	["Lava Tiger"] = {
-		MoneyPerSecond = 10000,
+		MoneyPerSecond = 14_000,
 		HatchesFrom = "Lava Tiger Egg",
 		Image = "rbxassetid://121834196012808",
 	},
 	["Lava Spider"] = {
-		MoneyPerSecond = 11000,
+		MoneyPerSecond = 17_000,
 		HatchesFrom = "Lava Spider Egg",
 		Image = "rbxassetid://73327777476447",
 	},
 	["Lava Scorpion"] = {
-		MoneyPerSecond = 12000,
+		MoneyPerSecond = 21_000,
 		HatchesFrom = "Lava Scorpion Egg",
 		Image = "rbxassetid://98685978669592",
 	},
 	["Lava Mammoth"] = {
-		MoneyPerSecond = 13000,
+		MoneyPerSecond = 25_000,
 		HatchesFrom = "Lava Mammoth Egg",
 		Image = "rbxassetid://101969369048339",
 	},
 	["Lava Turtle"] = {
-		MoneyPerSecond = 14000,
+		MoneyPerSecond = 50_000,
 		HatchesFrom = "Lava Turtle Egg",
 		Image = "rbxassetid://72397733862272",
 	},
 
 	--OceanDepths 
 	["PufferFish"] = {
-		MoneyPerSecond = 10_000,
+		MoneyPerSecond = 32_000,
 		HatchesFrom = "PufferFish Egg",
 		Image = "rbxassetid://94909889668550",
 	},
 	["Trippi Troppie"] = {
-		MoneyPerSecond = 12_000,
+		MoneyPerSecond = 37_000,
 		HatchesFrom = "Trippi Troppie Egg",
 		Image = "rbxassetid://124864347129779",
 	},
 	["Bananita Dolphinita"] = {
-		MoneyPerSecond = 14_500,
+		MoneyPerSecond = 44_000,
 		HatchesFrom = "Bananita Dolphinita Egg",
 		Image = "rbxassetid://70399528718018",
 	},
 	["Tralalero Tralala"] = {
-		MoneyPerSecond = 18_000,
+		MoneyPerSecond = 55_000,
 		HatchesFrom = "Tralalero Tralala Egg",
 		Image = "rbxassetid://87027622531974",
 	},
 	["MantaRay"] = {
-		MoneyPerSecond = 22_500,
+		MoneyPerSecond = 66_000,
 		HatchesFrom = "MantaRay Egg",
 		Image = "rbxassetid://140390660535394",
 	},
 	["Kraken"] = {
-		MoneyPerSecond = 25_000,
+		MoneyPerSecond = 250_000,
 		HatchesFrom = "Kraken Egg",
 		Image = "rbxassetid://136255739772405",
 	},
 
 	--AncientLands
 	["Dodo"] = {
-		MoneyPerSecond = 27_000,
+		MoneyPerSecond = 82_000,
 		HatchesFrom = "Dodo Egg",
 		Image = "rbxassetid://105047309248728",
 	},
 	["Nuclearo Dinossauro"] = {
-		MoneyPerSecond = 30_000,
+		MoneyPerSecond = 96_000,
 		HatchesFrom = "Nuclearo Dinossauro Egg",
 		Image = "rbxassetid://130055527627897",
 	},
 	["Pterodactyl"] = {
-		MoneyPerSecond = 35_000,
+		MoneyPerSecond = 115_000,
 		HatchesFrom = "Pterodactyl Egg",
 		Image = "rbxassetid://73296123570424",
 	},
 	["Stegosaurus"] = {
-		MoneyPerSecond = 40_000,
+		MoneyPerSecond = 140_000,
 		HatchesFrom = "Stegosaurus Egg",
 		Image = "rbxassetid://87355976277581",
 	},
 	["Triceratops"] = {
-		MoneyPerSecond = 45_000,
+		MoneyPerSecond = 170_000,
 		HatchesFrom = "Triceratops Egg",
 		Image = "rbxassetid://111380180638501",
 	},
 	["T-Rex"] = {
-		MoneyPerSecond = 50_000,
+		MoneyPerSecond = 340_000,
 		HatchesFrom = "T-Rex Egg",
 		Image = "rbxassetid://71112767985698",
 	},

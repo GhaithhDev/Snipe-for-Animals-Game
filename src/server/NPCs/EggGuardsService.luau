@@ -2,39 +2,52 @@
 	EggGuardsService
 
 	Spawns one guard per Workspace.Functional.EggGuardsSpawnPositions part and
-	runs a simple 5-state behavior on top of PathfindingAgent:
+	runs a simple 6-state behavior on top of PathfindingAgent:
 
 	  Idle             -> arrived back at the spawn position; sleeping.
-	  WakingUp         -> just spotted a carrier/dropped egg from Idle; stands
-	                      still playing a one-shot wake-up animation before it
-	                      actually starts moving.
-	  Chasing          -> some player is carrying an egg tagged with this
-	                      guard's Area (anywhere on the map - no detection
-	                      range); chase the closest such carrier.
-	  RetrievingEgg    -> no carrier, but a dropped egg is currently sitting
+	  WakingUp         -> just spotted an intruder/dropped egg from Idle;
+	                      stands still playing a one-shot wake-up animation
+	                      before it actually starts moving.
+	  Chasing          -> some alive player is carrying an egg from this
+	                      guard's area, wherever they are on the map; chase
+	                      the closest one, and drop the chase the instant they
+	                      no longer carry one (the leash in moveChasingGuard).
+	                      Everyone else is ignored.
+	  RetrievingEgg    -> no intruder, but a dropped egg is currently sitting
 	                      inside this guard's own territory (judged by live
-	                      position via AreaEggsService.GetAreaAtPosition, not
-	                      the egg's origin Area attribute); walk to it and
-	                      pick it up.
+	                      position against the same floor part, not the egg's
+	                      origin Area attribute); walk to it and pick it up.
 	  ReturningToSpawn -> nothing to chase or retrieve (or already carrying a
 	                      retrieved egg home); walk back to the spawn position.
+	  Frozen           -> the FreezeGuards dev product (FreezeAll below): held
+	                      dead still under an ice crystal for FREEZE_DURATION,
+	                      then handed back to whatever mode it was in. Not a
+	                      decision think() can make - only FreezeAll enters it
+	                      and only thawGuard leaves it.
+
+	"Territory" is a real place, not a label: the workspace.Functional
+	.SpawnEggFloors part named after the guard's Area attribute - that area's
+	walkable ground - judged in XZ with a height cap
+	(AreaEggsService.IsPositionInArea). It decides which dropped
+	eggs a guard retrieves; chasing isn't bounded by it.
 
 	Each mode has its own animation (state.animations, built per-guard at
 	spawn as "<GuardName>Sleep"/"Wakeup"/"Run"/"Walk" - RetrievingEgg reuses
 	the Walk clip); setMode swaps between them on every transition. A guard
 	only passes through WakingUp coming from Idle - one already moving
-	(ReturningToSpawn) that re-spots a carrier or a retrievable egg jumps
+	(ReturningToSpawn) that re-spots an intruder or a retrievable egg jumps
 	straight to Chasing/RetrievingEgg since it's already awake.
 
-	Catching a carrier force-drops their egg (CarryEggsService.ForceDropEgg)
-	and briefly stuns/knocks them back. Once the egg is gone - dropped here,
-	or banked into inventory by ZoneTrackerService when the player escapes
-	with it - AreaEggsService.CarriedEggs[rig] goes nil on its own, so the
-	next think() naturally ends the chase; no extra state to unwind either way.
-	Any egg (voluntarily dropped or force-dropped by a catch) that lands back
-	inside the guard's own territory gets picked up on a later think() and
-	carried home - restocked into the exact nest slot it originally came from
-	via a "NestSlotIndex" attribute threaded through every carry/drop hop (see
+	Catching an intruder force-drops every egg they're carrying, wherever
+	they came from (CarryEggsService.ForceDropEggs), briefly stuns/knocks them
+	back, and puts them on this guard's CATCH_COOLDOWN so they aren't
+	re-acquired the frame they hit the ground. The chase ends when the target
+	no longer carries one of this area's eggs - dropped, caught, or banked at
+	the Bases border by ZoneTrackerService. Any egg (voluntarily dropped or
+	force-dropped by a catch) that lands back inside the guard's own
+	territory gets picked up on a later think() and carried home - restocked
+	into the exact nest slot it originally came from via a "NestSlotIndex"
+	attribute threaded through every carry/drop hop (see
 	AreaEggsService.RestockNest).
 
 	Chasing is the one mode that doesn't use PathfindingAgent at all: a guard
@@ -42,7 +55,9 @@
 	stepChase, one shared Heartbeat loop over every Chasing guard, at that
 	guard's own WalkSpeed. The aim point is predicted from a few frames of
 	tracked target positions plus the player's ping, because the position the
-	server reads for a client-owned character is always a little stale.
+	server reads for a client-owned character is always a little stale. The
+	same per-frame loop runs the leash, so dropping or banking the egg ends a
+	chase within one Heartbeat rather than one think.
 	RetrievingEgg/ReturningToSpawn still steer through PathfindingAgent, so
 	spawn/despawn/loop plumbing (shared with any future pathfinding NPC
 	service) still lives there; everything below is egg-guard-specific.
@@ -57,7 +72,9 @@ local RunService = game:GetService("RunService")
 local PathfindingAgent = require(script.Parent.PathfindingAgent)
 
 --//Configs
+local CarrySpeedConfig = require(ReplicatedStorage.Shared.Configs.CarrySpeedConfig)
 local EggGuardsConfig = require(ReplicatedStorage.Shared.Configs.EggGuardsConfig)
+local PainPointOffersConfig = require(ReplicatedStorage.Shared.Configs.PainPointOffersConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Modules
@@ -71,18 +88,89 @@ local AnimationService = require(ServerScriptService.Server.Animation.AnimationS
 local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
 local KnockbackService = require(ServerScriptService.Server.Combat.KnockbackService)
+local PainPointOffersService = require(ServerScriptService.Server.Monetization.PainPointOffersService)
 
 local EggGuardAssets = ReplicatedStorage.Shared.Assets.Animals
+local IceCrystalTemplate = ReplicatedStorage.Shared.Assets.IceCrystal -- Model whose PrimaryPart is the single crystal MeshPart
 
 local EggGuardsService = {}
 
 local eggGuardsFolder: Folder?
+
+-- Where the freeze crystals live. Deliberately NOT eggGuardsFolder: the
+-- client's GuardAlertController treats every Model child of that folder as a
+-- guard to hang a highlight and "!" off.
+local iceCrystalsFolder: Folder?
+
+-- Every live guard, [Model] = state - the only enumeration of guards there
+-- is (chasingGuards below only holds the ones mid-chase). PathfindingAgent
+-- fills it in SpawnNPC (opts.registry) and clears it in DespawnNPC.
+local guardStates: { [Model]: any } = {}
 
 -- Ignores Y - a guard's root sits at a different height than a player's, so
 -- raw Vector3 distance stays large even when they're standing right next to
 -- each other.
 local function horizontalDistance(a: Vector3, b: Vector3): number
 	return Vector2.new(a.X - b.X, a.Z - b.Z).Magnitude
+end
+
+------------------------------------------------------------------------
+-- TERRITORY + CATCH COOLDOWN
+------------------------------------------------------------------------
+
+-- Is `position` inside this guard's territory (its area's SpawnEggFloors part).
+local function isInGuardArea(state, position: Vector3): boolean
+	return AreaEggsService.IsPositionInArea(position, state.area, 0, EggGuardsConfig.AREA_MAX_HEIGHT)
+end
+
+-- state.catchCooldowns: [rig Model] = os.clock() at which this guard may
+-- target it again. Lives on the guard's state rather than service-wide, so it
+-- dies with the guard and another area's guard is never affected. Pruned on
+-- every read - an entry outlives its expiry by at most one think, and one
+-- whose rig was destroyed (respawn/leave) goes on the first sweep after;
+-- nothing to hook on PlayerRemoving because the keys are characters, not
+-- players.
+local function pruneCatchCooldowns(state, now: number)
+	for rig, expiresAt in state.catchCooldowns do
+		if now >= expiresAt or not rig.Parent then
+			state.catchCooldowns[rig] = nil -- nil-ing the current key mid-traversal is fine in Luau
+		end
+	end
+end
+
+local function isOnCatchCooldown(state, rig: Model, now: number): boolean
+	local expiresAt = state.catchCooldowns[rig]
+	return expiresAt ~= nil and now < expiresAt
+end
+
+local function startCatchCooldown(state, rig: Model)
+	state.catchCooldowns[rig] = os.clock() + EggGuardsConfig.CATCH_COOLDOWN
+end
+
+-- The one definition of "someone this guard should be after", shared by
+-- think() (acquire / keep) and the per-frame leash in moveChasingGuard so the
+-- two can never disagree about a target: alive, not just caught by this
+-- guard, and carrying at least one egg from this guard's area. Dropping or
+-- banking those eggs mid-chase fails the carry check, so the leash ends the
+-- chase that same frame.
+local function isValidTarget(state, root: BasePart, now: number): boolean
+	local rig = root.Parent
+	if not rig then
+		return false
+	end
+	local humanoid = rig:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return false
+	end
+	if isOnCatchCooldown(state, rig, now) then
+		return false
+	end
+	for _, egg in AreaEggsService.GetCarried(rig) do
+		if egg:GetAttribute("Area") == state.area then
+			return true
+		end
+	end
+	return false
 end
 
 ------------------------------------------------------------------------
@@ -160,8 +248,9 @@ end
 
 -- Where the target is heading, not where it was: the measured window velocity
 -- carried forward by the prediction time plus the player's ping, which is how
--- stale the position we just read already is. Guards can also chase an NPC
--- carrier (see catchTarget), where there's no player and no ping term.
+-- stale the position we just read already is. `player` is optional purely
+-- defensively (a character mid-removal can briefly have no player) - with no
+-- player there's no ping term.
 local function getPredictedPosition(part: BasePart, player: Player?, fromPosition: Vector3): Vector3
 	local entry = targetHistory[part]
 	if not entry then
@@ -196,9 +285,11 @@ end
 -- Stops the outgoing mode's animation and resumes the incoming one, via the
 -- per-mode animation names built once in state.animations at spawn time
 -- (state.animations.Idle = "<GuardName>Sleep", etc.) - a plain lookup instead
--- of special-casing "moving vs idle" now that each of the 4 modes has its own
--- animation. Idle also owns a facing tween (see below), started/cancelled
--- here alongside the animation swap so both always agree on current mode.
+-- of special-casing "moving vs idle" now that each of the 5 moving/idle modes
+-- has its own animation. Frozen is the exception: it has no clip of its own
+-- and instead holds the outgoing one mid-pose (see below). Idle also owns a
+-- facing tween (see below), started/cancelled here alongside the animation
+-- swap so both always agree on current mode.
 local function setMode(state, newMode: string)
 	if state.mode == newMode then return end
 
@@ -208,11 +299,34 @@ local function setMode(state, newMode: string)
 	state.mode = newMode
 	state.model:SetAttribute("Mode", newMode)
 
-	if previousAnimation and previousAnimation ~= nextAnimation then
-		AnimationService.Stop(state.model, previousAnimation)
-	end
-	if nextAnimation then
-		AnimationService.Resume(state.model, nextAnimation)
+	if newMode == "Frozen" then
+		-- Hold the outgoing clip where it is instead of stopping it - a frozen
+		-- guard should look stopped dead mid-stride, not snapped back to its
+		-- bind pose. Remembered so the thaw can un-pause it, along with the
+		-- mode to hand back to.
+		state.frozenAnimation = previousAnimation
+		state.modeBeforeFreeze = previousMode
+		if previousAnimation then
+			AnimationService.AdjustSpeed(state.model, previousAnimation, 0)
+		end
+	else
+		if previousMode == "Frozen" then
+			-- Un-pause explicitly: the client's Resume is a bare track:Play(),
+			-- which isn't guaranteed to reset a 0 speed on a track that's still
+			-- technically playing. Then treat the held clip as the outgoing one
+			-- so the generic swap below stops it or keeps it as appropriate.
+			previousAnimation = state.frozenAnimation
+			state.frozenAnimation = nil
+			if previousAnimation then
+				AnimationService.AdjustSpeed(state.model, previousAnimation, 1)
+			end
+		end
+		if previousAnimation and previousAnimation ~= nextAnimation then
+			AnimationService.Stop(state.model, previousAnimation)
+		end
+		if nextAnimation then
+			AnimationService.Resume(state.model, nextAnimation)
+		end
 	end
 
 	-- Leaving Idle (e.g. a new carrier shows up mid-tween) cancels any
@@ -223,21 +337,31 @@ local function setMode(state, newMode: string)
 		state.facingTween = nil
 	end
 
-	-- Chasing owns the root outright: it's anchored and placed by stepChase
-	-- every frame, so the Humanoid and SimplePath have to be told to let go
-	-- first (StopPath cancels both the path and the MoveTo it issues directly,
-	-- either of which would keep fighting the anchor). Handing the root back on
-	-- the way out is what keeps a guard from staying frozen mid-map.
+	-- Only Chasing is in the per-frame chase set - a frozen guard mustn't be
+	-- stepped, leashed or allowed to catch.
 	if newMode == "Chasing" then
-		PathfindingAgent.StopPath(state)
-		--ModelUtils.AnchorModel(state.model)
-		state.root.Anchored = true
 		chasingGuards[state] = true
 	elseif previousMode == "Chasing" then
 		chasingGuards[state] = nil
+	end
+
+	-- Chasing and Frozen both own the root outright: anchored - placed by
+	-- stepChase every frame for one, held dead still for the other - so the
+	-- Humanoid and SimplePath have to be told to let go first (StopPath
+	-- cancels both the path and the MoveTo it issues directly, either of which
+	-- would keep fighting the anchor). Handing the root back on the way out of
+	-- either is what keeps a guard from staying stuck mid-map. Judged on both
+	-- sides at once so Chasing <-> Frozen keeps the anchor without a gap.
+	local ownsRoot = newMode == "Chasing" or newMode == "Frozen"
+	local ownedRoot = previousMode == "Chasing" or previousMode == "Frozen"
+	if ownsRoot then
+		PathfindingAgent.StopPath(state)
+		--ModelUtils.AnchorModel(state.model)
+		state.root.Anchored = true
+	elseif ownedRoot then
 		--ModelUtils.UnAnchorModel(state.model)
 		state.root.Anchored = false
-		state.lastPathTarget = nil -- path from wherever the chase actually ended, not from a pre-chase target
+		state.lastPathTarget = nil -- path from wherever it actually stopped, not from a stale target
 	end
 
 	-- Turns the guard to match its spawn point's original facing instead of
@@ -255,19 +379,20 @@ local function setMode(state, newMode: string)
 	end
 end
 
--- Every alive player currently carrying an egg tagged with this guard's Area.
-local function getCarriersInArea(state): { { player: Player, root: BasePart } }
+-- Every alive player carrying one of this guard's area's eggs, minus anyone
+-- it caught within the last CATCH_COOLDOWN.
+local function getIntrudersInArea(state): { { player: Player, root: BasePart } }
+	local now = os.clock()
+	pruneCatchCooldowns(state, now)
+
 	local result = {}
 	for _, plr in Players:GetPlayers() do
 		local character = plr.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if not (humanoid and root) or humanoid.Health <= 0 then
+		if not root then
 			continue
 		end
-
-		local egg = AreaEggsService.CarriedEggs[character]
-		if not egg or egg:GetAttribute("Area") ~= state.area then
+		if not isValidTarget(state, root, now) then
 			continue
 		end
 
@@ -276,13 +401,13 @@ local function getCarriersInArea(state): { { player: Player, root: BasePart } }
 	return result
 end
 
--- Closest alive matching-area carrier - no detection range, this guard will
--- path toward a carrier from anywhere on the map.
-local function getClosestCarrierRoot(state): BasePart?
+-- Closest intruder - no detection range, this guard will chase a carrier of
+-- its eggs from anywhere on the map.
+local function getClosestIntruderRoot(state): BasePart?
 	local bestRoot: BasePart? = nil
 	local bestDist = math.huge
 
-	for _, entry in getCarriersInArea(state) do
+	for _, entry in getIntrudersInArea(state) do
 		local dist = horizontalDistance(entry.root.Position, state.root.Position)
 		if dist < bestDist then
 			bestDist = dist
@@ -293,25 +418,26 @@ local function getClosestCarrierRoot(state): BasePart?
 	return bestRoot
 end
 
--- Closest dropped egg that's currently sitting inside this guard's own area
--- AND originally belongs to this guard's area - both have to hold: a Lake
--- egg dropped in the Forest fails the position check (it's not physically
--- home), and a Forest egg that gets dropped deep in Lake territory (e.g. the
--- Forest guard chased and caught its carrier all the way into Lake) fails
--- the origin check (its nest isn't this guard's to restock into) - either
--- way it's left alone for a player to pick up instead.
+-- Closest dropped egg that's currently sitting inside this guard's own
+-- territory (isInGuardArea - the floor part, no exit slack since an egg
+-- doesn't move) AND originally belongs to this guard's area - both have to
+-- hold: a Lake egg dropped in the Forest fails the position check (it's not
+-- physically home), and a Forest egg that gets dropped in Lake territory
+-- (e.g. a Lake carrier caught while hauling it through) fails the origin
+-- check (its nest isn't this guard's to restock into) - either way it's left
+-- alone for a player to pick up instead.
 local function getClosestDroppedEggInArea(state): Model?
 	local bestEgg: Model? = nil
 	local bestDist = math.huge
 
 	for egg in AreaEggsService.DroppedEggs do
-		if not egg.Parent then
+		if not (egg.Parent and egg.PrimaryPart) then
 			continue
 		end
 		if egg:GetAttribute("Area") ~= state.area then
 			continue
 		end
-		if AreaEggsService.GetAreaAtPosition(egg.PrimaryPart.Position) ~= state.area then
+		if not isInGuardArea(state, egg.PrimaryPart.Position) then
 			continue
 		end
 
@@ -335,27 +461,45 @@ local function playWakeUpCues(state, target: BasePart)
 	playLocalSound:FireClient(player, "Alert")
 
 	task.delay(EggGuardsConfig.CHASE_START_SOUND_DELAY, function()
-		if state.target == target and player.Parent and (state.mode == "Chase" or state.mode == "WakingUp") then
+		if state.target == target and player.Parent and (state.mode == "Chasing" or state.mode == "WakingUp") then
 			playLocalSound:FireClient(player, "ChaseStart")
 		end
 	end)
 end
 
--- Force-drops the egg, ragdolls/knocks the target back, and sends the guard
--- straight home - called once a Chasing guard gets within CATCH_DISTANCE.
+-- The guard's base chase speed (studs/s), before stepChase's distance bonus.
+-- WalkSpeed still comes off the Humanoid even though the Humanoid isn't
+-- moving anything: it's where each species' speed is authored (the Goose is
+-- deliberately faster than the Chicken).
+local function getChaseSpeed(state): number
+	return (state.humanoid and state.humanoid.WalkSpeed or 16) * EggGuardsConfig.CHASE_SPEED_MULTIPLIER
+end
+
+-- Ragdolls/knocks the target back, force-drops whatever egg they're carrying,
+-- puts them on this guard's catch cooldown and sends the guard straight home
+-- - called once a Chasing guard gets within CATCH_DISTANCE. Only carriers are
+-- ever chased, and the carrier drops every egg wherever it came from. A
+-- foreign-area egg then just lies there for a player to pick
+-- back up - getClosestDroppedEggInArea's origin check means this guard never
+-- tries to restock it into a nest that isn't its own.
 local function catchTarget(state, target: BasePart)
 	local rig = target.Parent :: Model
-	local egg = AreaEggsService.CarriedEggs[rig]
-	if not egg or egg:GetAttribute("Area") ~= state.area then return end
 
-	CarryEggsService.ForceDropEgg(rig)
+	-- Read before the drop clears it: the eggs' slowdown is part of why they
+	-- got caught, so the Speed offer below has to cover it. The slowest one is
+	-- what was actually setting their speed (see TreadmillService).
+	local carriedEgg = AreaEggsService.GetSlowestCarried(rig)
+	local carryModifier = CarrySpeedConfig.GetModifier(carriedEgg and carriedEgg:GetAttribute("Area"))
 
-	-- A guard can catch another NPC carrier too, hence the player lookup -
-	-- only a real player has anyone to tell.
+	CarryEggsService.ForceDropEggs(rig)
+
+	-- A character mid-removal can briefly have no player - only a real player
+	-- has anyone to tell.
 	local victim = Players:GetPlayerFromCharacter(rig)
 	if victim then
 		Notify.Send(victim, "error", "A guard caught you!")
 		Net:RemoteEvent(RemoteConfig.UIEffects.FlashScreen.Name):FireClient(victim, "Red")
+		PainPointOffersService.OfferSpeed(victim, getChaseSpeed(state), carryModifier, PainPointOffersConfig.CAUGHT_PROMPT_DELAY)
 	end
 
 	KnockbackService.RagdollAndKnockback(
@@ -366,6 +510,10 @@ local function catchTarget(state, target: BasePart)
 		EggGuardsConfig.STUN_DURATION
 	)
 
+	-- Registered before the mode change so the very next think() already
+	-- skips this rig - otherwise a guard could re-lock onto the victim it's
+	-- still standing on top of.
+	startCatchCooldown(state, rig)
 	state.target = nil
 	setMode(state, "ReturningToSpawn")
 end
@@ -375,7 +523,15 @@ end
 -- existing isNPC path) - called once a RetrievingEgg guard gets close enough.
 local function pickUpEgg(state, egg: Model)
 	AreaEggsService.DroppedEggs[egg] = nil
-	CarryEggsService.CarryEgg(state.model, egg, true)
+	if not CarryEggsService.CarryEgg(state.model, egg, true) then
+		-- Refused (a malformed egg, or this guard somehow already has one).
+		-- Put it back on the ground rather than leaving it owned by nobody,
+		-- and let the guard pick a fresh target next think().
+		AreaEggsService.DroppedEggs[egg] = true
+		state.retrieveEgg = nil
+		setMode(state, "ReturningToSpawn")
+		return
+	end
 	state.carriedEgg = egg
 	state.retrieveEgg = nil
 	setMode(state, "ReturningToSpawn")
@@ -399,7 +555,9 @@ local function deliverEggHome(state)
 	local eggArea = egg:GetAttribute("Area") or state.area
 	local nestSlotIndex = egg:GetAttribute("NestSlotIndex")
 
-	CarryEggsService.ClaimCarriedEgg(state.model)
+	-- A guard only ever hauls the one egg it is retrieving, so claiming the
+	-- whole load is claiming just that one.
+	CarryEggsService.ClaimCarriedEggs(state.model)
 	egg:Destroy()
 
 	AreaEggsService.RestockNest(eggArea, nestSlotIndex, eggName, eggScale)
@@ -425,6 +583,19 @@ local function moveChasingGuard(state, deltaTime: number)
 		return -- target gone; hold still until the next think() re-decides the mode
 	end
 
+	-- The leash: the moment the target stops being valid - no longer carrying
+	-- one of this area's eggs, dead - the guard drops it
+	-- *this frame* instead of waiting up to THINK_INTERVAL_MAX for think():
+	-- at chase speed that's several studs of "why is it still coming?" past
+	-- the border. Through setMode, never chasingGuards[state] = nil directly,
+	-- to keep the registry invariant; clearing the current key while
+	-- stepChase iterates is fine and is exactly what catchTarget does below.
+	if not isValidTarget(state, target, os.clock()) then
+		state.target = nil
+		setMode(state, "ReturningToSpawn")
+		return
+	end
+
 	local position = model:GetPivot().Position
 
 	-- Contact is judged on the target's real position - the prediction exists
@@ -445,11 +616,7 @@ local function moveChasingGuard(state, deltaTime: number)
 	end
 	local direction = flat / flatDistance
 
-	-- WalkSpeed still comes off the Humanoid even though the Humanoid isn't
-	-- moving anything: it's where each species' speed is authored (the Goose is
-	-- deliberately faster than the Chicken).
-	local speed = (state.humanoid and state.humanoid.WalkSpeed or 16)
-		* EggGuardsConfig.CHASE_SPEED_MULTIPLIER
+	local speed = getChaseSpeed(state)
 
 	local chaseMulti
 	if flatDistance < EggGuardsConfig.NORMAL_SPEED_AT then
@@ -457,17 +624,18 @@ local function moveChasingGuard(state, deltaTime: number)
 	else
 		chaseMulti = math.max(flatDistance / EggGuardsConfig.INCREASE_SPEED_EVERY,1)
 	end
-	
-	print(chaseMulti)
 
 	speed += chaseMulti
 	-- Clamped to the remaining distance: stepping past the aim point every
 	-- frame is what would make a guard jitter back and forth on top of it.
 	local step = math.min(speed * deltaTime, flatDistance)
 
+	-- yPosition is only recorded RECORD_Y_AFTER seconds after spawn; a chase
+	-- inside that window (someone already on the floor at server start) holds
+	-- the current height until then.
 	local newPosition = Vector3.new(
 		position.X + direction.X * step,
-		state.yPosition,
+		state.yPosition or position.Y,
 		position.Z + direction.Z * step
 	)
 
@@ -490,7 +658,7 @@ local function moveChasingGuard(state, deltaTime: number)
 end
 
 -- One Heartbeat connection for the whole service (RenderStepped is client-only),
--- iterating a set that's empty whenever nobody's carrying a guarded egg.
+-- iterating a set that's empty whenever nobody's standing in a guarded area.
 local function stepChase(deltaTime: number)
 	if next(chasingGuards) == nil then
 		-- Nobody's chasing, so nothing below would ever prune these - and each
@@ -532,6 +700,10 @@ end
 ------------------------------------------------------------------------
 
 local function think(state)
+	-- FreezeAll owns the guard until thawGuard hands it back - no target
+	-- acquisition, no egg spotting, no drifting home.
+	if state.mode == "Frozen" then return end
+
 	local root = state.root
 	if not root or not root.Parent then return end
 	-- Rebuilt every think so newly-joined players are excluded from LOS
@@ -546,7 +718,8 @@ local function think(state)
 	end
 
 	-- A guard mid-delivery finishes the trip home before reacting to anything
-	-- else - no dropping a carried egg to go chase someone.
+	-- else - no dropping a carried egg to go chase someone, even an intruder
+	-- walking right past it.
 	if state.carriedEgg then
 		if not state.carriedEgg.Parent then
 			state.carriedEgg = nil -- taken or destroyed out from under us
@@ -560,7 +733,7 @@ local function think(state)
 		end
 	end
 
-	local target = getClosestCarrierRoot(state)
+	local target = getClosestIntruderRoot(state)
 	if target then
 		state.target = target
 		state.retrieveEgg = nil
@@ -624,8 +797,9 @@ local function locomote(state)
 	local humanoid = state.humanoid
 	if not humanoid or humanoid.Health <= 0 then return end
 
-	-- Chasing steers itself every frame in stepChase, off this loop entirely.
-	if state.mode == "Chasing" then
+	-- Chasing steers itself every frame in stepChase, off this loop entirely;
+	-- Frozen holds still (root anchored and path stopped on the way in).
+	if state.mode == "Chasing" or state.mode == "Frozen" then
 		return
 	end
 
@@ -647,6 +821,133 @@ local function locomote(state)
 	else -- Idle or WakingUp: hold position (Idle's facing tween is handled in setMode, not here)
 		PathfindingAgent.StopPath(state)
 	end
+end
+
+------------------------------------------------------------------------
+-- FREEZE: FreezeGuards dev product - every guard held under an ice crystal
+------------------------------------------------------------------------
+
+local frozenUntil = 0 -- os.clock() deadline of the current freeze; 0 = none
+local freezeGeneration = 0 -- bumped per FreezeAll so a superseded thaw timer stands down
+local frozenGuards: { [any]: boolean } = {} -- states frozen by FreezeAll, each owning a crystal
+
+-- Wraps the guard in a clone of the IceCrystal mesh, popped out from its
+-- centre. Sized per axis from the bounding box (see FREEZE_CRYSTAL_PADDING in
+-- the config for why not a uniform scale). Server-side the rig is always in
+-- its bind pose - animations only ever play on clients - so this is the
+-- upright, standing box, oriented to the root's yaw: exactly the frame the
+-- crystal should sit in. A sleeping guard is lying down inside it on the
+-- client, which the padding comfortably covers.
+local function spawnIceCrystal(state)
+	local template = IceCrystalTemplate.PrimaryPart or IceCrystalTemplate:FindFirstChildWhichIsA("BasePart")
+	if not template then
+		warn("EggGuardsService: Shared.Assets.IceCrystal has no BasePart - guards freeze with no crystal")
+		return
+	end
+
+	local boxCFrame, boxSize = state.model:GetBoundingBox()
+	if boxSize.Magnitude <= 0 then
+		-- Nothing to wrap: a guard whose area isn't built yet spawns over the
+		-- void and loses every part to FallenPartsDestroyHeight, leaving an
+		-- empty Model. It still freezes (harmless) but gets no crystal.
+		return
+	end
+	local finalSize = (boxSize * EggGuardsConfig.FREEZE_CRYSTAL_PADDING):Max(EggGuardsConfig.FREEZE_CRYSTAL_MIN_SIZE)
+
+	-- The asset is authored as a loose physical prop (unanchored, solid); here
+	-- it's pure set dressing - a solid T-Rex-sized crystal would wall off half
+	-- the area and swallow every raycast.
+	local crystal = template:Clone()
+	crystal.Name = "IceCrystal"
+	crystal.Anchored = true
+	crystal.CanCollide = false
+	crystal.CanQuery = false
+	crystal.CanTouch = false
+	crystal.CFrame = boxCFrame
+	crystal.Size = finalSize * EggGuardsConfig.FREEZE_CRYSTAL_POP_START_SCALE
+	crystal.Parent = iceCrystalsFolder
+	state.iceCrystal = crystal
+
+	ReplicatedTween.Tween(
+		crystal,
+		TweenInfo.new(EggGuardsConfig.FREEZE_CRYSTAL_POP_TIME, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Size = finalSize }
+	)
+end
+
+-- Fade-then-destroy, the same idiom as GrowingEggsService's hatch explode.
+-- ReplicatedTween keeps one live tween per instance, so a melt landing while
+-- the pop is still running simply takes over from it.
+local function meltIceCrystal(state)
+	local crystal = state.iceCrystal
+	state.iceCrystal = nil
+	if not (crystal and crystal.Parent) then
+		return
+	end
+
+	local fadeTime = EggGuardsConfig.FREEZE_CRYSTAL_FADE_TIME
+	ReplicatedTween.Tween(
+		crystal,
+		TweenInfo.new(fadeTime, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
+		{ Transparency = 1 }
+	)
+	task.delay(fadeTime, function()
+		if crystal.Parent then
+			crystal:Destroy()
+		end
+	end)
+end
+
+-- Hands one guard back to its pre-freeze mode - an Idle guard goes straight
+-- back to sleeping with no Walk blip - then re-decides on the spot rather
+-- than waiting a think: 15 seconds is plenty for the intruder to have left,
+-- the egg to have been taken, etc. The crystal always melts, even for a
+-- guard that despawned mid-freeze and so no longer has a mode to restore.
+local function thawGuard(state)
+	frozenGuards[state] = nil
+	meltIceCrystal(state)
+	if not (state._alive and state.model.Parent) or state.mode ~= "Frozen" then
+		return
+	end
+	setMode(state, state.modeBeforeFreeze or "ReturningToSpawn")
+	pcall(think, state)
+end
+
+-- Freezes every live guard for `duration` seconds. A call landing mid-freeze
+-- restarts the window from now (the guards are already frozen and keep
+-- their crystals; only the deadline moves) - the generation counter is what
+-- stops the earlier call's timer from thawing them early.
+function EggGuardsService.FreezeAll(duration: number)
+	freezeGeneration += 1
+	local generation = freezeGeneration
+	frozenUntil = os.clock() + duration
+
+	for _, state in guardStates do
+		if state.mode ~= "Frozen" and state._alive and state.model.Parent then
+			setMode(state, "Frozen")
+			frozenGuards[state] = true
+			spawnIceCrystal(state)
+		end
+	end
+
+	task.delay(duration, function()
+		if generation ~= freezeGeneration then
+			return -- a later purchase restarted the window; its own timer thaws
+		end
+		frozenUntil = 0
+		for state in frozenGuards do -- nil-ing the current key mid-traversal is fine in Luau
+			local ok, err = pcall(thawGuard, state)
+			if not ok then
+				warn("[EggGuardsService] thaw error:", err)
+			end
+		end
+	end)
+end
+
+-- Seconds left on the current freeze (0 when none) - what FreezeGuardsService
+-- mirrors into the workspace attribute the ActiveBoosts HUD row reads.
+function EggGuardsService.GetFreezeRemaining(): number
+	return math.max(0, frozenUntil - os.clock())
 end
 
 ------------------------------------------------------------------------
@@ -688,6 +989,7 @@ local function spawnEggGuardAt(part: BasePart)
 		parent = eggGuardsFolder,
 		spawnCFrame = part.CFrame,
 		agentParams = params,
+		registry = guardStates,
 	})
 
 	state.mode = "Idle"
@@ -695,10 +997,18 @@ local function spawnEggGuardAt(part: BasePart)
 	state.target = nil
 	state.retrieveEgg = nil
 	state.carriedEgg = nil
+	state.catchCooldowns = {}
 	state.spawnPosition = part.Position
 	state.spawnCFrame = part.CFrame
 	state.area = area
-	
+
+	-- Territory is the area's floor part; without one this guard can't tell
+	-- which dropped eggs are home, so it never retrieves any. Spawned anyway -
+	-- it starts working the moment the floor is authored, no code change needed.
+	if not AreaEggsService.GetAreaFloor(area) then
+		warn(`EggGuardsService: "{part.Name}" guards {area}, which has no workspace.Functional.SpawnEggFloors.{area} part - it will never retrieve eggs`)
+	end
+
 	task.delay(EggGuardsConfig.RECORD_Y_AFTER,function()
 		if state and state.model then 
 			state.yPosition = state.model:GetPivot().Position.Y
@@ -744,6 +1054,13 @@ function EggGuardsService.Start()
 		eggGuardsFolder = Instance.new("Folder")
 		eggGuardsFolder.Name = "EggGuards"
 		eggGuardsFolder.Parent = workspace.Functional.Spawns
+	end
+
+	iceCrystalsFolder = workspace.Functional.Spawns:FindFirstChild("GuardIceCrystals")
+	if not iceCrystalsFolder then
+		iceCrystalsFolder = Instance.new("Folder")
+		iceCrystalsFolder.Name = "GuardIceCrystals"
+		iceCrystalsFolder.Parent = workspace.Functional.Spawns
 	end
 
 	local spawnPositions = workspace.Functional:FindFirstChild("EggGuardsSpawnPositions")

@@ -70,16 +70,22 @@ local TOOLTIP_BACKGROUND_COLOR: Color3 = targetScript:GetAttribute("BackgroundCo
 local TOOLTIP_HEIGHT: number = 16
 local TOOLTIP_OFFSET: number = -5 -- From to
 
--- Topbar icons
-local ARROW_IMAGE_OPEN: string = "rbxassetid://128794614696413"
-local ARROW_IMAGE_CLOSE: string = "rbxassetid://128794614696413"
--- local ARROW_HOTKEY: { Enum.KeyCode } = { Enum.KeyCode.Backquote, Enum.KeyCode.DPadUp } --TODO: Hookup '~' too?
+-- Backpack button (sits left of the hotbar, styled like a hotbar slot)
+local BACKPACK_BUTTON_IMAGE: string = "rbxassetid://128794614696413"
+local BACKPACK_HOTKEY_VALUE: number = Enum.KeyCode.Backquote.Value
 
 -- Hotbar slots
 local HOTBAR_SLOTS_FULL: number = 10 -- 10 is the max
 local HOTBAR_SLOTS_VR: number = 6
 local HOTBAR_SLOTS_MINI: number = 6 -- Mobile gets 6 slots instead of default 3 it had before
 local HOTBAR_SLOTS_WIDTH_CUTOFF: number = 1024 -- Anything smaller is MINI
+-- Slot size as a fraction of viewport height, so slots look the same on 720p, 1080p and 4K
+local ICON_SIZE_FRACTION: number = 75 / 1080 -- 75px at 1080p
+local ICON_SIZE_FRACTION_PHONE: number = 0.11 -- Phones have short (~390px) viewports
+local ICON_SIZE_FRACTION_TEN_FOOT: number = 100 / 1080 -- Console: 100px at 1080p
+local ICON_SIZE_MIN: number = 40 -- Keep a usable tap target on tiny screens
+local ICON_SIZE_MAX: number = 120
+local HOTBAR_SIDE_MARGIN: number = 16 -- Min gap between the hotbar and the screen edges
 
 local INVENTORY_ROWS_FULL: number = 4
 local INVENTORY_ROWS_VR: number = 3
@@ -131,26 +137,7 @@ local GAMEPAD_INPUT_TYPES: { [Enum.UserInputType]: boolean } =
 		[Enum.UserInputType.Gamepad8] = true,
 	}
 
--- Topbar logic
 local BackpackEnabled: boolean = true
-
-local Icon: any = require(ReplicatedStorage.Shared.Packages.topbarplus)
-
-local inventoryIcon: any = Icon.new()
-	:setName("Inventory")
-	:setImage(ARROW_IMAGE_OPEN, "Selected")
-	:setImage(ARROW_IMAGE_CLOSE, "Deselected")
-	:setImageScale(.8)
-	:setCaption("Inventory")
-	:bindToggleKey(Enum.KeyCode.Backquote)
-	:autoDeselect(false)
-	:setOrder(-1)
-
-inventoryIcon.toggled:Connect(function(): ()
-	if not GuiService.MenuIsOpen then
-		BackpackScript.OpenClose()
-	end
-end)
 
 -- BackpackGui and all of its chrome are authored once in Studio under StarterGui (see
 -- tools/GenerateBackpackGui.lua) and replicate to PlayerGui automatically like any other
@@ -166,19 +153,38 @@ local RarityGradients: Folder = ReplicatedStorage.Shared.Assets:WaitForChild("Gr
 
 local IsTenFootInterface: boolean = GuiService:IsTenFootInterface()
 if IsTenFootInterface then
-	ICON_SIZE_PIXELS = 100
 	FONT_SIZE = 24
 end
 
+-- FONT_SIZE (and the tooltip metrics) were tuned for this slot size; slot text is scaled by
+-- ICON_SIZE_PIXELS / FONT_REFERENCE_ICON so it stays proportionate as slots follow the viewport.
+local FONT_REFERENCE_ICON: number = IsTenFootInterface and 100 or 60
+
 local GamepadActionsBound: boolean = false
 
-local IS_PHONE: boolean = UserInputService.TouchEnabled
-	and workspace.CurrentCamera.ViewportSize.X < HOTBAR_SLOTS_WIDTH_CUTOFF
+-- Early in client boot CurrentCamera can be nil and ViewportSize reports a (1, 1) placeholder
+-- until the window is laid out. Yield until it's real (capped, so a bad read can't hang Satchel).
+local function waitForViewportSize(): Vector2
+	local deadline: number = os.clock() + 5
+	repeat
+		local camera: Camera? = workspace.CurrentCamera
+		if camera and camera.ViewportSize.X > 1 and camera.ViewportSize.Y > 1 then
+			return camera.ViewportSize
+		end
+		task.wait()
+	until os.clock() > deadline
+	return workspace.CurrentCamera.ViewportSize
+end
+
+local ViewportSize: Vector2 = waitForViewportSize()
+
+local IS_PHONE: boolean = UserInputService.TouchEnabled and ViewportSize.X < HOTBAR_SLOTS_WIDTH_CUTOFF
 
 local Player: Player = Players.LocalPlayer
 
 local MainFrame: Frame = nil
 local HotbarFrame: Frame = nil
+local BackpackButton: GuiButton = nil
 local InventoryFrame: Frame = nil
 local VRInventorySelector: any = nil
 local ScrollingFrame: ScrollingFrame = nil
@@ -211,11 +217,30 @@ local IsVR: boolean = VRService.VREnabled -- Are we currently using a VR device?
 local NumberOfHotbarSlots: number = IsVR and HOTBAR_SLOTS_VR or (IS_PHONE and HOTBAR_SLOTS_MINI or HOTBAR_SLOTS_FULL) -- Number of slots shown at the bottom
 local NumberOfInventoryRows: number = IsVR and INVENTORY_ROWS_VR
 	or (IS_PHONE and INVENTORY_ROWS_MINI or INVENTORY_ROWS_FULL) -- How many rows in the popped-up inventory
+
+-- Slots are sized in pixels, so derive the size from the viewport: a share of its height,
+-- capped so the backpack button plus every hotbar slot still fits across its width.
+-- Rerun on every resize/rotation by the ViewportSize listener near the bottom of this file.
+local function ComputeIconMetrics(viewportSize: Vector2): (number, number)
+	local fraction: number = IsTenFootInterface and ICON_SIZE_FRACTION_TEN_FOOT
+		or (IS_PHONE and ICON_SIZE_FRACTION_PHONE or ICON_SIZE_FRACTION)
+	local size: number = math.floor(viewportSize.Y * fraction)
+	local buffer: number = math.max(3, math.floor(size / 12 + 0.5))
+	local maxByWidth: number = math.floor(
+		(viewportSize.X - 2 * HOTBAR_SIDE_MARGIN) / (NumberOfHotbarSlots + 1)
+	) - buffer
+	size = math.clamp(math.min(size, maxByWidth), ICON_SIZE_MIN, ICON_SIZE_MAX)
+	return size, math.max(3, math.floor(size / 12 + 0.5))
+end
+
+if not IsVR then -- VR keeps the fixed sizes; its backpack lives on a panel, not the screen
+	ICON_SIZE_PIXELS, ICON_BUFFER_PIXELS = ComputeIconMetrics(ViewportSize)
+end
 local BackpackPanel = nil
 local lastEquippedSlot: any = nil
 
 local function EvaluateBackpackPanelVisibility(enabled: boolean): boolean
-	return enabled and inventoryIcon.enabled and BackpackEnabled and VRService.VREnabled
+	return enabled and BackpackEnabled and VRService.VREnabled
 end
 
 local function ShowVRBackpackPopup(): ()
@@ -250,10 +275,21 @@ local function UseGazeSelection(): boolean
 	return false -- disabled in new VR system
 end
 
+-- Position of the visualIndex-th of visualTotal cells in the hotbar row, centered in HotbarFrame
+local function HotbarCellPosition(visualIndex: number, visualTotal: number): UDim2
+	local centered: number = HotbarFrame.Size.X.Offset / 2
+	local sizePlus: number = ICON_BUFFER_PIXELS + ICON_SIZE_PIXELS
+	local midpointish: number = (visualTotal / 2) + 0.5
+	local factor: number = visualIndex - midpointish
+	return UDim2.fromOffset(centered - (ICON_SIZE_PIXELS / 2) + (sizePlus * factor), ICON_BUFFER_PIXELS)
+end
+
 local function AdjustHotbarFrames(): ()
 	local inventoryOpen: boolean = InventoryFrame.Visible -- (Show all)
-	local visualTotal: number = inventoryOpen and NumberOfHotbarSlots or FullHotbarSlots
-	local visualIndex: number = 0
+	-- +1 for the backpack button, which always takes the first (leftmost) cell
+	local visualTotal: number = (inventoryOpen and NumberOfHotbarSlots or FullHotbarSlots) + 1
+	local visualIndex: number = 1
+	BackpackButton.Position = HotbarCellPosition(visualIndex, visualTotal)
 
 	for i: number = 1, NumberOfHotbarSlots do
 		local slot: any = Slots[i]
@@ -283,7 +319,9 @@ local function AdjustInventoryFrames(): ()
 	UpdateScrollingFrameCanvasSize()
 end
 
-local function UpdateBackpackLayout(): ()
+-- Sizes and positions only; leaves inventory slot order/visibility alone so it can rerun
+-- mid-search when the viewport changes.
+local function LayoutBackpackFrames(): ()
 	HotbarFrame.Size = UDim2.new(
 		0,
 		ICON_BUFFER_PIXELS + (NumberOfHotbarSlots * (ICON_SIZE_PIXELS + ICON_BUFFER_PIXELS)),
@@ -314,6 +352,10 @@ local function UpdateBackpackLayout(): ()
 	)
 	ScrollingFrame.Position = UDim2.fromOffset(0, INVENTORY_HEADER_SIZE + (IsVR and INVENTORY_ARROWS_BUFFER_VR or 0))
 	AdjustHotbarFrames()
+end
+
+local function UpdateBackpackLayout(): ()
+	LayoutBackpackFrames()
 	AdjustInventoryFrames()
 end
 
@@ -357,6 +399,11 @@ local function IsEquipped(tool: Tool): boolean
 end
 
 -- Create a slot
+-- A slot-text measurement (font size, tooltip height, stroke) scaled to the current slot size
+local function ScaledPx(value: number): number
+	return math.max(1, math.floor(value * ICON_SIZE_PIXELS / FONT_REFERENCE_ICON + 0.5))
+end
+
 local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	local index: number = initIndex or (#Slots + 1)
 
@@ -414,12 +461,7 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 
 	-- Adjust the slots to the centered
 	function slot:Readjust(visualIndex: number, visualTotal: number): ...any --NOTE: Only used for Hotbar slots
-		local centered: number = HotbarFrame.Size.X.Offset / 2
-		local sizePlus: number = ICON_BUFFER_PIXELS + ICON_SIZE_PIXELS
-		local midpointish: number = (visualTotal / 2) + 0.5
-		local factor: number = visualIndex - midpointish
-		SlotFrame.Position =
-			UDim2.fromOffset(centered - (ICON_SIZE_PIXELS / 2) + (sizePlus * factor), ICON_BUFFER_PIXELS)
+		SlotFrame.Position = HotbarCellPosition(visualIndex, visualTotal)
 	end
 
 	-- Fill the slot with a tool
@@ -462,8 +504,7 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			-- If there is a tooltip, then show it
 			if ToolTip and tool:IsA("Tool") then --NOTE: HopperBin
 				ToolTip.Text = tool.ToolTip
-				ToolTip.Size = UDim2.fromOffset(0, TOOLTIP_HEIGHT)
-				ToolTip.Position = UDim2.new(0.5, 0, 0, TOOLTIP_OFFSET)
+				slot:ApplyTextScale() -- also places the tooltip box
 			end
 		end
 		assignToolData()
@@ -715,6 +756,10 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	ToolName.FontFace = Font.new(FONT_FAMILY.Family, Enum.FontWeight.Medium, Enum.FontStyle.Normal)
 	ToolName.TextSize = FONT_SIZE
 
+	-- ToolName is TextScaled in the template, so only its outline needs scaling
+	local toolNameStroke: UIStroke? = ToolName:FindFirstChildOfClass("UIStroke")
+	local baseToolNameStrokeThickness: number = toolNameStroke and toolNameStroke.Thickness or 0
+
 	-- Captured once, before any tool has been assigned, so a HideName tool that later
 	-- gets swapped out for a normal one restores the template's own authored default
 	-- instead of getting stuck hidden.
@@ -730,7 +775,6 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 		ToolTip.TextStrokeTransparency = TEXT_STROKE_TRANSPARENCY
 		ToolTip.TextStrokeColor3 = TEXT_STROKE_COLOR
 		ToolTip.FontFace = Font.new(FONT_FAMILY.Family, Enum.FontWeight.Medium, Enum.FontStyle.Normal)
-		ToolTip.TextSize = FONT_SIZE
 		ToolTip.BackgroundColor3 = TOOLTIP_BACKGROUND_COLOR
 		ToolTip.BackgroundTransparency = SLOT_LOCKED_TRANSPARENCY
 		ToolTip.Visible = false
@@ -777,7 +821,6 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			SlotNumber.TextColor3 = TEXT_COLOR
 			SlotNumber.TextStrokeTransparency = TEXT_STROKE_TRANSPARENCY
 			SlotNumber.TextStrokeColor3 = TEXT_STROKE_COLOR
-			SlotNumber.TextSize = FONT_SIZE
 			SlotNumber.Text = tostring(slotNum)
 			SlotNumber.FontFace = Font.new(FONT_FAMILY.Family, Enum.FontWeight.Heavy, Enum.FontStyle.Normal)
 			SlotNumber.Visible = false
@@ -795,7 +838,6 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			startPoint = dragPoint
 
 			SlotFrame.BorderSizePixel = 2
-			inventoryIcon:lock()
 
 			-- Raise above other slots
 			SlotFrame.ZIndex = 2
@@ -844,7 +886,6 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			SlotFrame.Parent = startParent
 
 			SlotFrame.BorderSizePixel = 0
-			inventoryIcon:unlock()
 
 			-- Restore height
 			SlotFrame.ZIndex = 1
@@ -926,6 +967,23 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			lastUpTime = now
 		end)
 	end
+
+	-- Text sized to the current slot size; rerun by applyIconMetrics whenever that changes
+	function slot:ApplyTextScale(): ()
+		local fontSize: number = ScaledPx(FONT_SIZE)
+		if SlotNumber then
+			SlotNumber.TextSize = fontSize
+		end
+		if ToolTip then
+			ToolTip.TextSize = fontSize
+			ToolTip.Size = UDim2.fromOffset(0, ScaledPx(TOOLTIP_HEIGHT))
+			ToolTip.Position = UDim2.new(0.5, 0, 0, -ScaledPx(-TOOLTIP_OFFSET))
+		end
+		if toolNameStroke then
+			toolNameStroke.Thickness = ScaledPx(baseToolNameStrokeThickness)
+		end
+	end
+	slot:ApplyTextScale()
 
 	-- All ready!
 	SlotFrame.Parent = parent
@@ -1147,7 +1205,7 @@ local function OnInputBegan(input: InputObject, isProcessed: boolean): ()
 	if not isProcessed then
 		if inputType == Enum.UserInputType.MouseButton1 or inputType == Enum.UserInputType.Touch then
 			if InventoryFrame.Visible then
-				inventoryIcon:deselect()
+				BackpackScript.OpenClose()
 			end
 		end
 	end
@@ -1462,7 +1520,7 @@ function enableGamepadInventoryControl(): ()
 				return
 			end
 		elseif InventoryFrame.Visible then
-			inventoryIcon:deselect()
+			BackpackScript.OpenClose()
 		end
 	end
 
@@ -1597,6 +1655,50 @@ MainFrame.Visible = false
 -- Make the HotbarFrame, which holds only the Hotbar Slots
 HotbarFrame = MainFrame:WaitForChild("Hotbar") :: Frame
 
+-- Make the Backpack button, which opens/closes the Inventory. Cloned from the same
+-- SlotTemplate as the hotbar slots so it matches their look; AdjustHotbarFrames keeps it
+-- in the cell left of the first slot.
+do
+	BackpackButton = SlotTemplate:Clone() :: GuiButton
+	BackpackButton.Name = "BackpackButton"
+	BackpackButton.BackgroundColor3 = BACKGROUND_COLOR
+	BackpackButton.BackgroundTransparency = SLOT_LOCKED_TRANSPARENCY
+	BackpackButton.Size = UDim2.fromOffset(ICON_SIZE_PIXELS, ICON_SIZE_PIXELS)
+	BackpackButton.Active = true
+	BackpackButton.Draggable = false
+	BackpackButton.Visible = true
+	BackpackButton.LayoutOrder = 0
+	;(BackpackButton:WaitForChild("Corner") :: UICorner).CornerRadius = SLOT_CORNER_RADIUS
+
+	local buttonIcon: ImageLabel = BackpackButton:WaitForChild("Icon") :: ImageLabel
+	buttonIcon.Image = BACKPACK_BUTTON_IMAGE
+	;(buttonIcon:WaitForChild("Corner") :: UICorner).CornerRadius = SLOT_CORNER_RADIUS
+	;(BackpackButton:WaitForChild("ToolName") :: TextLabel).Text = ""
+	;(BackpackButton:WaitForChild("ToolTip") :: TextLabel).Visible = false
+	;(BackpackButton:WaitForChild("Number") :: TextLabel).Visible = false
+
+	-- Same border an equipped slot gets, shown while the Inventory is open
+	local openBorder: UIStroke = Instance.new("UIStroke")
+	openBorder.Name = "Border"
+	openBorder.Thickness = SLOT_EQUIP_THICKNESS
+	openBorder.Color = SLOT_EQUIP_COLOR
+	openBorder.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	openBorder.Enabled = false
+	openBorder.Parent = BackpackButton
+
+	BackpackScript.StateChanged.Event:Connect(function(isNowOpen: boolean): ()
+		openBorder.Enabled = isNowOpen
+	end)
+
+	BackpackButton.MouseButton1Click:Connect(function(): ()
+		if not GuiService.MenuIsOpen then
+			BackpackScript.OpenClose()
+		end
+	end)
+
+	BackpackButton.Parent = HotbarFrame
+end
+
 -- Make all the Hotbar Slots
 for index: number = 1, NumberOfHotbarSlots do
 	local slot: any = MakeSlot(HotbarFrame, index)
@@ -1636,7 +1738,7 @@ UIGridFrame = ScrollingFrame:WaitForChild("UIGridFrame") :: Frame
 UIGridFrame.Size = UDim2.new(1, -(ICON_BUFFER_PIXELS * 2), 1, 0)
 UIGridFrame.Position = UDim2.fromOffset(ICON_BUFFER_PIXELS, 0)
 
--- Cell size still tracks ICON_SIZE_PIXELS, which changes on ten-foot interfaces
+-- Cell size tracks ICON_SIZE_PIXELS, which follows the viewport (see applyIconMetrics)
 UIGridLayout = UIGridFrame:WaitForChild("UIGridLayout") :: UIGridLayout
 UIGridLayout.CellSize = UDim2.fromOffset(ICON_SIZE_PIXELS, ICON_SIZE_PIXELS)
 UIGridLayout.CellPadding = UDim2.fromOffset(ICON_BUFFER_PIXELS, ICON_BUFFER_PIXELS)
@@ -1811,6 +1913,57 @@ local function resizeGamepadHintsFrame(): ()
 	end
 end
 
+-- Keep slot sizes in step with the viewport, so resizing the window, changing resolution or
+-- rotating a phone resizes the hotbar and inventory live. The hotbar slot count (IS_PHONE)
+-- stays as decided at boot.
+if not IsVR then
+	local function applyIconMetrics(): ()
+		local camera: Camera? = workspace.CurrentCamera
+		if not camera or camera.ViewportSize.X <= 1 or camera.ViewportSize.Y <= 1 then
+			return
+		end
+		local size: number, buffer: number = ComputeIconMetrics(camera.ViewportSize)
+		if size == ICON_SIZE_PIXELS and buffer == ICON_BUFFER_PIXELS then
+			return
+		end
+		ICON_SIZE_PIXELS, ICON_BUFFER_PIXELS = size, buffer
+
+		local cellSize: UDim2 = UDim2.fromOffset(size, size)
+		for _, slot in Slots do
+			slot.Frame.Size = cellSize
+			slot:ApplyTextScale()
+		end
+		BackpackButton.Size = cellSize
+		UIGridFrame.Size = UDim2.new(1, -(buffer * 2), 1, 0)
+		UIGridFrame.Position = UDim2.fromOffset(buffer, 0)
+		UIGridLayout.CellSize = cellSize
+		UIGridLayout.CellPadding = UDim2.fromOffset(buffer, buffer)
+
+		LayoutBackpackFrames()
+		UpdateScrollingFrameCanvasSize()
+		if gamepadHintsFrame.Visible then
+			resizeGamepadHintsFrame()
+		end
+	end
+
+	-- CurrentCamera can be replaced, so follow whichever camera is current
+	local viewportConnection: RBXScriptConnection? = nil
+	local function watchCurrentCamera(): ()
+		if viewportConnection then
+			viewportConnection:Disconnect()
+			viewportConnection = nil
+		end
+		local camera: Camera? = workspace.CurrentCamera
+		if camera then
+			viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyIconMetrics)
+		end
+		applyIconMetrics()
+	end
+
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCurrentCamera)
+	watchCurrentCamera()
+end
+
 -- Search bar chrome (frame, corner, border, box, clear button) is authored in Studio.
 -- Size/Position are reasserted here too, defensively: nothing in this file recomputes
 -- them, but something outside our control (an autoscale-style Studio plugin is the usual
@@ -1950,13 +2103,11 @@ end
 -- When menu is opend, disable backpack
 GuiService.MenuOpened:Connect(function(): ()
 	BackpackGui.Enabled = false
-	inventoryIcon:setEnabled(false)
 end)
 
 -- When menu is closed, enable backpack
 GuiService.MenuClosed:Connect(function(): ()
 	BackpackGui.Enabled = true
-	inventoryIcon:setEnabled(true)
 end)
 
 do -- Make the Inventory expand/collapse arrow (unless TopBar)
@@ -2019,6 +2170,11 @@ do -- Make the Inventory expand/collapse arrow (unless TopBar)
 
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 	BackpackScript.OpenClose = openClose -- Exposed
+	HotkeyFns[BACKPACK_HOTKEY_VALUE] = function(): ()
+		if not GuiService.MenuIsOpen then
+			openClose()
+		end
+	end
 end
 
 -- Now that we're done building the GUI, we Connect to all the major events
@@ -2110,6 +2266,7 @@ local function OnPreferredTransparencyChanged(): ()
 	for _, slot in ipairs(Slots) do
 		slot.Frame.BackgroundTransparency = SLOT_LOCKED_TRANSPARENCY
 	end
+	BackpackButton.BackgroundTransparency = SLOT_LOCKED_TRANSPARENCY
 
 	SEARCH_BACKGROUND_TRANSPARENCY = SEARCH_BACKGROUND_TRANSPARENCY_DEFAULT * preferredTransparency
 	searchFrame.BackgroundTransparency = SEARCH_BACKGROUND_TRANSPARENCY

@@ -2,11 +2,16 @@ return {
 	Notifications = {
 		Notify = { Name = "Notify", Type = "Event" },
 		Confetti = { Name = "Conffeti", Type = "Event"},
-		SecretEggSpawned = { Name = "SecretEggSpawned", Type = "Event" }, -- Server to all clients (eggName, areaName)
+		SecretEggSpawned = { Name = "SecretEggSpawned", Type = "Event" }, -- Server to all clients (eggName, areaName) - Secret or Eternal egg
 	},
 
 	Monetization = {
 		ShowPurchaseLoading = { Name = "ShowPurchaseLoading", Type = "Event" },
+		-- Server to one client (packIndex, amount): a guard caught them, so show
+		-- the Speed pack offer as HUD.PurchaseSpeedPopup instead of a Robux
+		-- dialog mid-chase. Tapping it fires Shop.RequestPackPurchase like any
+		-- Shop tile, so nothing here fulfils a purchase.
+		ShowSpeedOffer = { Name = "ShowSpeedOffer", Type = "Event" },
 	},
 
 	GroupRewards = {
@@ -20,6 +25,7 @@ return {
 		PlayAnimation = { Name = "PlayAnimation", Type = "Event" },
 		StopAnimation = { Name = "StopAnimation", Type = "Event" },
 		ResumeAnimation = { Name = "ResumeAnimation", Type = "Event" },
+		AdjustAnimationSpeed = { Name = "AdjustAnimationSpeed", Type = "Event" }, -- Server to all clients (character, animationName, speed)
 	},
 
 	UIEffects = {
@@ -64,6 +70,7 @@ return {
 
 	Treadmill = {
 		RequestUpgrade = { Name = "RequestTreadmillUpgrade", Type = "Event" }, -- Client to server
+		RequestX2Boost = { Name = "RequestTreadmillX2Boost", Type = "Event" }, -- Client to server; answered via PlayerData.TreadmillX2Active
 	},
 
 	Base = {
@@ -82,6 +89,10 @@ return {
 		-- both pack sections, the way RequestGamePassPurchase is generic over
 		-- GamePasses categories.
 		RequestPackPurchase = { Name = "RequestPackPurchase", Type = "Event" },
+		-- Client to server (no args) - prompts the FreezeGuards dev product. An
+		-- Event, not a Function: the server answers with the purchase prompt or
+		-- a Notify toast, and the freeze itself is visible to everyone anyway.
+		RequestFreezeGuards = { Name = "RequestFreezeGuards", Type = "Event" },
 	},
 
 	Admin = {
@@ -110,6 +121,9 @@ return {
 		-- Function (animalName) -> boolean success, so the client can
 		-- await the claim before refreshing the reward button.
 		ClaimAnimalReward = { Name = "ClaimAnimalReward", Type = "Function" },
+		-- Function () -> number claimed, so the client can await the payout
+		-- before refreshing - same reasoning as ClaimAnimalReward.
+		ClaimAllAnimalRewards = { Name = "ClaimAllAnimalRewards", Type = "Function" },
 	},
 
 	Tutorial = {
@@ -133,6 +147,18 @@ return {
 		GetStatus = { Name = "GetPlaytimeRewardsStatus", Type = "Function" },
 		-- Function (tierIndex) -> boolean success
 		Claim = { Name = "ClaimPlaytimeReward", Type = "Function" },
+	},
+
+	LeaveReward = {
+		-- Client to server (no args): "the player just came back from the Roblox
+		-- menu". Function, because the reply is the offer itself - nil when the
+		-- server refuses (tutorial unfinished, session too short, already offered)
+		-- and the client then shows nothing. Eligibility is never the client's to
+		-- decide; it only reports the menu event.
+		Request = { Name = "RequestLeaveReward", Type = "Function" },
+		-- Function (no args) -> boolean success, so the popup can wait for the
+		-- grant before closing itself.
+		Claim = { Name = "ClaimLeaveReward", Type = "Function" },
 	},
 
 	Gifting = {

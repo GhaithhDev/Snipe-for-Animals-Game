@@ -8,9 +8,10 @@
 
 	Two delivery shapes:
 
-	  Server commands (Instant Night, Grow All Eggs, Speed Boost, Spawn Event) run locally
-	  and broadcast to every other live server via MessagingService, JobId-
-	  guarded so a server never re-processes its own broadcast.
+	  Server commands (Instant Night, Grow All Eggs, Speed Boost, Spawn Event,
+	  Freeze Guards) run locally and broadcast to every other live server via
+	  MessagingService, JobId-guarded so a server never re-processes its own
+	  broadcast.
 
 	  Player commands (cash, speed, levels, grants) target one player who may
 	  be in another server or offline entirely. They are appended to a
@@ -37,6 +38,7 @@ local AdminConfig = require(ReplicatedStorage.Shared.Configs.AdminConfig)
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local AurasConfig = require(ReplicatedStorage.Shared.Configs.AurasConfig)
 local BaseUpgradesConfig = require(ReplicatedStorage.Shared.Configs.BaseUpgradesConfig)
+local EggGuardsConfig = require(ReplicatedStorage.Shared.Configs.EggGuardsConfig)
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local EventsConfig = require(ReplicatedStorage.Shared.Configs.Events.EventsConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
@@ -71,6 +73,7 @@ local lastSyncedXpRemaining: number? = nil
 -- sit downstream of AdminService in the require graph.
 local CurrencyService
 local DataManager
+local EggGuardsService
 local EventsService
 local GrowingEggsService
 local InventoryService
@@ -351,6 +354,12 @@ local function handleAction(action: string, data: { [string]: any })
 			task.spawn(GrowingEggsService.GrowAllEggsNow, player)
 		end
 		Notify.All("info", "An admin grew everyone's eggs!")
+	elseif action == "FreezeGuards" then
+		-- Same effect as buying the FreezeGuards dev product, minus the Robux -
+		-- the way to exercise the freeze while its ProductId is still a
+		-- placeholder. FreezeGuardsService's sync loop picks up the countdown.
+		EggGuardsService.FreezeAll(data.Duration)
+		Notify.All("info", `An admin froze every guard for {data.Duration}s!`)
 	end
 end
 
@@ -377,6 +386,9 @@ local SERVER_COMMANDS = {
 	end,
 	GrowAllEggs = function()
 		return {}
+	end,
+	FreezeGuards = function()
+		return { Duration = EggGuardsConfig.FREEZE_DURATION }
 	end,
 	Announce = function(args, player: Player )
 		Net:RemoteEvent("AdminAnnouncement"):FireAllClients(player.Name, player.UserId, args.A)
@@ -499,6 +511,7 @@ end
 function AdminService.Start(Services)
 	CurrencyService = Services.CurrencyService
 	DataManager = Services.Manager
+	EggGuardsService = Services.EggGuardsService
 	EventsService = Services.EventsService
 	GrowingEggsService = Services.GrowingEggsService
 	InventoryService = Services.InventoryService

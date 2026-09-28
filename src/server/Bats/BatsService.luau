@@ -98,12 +98,15 @@ local function applyHits(swinger: Player, swingerRoot: BasePart)
 		end
 		hitRigs[rig] = true
 
-		-- Drop before the fling, the order catchTarget uses, so the egg lands
+		-- Drop before the fling, the order catchTarget uses, so the eggs land
 		-- where they were standing rather than where they end up. A no-op if
 		-- they weren't carrying anything - the fling lands either way, and the
-		-- nil return is what keeps the toast to people who actually lost one.
-		if CarryEggsService.ForceDropEgg(rig) then
+		-- empty return is what keeps the toast to people who actually lost some.
+		local dropped = CarryEggsService.ForceDropEggs(rig)
+		if #dropped == 1 then
 			Notify.Send(victim, "error", "You got hit and dropped your egg!")
+		elseif #dropped > 1 then
+			Notify.Send(victim, "error", `You got hit and dropped {#dropped} eggs!`)
 		end
 
 		KnockbackService.RagdollAndKnockback(
@@ -241,6 +244,13 @@ local function onEquipBat(player: Player, batId: string): boolean
 		return false
 	end
 	giveBat(player)
+
+	-- Same "Equipped X!" toast TrailsAndAurasService gives its equips; "" maps
+	-- to the default bat via the same Resolve giveBat uses.
+	local item = BatsConfig.Items[BatsConfig.Resolve(batId)]
+	if item then
+		Notify.Send(player, "success", `Equipped {item.Name}!`)
+	end
 	return true
 end
 

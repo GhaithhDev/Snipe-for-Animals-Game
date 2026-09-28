@@ -1,11 +1,16 @@
 --//Services
+local MouseService = game:GetService("MouseService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 --//Configs
+local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
+local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
+local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
 
-local GrowingEggGuiTemplate = ReplicatedStorage.Shared.Assets.BillBoards.GrowingEggGui
+local GrowingEggGuiTemplate = ReplicatedStorage.Shared.Assets.BillBoards.EggGui
 
 local GrowingEggGuiController = {}
 
@@ -20,23 +25,57 @@ local function FormatCountdown(secondsLeft: number): string
 	if secondsLeft <= 0 then
 		return "Ready!"
 	end
-	return `{secondsLeft}s`
+	return TimeFormat.FormatClock(secondsLeft)
+end
+
+local function RenderCountdown(eggModel: Model, billboard: BillboardGui, now: number)
+	local textLabel = billboard.Frame:FindFirstChild("TimeToHatch") :: TextLabel?
+	local readyTime = eggModel:GetAttribute("ReadyTime")
+	if textLabel and readyTime then
+		local secondsLeft = math.ceil(readyTime - now)
+		lastSecondsLeft[eggModel] = secondsLeft
+		textLabel.Text = FormatCountdown(secondsLeft)
+		textLabel.Visible = true
+	end
 end
 
 local function TrackEgg(eggModel: Model)
 	if trackedBillboards[eggModel] then
 		return
 	end
+	task.wait(.1)
 
 	local billboard = GrowingEggGuiTemplate:Clone()
-	billboard.Adornee = eggModel
+	
+	billboard.Adornee = eggModel.PrimaryPart
+	
 	billboard.Size = GrowingEggsConfig.GUI_SIZE
+	local distanceToTop = (ModelUtils.GetModelTop(eggModel) - eggModel:GetPivot().Position).Magnitude
+	billboard.StudsOffset = Vector3.new(0,distanceToTop,0)
 	billboard.Enabled = not eggModel:GetAttribute("IsHatching")
+
+	billboard.Frame.EggName.Text = eggModel.Name
+	local eggRarity = EggsConfig.GetEggRarity(eggModel.Name)
+	if eggRarity then
+		billboard.Frame.Rarity.Text = eggRarity
+		ReplicatedStorage.Shared.Assets.Gradients[eggRarity]:Clone().Parent = billboard.Frame.Rarity
+	end
+
+	-- Everything is filled in before parenting: the template holds placeholder
+	-- text (e.g. TimeToHatch) that would otherwise show until the next
+	-- GUI_REFRESH_INTERVAL tick.
+	RenderCountdown(eggModel, billboard, Workspace:GetServerTimeNow())
 	billboard.Parent = eggModel
+
 	trackedBillboards[eggModel] = billboard
 
 	eggModel:GetAttributeChangedSignal("IsHatching"):Connect(function()
 		billboard.Enabled = not eggModel:GetAttribute("IsHatching")
+	end)
+
+	-- Instant grow and growth boosts shift ReadyTime - reflect it right away.
+	eggModel:GetAttributeChangedSignal("ReadyTime"):Connect(function()
+		RenderCountdown(eggModel, billboard, Workspace:GetServerTimeNow())
 	end)
 
 	eggModel.Destroying:Connect(function()
@@ -76,14 +115,7 @@ local function Update()
 			continue
 		end
 
-		local textLabel = billboard:FindFirstChild("TextLabel") :: TextLabel?
-		local readyTime = eggModel:GetAttribute("ReadyTime")
-		if textLabel and readyTime then
-			local secondsLeft = math.ceil(readyTime - now)
-			lastSecondsLeft[eggModel] = secondsLeft
-			textLabel.Text = FormatCountdown(secondsLeft)
-			textLabel.Visible = true
-		end
+		RenderCountdown(eggModel, billboard, now)
 	end
 end
 

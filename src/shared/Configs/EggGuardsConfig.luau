@@ -34,6 +34,11 @@ EggGuardsConfig.CHASE_TELEPORT_DISTANCE = 30 -- a single-frame jump this big is 
 -- instead of ever actually settling.
 EggGuardsConfig.LEAVE_SPAWN_DISTANCE = 3
 
+-- Territory: a guard only retrieves dropped eggs lying on its own area's floor
+-- (workspace.Functional.SpawnEggFloors.<Area>). This is how far (studs) above
+-- the floor's top surface an egg still counts as lying on it.
+EggGuardsConfig.AREA_MAX_HEIGHT = 15
+
 -- How long (seconds) an Idle guard takes to tween back to its spawn point's
 -- original facing.
 EggGuardsConfig.RETURN_FACING_TWEEN_TIME = 0.6
@@ -53,10 +58,68 @@ EggGuardsConfig.CHASE_START_SOUND_DELAY = .01
 EggGuardsConfig.RETRIEVE_DISTANCE = 3
 
 -- Catch: while Chasing, a guard within this distance (studs) of its target
--- force-drops the egg and ragdolls/knocks the player back.
+-- ragdolls/knocks the player back and force-drops whatever egg they're
+-- carrying. Guards only chase players carrying an egg (from any area).
 EggGuardsConfig.CATCH_DISTANCE = 4
 EggGuardsConfig.STUN_DURATION = .5
 EggGuardsConfig.KNOCKBACK_FORCE = 145
 EggGuardsConfig.KNOCKBACK_UPWARD_FORCE = 15
+
+-- Seconds a guard ignores the player it just caught. Presence alone starts a
+-- chase, so without this the victim - still standing in the area, still a
+-- valid target the frame they hit the ground - would be re-acquired and
+-- re-ragdolled forever. Long enough to shake off the stun (STUN_DURATION) and
+-- run for the border. Per guard, not global: another area's guard is
+-- unaffected.
+EggGuardsConfig.CATCH_COOLDOWN = 4
+
+-- Alert cue (client, GuardAlertController): a red Highlight over the rig plus
+-- the Shared/Assets/BillBoards/NoticeGui "!" billboard above its head,
+-- shown while the guard's replicated Mode is WakingUp or Chasing.
+EggGuardsConfig.ALERT_HIGHLIGHT_COLOR = Color3.fromRGB(255, 45, 45)
+EggGuardsConfig.ALERT_HIGHLIGHT_FILL_TRANSPARENCY = 0.6
+EggGuardsConfig.ALERT_HIGHLIGHT_OUTLINE_TRANSPARENCY = 0
+
+-- The "!" is sized per species from its bounding box - the guards span a ~10x
+-- range (Chicken ~4.6 studs overall, T-Rex ~48), so one fixed size either
+-- drowns the chicken or vanishes over the T-Rex. Side length in studs =
+-- ModelUtils.GetOverallSize(boundingBox) * SIZE_FACTOR, clamped to MIN/MAX.
+-- The factor keeps the Chicken at the template's authored 5x5; the clamp is
+-- what stops the T-Rex from wearing a 50-stud mark.
+EggGuardsConfig.ALERT_NOTICE_SIZE_FACTOR = 1.1
+EggGuardsConfig.ALERT_NOTICE_MIN_SIZE = 4
+EggGuardsConfig.ALERT_NOTICE_MAX_SIZE = 24
+
+-- Clearance between the top of the bounding box and the bottom edge of the
+-- "!", as a fraction of the mark's own side length so it stays proportional
+-- across that same size range.
+EggGuardsConfig.ALERT_NOTICE_GAP_FRACTION = 0.2
+
+-- Seconds the "!" takes to pop in (0 -> full size, Back easing) on each alert.
+EggGuardsConfig.ALERT_NOTICE_POP_TIME = 0.25
+
+-- Freeze (FreezeGuards dev product -> EggGuardsService.FreezeAll): every
+-- guard sits in Mode "Frozen" - root anchored, whatever clip it was playing
+-- paused mid-pose, think/locomote/stepChase all skipping it - under an
+-- IceCrystal (Shared/Assets/IceCrystal) sized to its bounding box.
+EggGuardsConfig.FREEZE_DURATION = 15 -- seconds; a purchase mid-freeze restarts this window
+
+-- Crystal Size = guard bounding box * PADDING, per axis rather than one
+-- uniform scale: the guards span Chicken ~3x5x6 to T-Rex ~31x46x83 and
+-- Kraken ~50x20x51, so scaling the 5x10x5 mesh uniformly to fit the longest
+-- axis would bury the T-Rex in a 100-stud spire. Y gets a little extra since
+-- the mesh tapers to a tip. Never smaller than MIN_SIZE so the Chicken's
+-- still reads as a crystal rather than a shard.
+EggGuardsConfig.FREEZE_CRYSTAL_PADDING = Vector3.new(1.15, 1.2, 1.15)
+EggGuardsConfig.FREEZE_CRYSTAL_MIN_SIZE = Vector3.new(5, 8, 5)
+
+-- Pop-in: the crystal starts at POP_START_SCALE of its final size at the
+-- guard's centre and grows out with Back easing over POP_TIME seconds.
+EggGuardsConfig.FREEZE_CRYSTAL_POP_TIME = 0.35
+EggGuardsConfig.FREEZE_CRYSTAL_POP_START_SCALE = 0.05
+
+-- Seconds the crystal takes to fade to fully transparent on thaw, after
+-- which it's destroyed.
+EggGuardsConfig.FREEZE_CRYSTAL_FADE_TIME = 0.6
 
 return EggGuardsConfig

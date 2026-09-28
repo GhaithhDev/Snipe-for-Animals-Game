@@ -10,6 +10,7 @@ local InventoryConfig = require(ReplicatedStorage.Shared.Configs.InventoryConfig
 local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
 
 --//Packages
+local AnimalStatsGui = require(ReplicatedStorage.Shared.Packages.AnimalStatsGui)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
@@ -18,26 +19,133 @@ local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
+-- Injected in Start() from Services rather than require()d here - IndexService
+-- pulls in CurrencyService -> AnimalsService -> this module, so a require
+-- would cycle. Only read from GrantAnimal, which can't run before a profile
+-- has loaded, well after every Start has assigned it.
+local IndexService
+-- Same reason, same injection: AnimalsService sits on the far side of that
+-- cycle. Only read from BuildAnimalModel, which needs a Tool in a player's
+-- hand and so likewise can't run before Start.
+local AnimalsService
 
 local AnimalModels = ReplicatedStorage.Shared.Assets.Animals
 
 local InventoryService = {}
 
-local function CreateAnimalTool(animalName: string, scale: number, animalId: string): Tool?
+-- The Handle's weld to the built model. Named so the teardown can find it:
+-- it hangs off the Handle, which survives, so an unnamed one would be left
+-- pointing at a destroyed part and pile up a new one on every re-equip.
+local GRIP_WELD_NAME = "AnimalGrip"
+
+-- Weight per animal per scale, so a Tool can be named before its model exists.
+--
+-- Measured off a real scaled clone rather than the template's bounding box times
+-- the scale, because ScaleTo is NOT a plain geometric scale on these templates:
+-- they are NPC rigs with a Humanoid, and scaling one renormalises the rig. For
+-- 46 of the 48 templates the two agree, but Chicken's bounding box grows
+-- (3.19,5.12,5.85 -> 5.67,9.12,10.42) and Goose's shrinks under ScaleTo(1.0)
+-- alone - and those two are what every new player starts with, so the shortcut
+-- would have silently restated the weight in their tool names.
+--
+-- The probe clone is never parented, so this costs a little server CPU and
+-- replicates nothing - which is the whole point: it is the models left sitting
+-- in the Backpack that cost the client, not the measuring. Keyed by name and
+-- scale, both fixed for a granted animal, so a player's respawn rebuild is all
+-- cache hits.
+local weightCache: { [string]: number } = {}
+
+function InventoryService.GetAnimalWeight(animalName: string, scale: number): number?
+	local key = `{animalName}|{scale}`
+	local cached = weightCache[key]
+	if cached then
+		return cached
+	end
+
 	local template = AnimalModels:FindFirstChild(animalName)
 	if not template or not template:IsA("Model") then
 		return nil
 	end
 
+	local probe = template:Clone()
+	probe:ScaleTo(scale)
+	local _, size = probe:GetBoundingBox()
+	probe:Destroy()
+
+	local weight = WeightConfig.ComputeWeight(size)
+	weightCache[key] = weight
+	return weight
+end
+
+-- Strips a Tool back to its Handle. Idempotent, and also clears the grip weld
+-- under the Handle, which isn't a child of the Tool and so survives on its own.
+local function DestroyAnimalModel(tool: Tool)
+	for _, child in tool:GetChildren() do
+		if child.Name ~= "Handle" then
+			child:Destroy()
+		end
+	end
+
+	local handle = tool:FindFirstChild("Handle")
+	local grip = handle and handle:FindFirstChild(GRIP_WELD_NAME)
+	if grip then
+		grip:Destroy()
+	end
+end
+
+-- Builds the animal into `tool`, next to the Handle that is always there.
+-- Called on Equipped only: a backpack full of animals is a backpack full of
+-- meshes, and at 20-55 MeshParts each that was the bulk of what a joining
+-- client had to replicate before it could do anything. Only the held one needs
+-- to exist, so only the held one is built.
+local function BuildAnimalModel(tool: Tool)
+	local animalName = tool:GetAttribute("AnimalName")
+	local scale = tool:GetAttribute("Scale")
+	local handle = tool:FindFirstChild("Handle") :: BasePart?
+	if typeof(animalName) ~= "string" or typeof(scale) ~= "number" or not handle then
+		return
+	end
+
+	-- Rebuild rather than stack: Equipped firing on an already-built Tool would
+	-- otherwise leave two models welded to the one Handle.
+	DestroyAnimalModel(tool)
+
+	local template = AnimalModels:FindFirstChild(animalName)
+	if not template or not template:IsA("Model") then
+		return
+	end
+
 	local animalModel = template:Clone()
-	animalModel:ScaleTo(scale)
 
 	local primaryPart = animalModel.PrimaryPart or animalModel:FindFirstChild("HumanoidRootPart")
 	if not primaryPart then
 		animalModel:Destroy()
 		warn(`Animal {animalName} doesn't have a primary part therefore it can't be turned into a tool`)
-		return nil
+		return
 	end
+
+	-- The same billboard a placed animal wears, so a pet reads the same in hand
+	-- as it does standing in the base - including its size, which is why this
+	-- has to happen before the ScaleTo below: ScaleTo scales a BillboardGui's
+	-- Size and StudsOffset along with the parts, and attaching afterwards is
+	-- what left a giant pet wearing a normal-sized label. Measuring the model
+	-- here, still unposed and upright, is also what makes the label sit square
+	-- over the animal's head: GetBoundingBox is oriented to the model's pivot,
+	-- so measuring it after the PivotTo into a tilted hand put the label a stud
+	-- or more off.
+	--
+	-- Equipping is what reparents the Tool onto the character, the same
+	-- assumption EquipService.GetEquippedTool makes - but read defensively,
+	-- since a missing rate only blanks one label whereas an error here would
+	-- abandon a half-built animal on the Handle.
+	local character = tool.Parent
+	local player = character and Players:GetPlayerFromCharacter(character)
+	if player and AnimalsService then
+		tool:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, animalName, scale))
+	end
+	local guiRoot = AnimalStatsGui.Attach(animalModel, animalName, tool, primaryPart)
+
+	animalModel:ScaleTo(scale)
 
 	--Weld model to itself
     for _, part in animalModel:GetDescendants() do
@@ -68,18 +176,12 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 		strayHumanoid:Destroy()
 	end
 
+	-- Lifted out for the measurement: the gui root is a real part inside the
+	-- model now, and letting it into this bounding box would skew the Handle
+	-- offset below - the animal would sit wrong in the hand.
+	guiRoot.Parent = nil
 	local _, size = animalModel:GetBoundingBox()
-	local weight = WeightConfig.ComputeWeight(size)
-
-	local tool = Instance.new("Tool")
-	tool.Name = `{animalName} ({NumberFormat.Format(weight)} Kg)`
-	tool.RequiresHandle = true
-	tool.TextureId = AnimalsConfig.Pets[animalName].Image
-	tool:SetAttribute("AnimalName", animalName)
-	tool:SetAttribute("Scale", scale)
-	tool:SetAttribute("AnimalId", animalId)
-	tool:SetAttribute("Category", "Pets")
-	tool:SetAttribute(InventoryConfig.RARITY_ATTRIBUTE, AnimalsConfig.GetRarity(animalName))
+	guiRoot.Parent = animalModel
 
 	for _, part in animalModel:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -90,23 +192,64 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 			part:Destroy()
 		end
 	end
-	local handle = PartUtils.createToolHandle()
-	handle.Parent = tool
+	-- Offset in the Handle's own frame, not the world's. This used to read
+	-- CFrame.new(handle.Position + offset) - an identity rotation - which was
+	-- only ever correct because the Handle was then sitting unrotated at the
+	-- origin on an unparented Tool. Built on equip the Handle is already welded
+	-- into the player's hand, so an identity rotation here hands the weld a
+	-- relative transform that depends on which way the player happened to be
+	-- facing, and the animal comes out rotated differently every time. Reduces
+	-- to exactly the old expression when the Handle is at the origin unrotated.
+	animalModel:PivotTo(handle.CFrame * CFrame.new(0, size.y / 2, -size.z / 2))
 
-	animalModel:PivotTo(CFrame.new(handle.Position + Vector3.new(0, size.y / 2, -size.z / 2)))
+	-- Carries the gui root onto the Tool along with the animal's own parts,
+	-- which is what lets DestroyAnimalModel - everything but the Handle - tear
+	-- the billboard down again on unequip.
 	for _, part in animalModel:GetChildren() do
-		part.Parent = tool 
+		part.Parent = tool
 	end
 	animalModel:Destroy()
-	--primaryPart.CFrame = CFrame.new(handle.Position + Vector3.new(0, size.y / 2, -size.z / 2))
 	-- Same Handle -> model join the egg tool builds (SpawnsEggsService.CreateEggTool):
 	-- pivot the model into place relative to the Handle, then WeldConstraint it
 	-- there. Both tool types now hang off their Handle identically, so the
 	-- RightGrip the engine welds on equip carries them the same way.
 
 	local newWeld = Instance.new("WeldConstraint", handle)
+	newWeld.Name = GRIP_WELD_NAME
 	newWeld.Part0 = handle
 	newWeld.Part1 = primaryPart
+end
+
+-- The Tool as it sits in the Backpack: a Handle, a name, an icon and the
+-- attributes everything downstream actually reads (SellService, GiftingService,
+-- AnimalsService.ValidatePlaceAnimal and Satchel's slot rendering all work off
+-- these, never off the model). The animal itself arrives on equip.
+local function CreateAnimalTool(animalName: string, scale: number, animalId: string): Tool?
+	local entry = AnimalsConfig.Pets[animalName]
+	local weight = InventoryService.GetAnimalWeight(animalName, scale)
+	if not entry or not weight then
+		return nil
+	end
+
+	local tool = Instance.new("Tool")
+	tool.Name = `{animalName} ({NumberFormat.Format(weight)} Kg)`
+	tool.RequiresHandle = true
+	tool.TextureId = entry.Image
+	tool:SetAttribute("AnimalName", animalName)
+	tool:SetAttribute("Scale", scale)
+	tool:SetAttribute("AnimalId", animalId)
+	tool:SetAttribute("Category", "Pets")
+	tool:SetAttribute(InventoryConfig.RARITY_ATTRIBUTE, AnimalsConfig.GetRarity(animalName))
+
+	local handle = PartUtils.createToolHandle()
+	handle.Parent = tool
+
+	tool.Equipped:Connect(function()
+		BuildAnimalModel(tool)
+	end)
+	tool.Unequipped:Connect(function()
+		DestroyAnimalModel(tool)
+	end)
 
 	return tool
 end
@@ -195,7 +338,7 @@ end
 -- profile under InventoryAnimals keyed by a fresh id, and handed over as an
 -- equivalent Tool sharing that same id - same shape as GrantEgg.
 function InventoryService.GrantAnimal(player: Player, animalName: string, scale: number)
-	DataManager.SetOwned(player, "DiscoveredAnimals", animalName, true)
+	IndexService.MarkDiscovered(player, animalName)
 	InventoryService.GrantAnimalWithId(player, HttpService:GenerateGUID(false), animalName, scale)
 	TutorialService.CompleteSection(player, "HatchEgg")
 end
@@ -255,6 +398,11 @@ end
 -- (the source of truth) instead of relying on the old Tools having stuck
 -- around. Tools already present (matched by EggId) are left alone so this is
 -- safe to call repeatedly without duplicating anything.
+--
+-- Cheap to repeat, because an animal Tool is a Handle and some attributes until
+-- it is equipped (see CreateAnimalTool). This used to rebuild and replicate every
+-- animal's full mesh on every single respawn - a loaded inventory was several
+-- hundred MeshParts, which is what crowded out PlayerGui and PlayerData at join.
 function InventoryService.GiveInventoryTools(player: Player)
 	DataManager.YieldUntilLoadedOrReleased(player)
 	if not player or not player:IsDescendantOf(Players) then
@@ -298,6 +446,9 @@ function InventoryService.GiveInventoryTools(player: Player)
 end
 
 function InventoryService.Start(Services)
+	IndexService = Services.IndexService
+	AnimalsService = Services.AnimalsService
+
 	for _, player in Players:GetPlayers() do
 		InventoryService.SetupPlayer(player)
 	end

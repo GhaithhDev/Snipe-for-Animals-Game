@@ -35,6 +35,9 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local EquipService = require(ServerScriptService.Server.Inventory.EquipService)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
+-- Injected in Start() from Services - same require-cycle reasoning as
+-- InventoryService's copy.
+local IndexService
 
 type GiftRequest = {
 	ItemId: string,
@@ -270,7 +273,7 @@ local function OnAcceptGiftRequest(player: Player)
 	else
 		-- GrantAnimalWithId leaves the index alone (only GrantAnimal marks it),
 		-- but a gifted pet should still count as discovered for the receiver.
-		DataManager.SetOwned(player, "DiscoveredAnimals", removed.AnimalName, true)
+		IndexService.MarkDiscovered(player, removed.AnimalName)
 		InventoryService.GrantAnimalWithId(player, gift.ItemId, removed.AnimalName, removed.Scale)
 	end
 
@@ -316,6 +319,8 @@ local function OnPlayerRemoving(player: Player)
 end
 
 function GiftingService.Start(Services)
+	IndexService = Services.IndexService
+
 	Net:Connect(RemoteConfig.Gifting.SendGiftRequest.Name, OnSendGiftRequest)
 	Net:Connect(RemoteConfig.Gifting.AcceptGiftRequest.Name, OnAcceptGiftRequest)
 	Net:Connect(RemoteConfig.Gifting.DeclineGiftRequest.Name, OnDeclineGiftRequest)

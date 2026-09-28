@@ -17,11 +17,11 @@ export type Item = {
 -- Boost" label authored on each card. CashCost is spent through
 -- CurrencyService.TrySpend, and the card's price label is written from it.
 AurasConfig.Items = {
-	Purple = { Name = "Purple Aura", CashCost = 10_000, Multiplier = 1.2 },
-	Red = { Name = "Red Aura", CashCost = 10_000_000, Multiplier = 1.5 },
-	Yellow = { Name = "Yellow Aura", CashCost = 100_000_000, Multiplier = 2 },
-	Green = { Name = "Green Aura", CashCost = 500_000_000, Multiplier = 3 },
-	Blue = { Name = "Blue Aura", CashCost = 1_000_000_000, Multiplier = 4 },
+	Purple = { Name = "Purple Aura", CashCost = 30_000, Multiplier = 1.2 },
+	Red = { Name = "Red Aura", CashCost = 4_000_000, Multiplier = 1.5 },
+	Yellow = { Name = "Yellow Aura", CashCost = 150_000_000, Multiplier = 2 },
+	Green = { Name = "Green Aura", CashCost = 3_000_000_000, Multiplier = 3 },
+	Blue = { Name = "Blue Aura", CashCost = 30_000_000_000, Multiplier = 4 },
 } :: { [string]: Item }
 
 -- Returns 1 for "" (unequipped) or an unknown id.

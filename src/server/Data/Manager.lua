@@ -1,3 +1,7 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local DataConfig = require(ReplicatedStorage.Shared.Configs.DataConfig)
+
 local Manager = {}
 Manager.Profiles = {}
 
@@ -79,6 +83,19 @@ function Manager.SetupLeaderstats(Player)
 	Cash.Name = "Cash"
 	Cash.Value = "0"
 	Cash.Parent = Leaderstats
+
+	-- Also a StringValue, and also written by CurrencyService: the value is a
+	-- formatted rate ("12.5K/s"), not a raw number. Created right after Cash
+	-- because the player list orders its columns by child creation order.
+	--
+	-- The name deliberately isn't a profile/progress key: SyncToClient below
+	-- mirrors any synced key into a same-named leaderstats child, so calling this
+	-- "IncomePerSecond" would have RewardsService's once-a-second push assign a
+	-- number to this StringValue and throw every second.
+	local CashPerSecond = Instance.new("StringValue")
+	CashPerSecond.Name = "Cash/s"
+	CashPerSecond.Value = "0/s"
+	CashPerSecond.Parent = Leaderstats
 end
 
 function Manager.YieldUntilLoadedOrReleased(Player: Player)
@@ -126,6 +143,13 @@ function Manager.SyncAllToClient(Player)
 	for Key, Value in Profile.Data do
 		Manager.SyncToClient(Player, Key, Value)
 	end
+
+	-- Last, and only here: a client that sees this attribute can read any template
+	-- key without waiting. The PlayerData folder appearing is NOT that signal -
+	-- SyncToClient parents it before adding a single child (and the folder
+	-- replicates independently of the values inside it), which is what had clients
+	-- timing out on values that were still in flight.
+	Player:SetAttribute(DataConfig.DATA_LOADED_ATTRIBUTE, true)
 end
 
 return Manager

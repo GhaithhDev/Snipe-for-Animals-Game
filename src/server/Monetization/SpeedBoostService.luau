@@ -6,9 +6,9 @@
 	Tracked as a wall-clock expiry timestamp (DataManager "SpeedBoostExpiresAt"),
 	not a session timer, so it survives disconnects - purchases stack
 	additively on top of whatever time is already left, never discarding paid
-	time. SpeedPerPress.luau reads SpeedBoostService.HasActiveBoost server-side and
-	the replicated SpeedBoostRemainingSeconds client-side to apply the 2x
-	multiplier.
+	time. TreadmillService.TickSpeedGain reads GetMultiplierForPlayer server-side
+	to apply the 2x; the replicated SpeedBoostRemainingSeconds drives the
+	ActiveBoosts widget client-side.
 ]]
 
 local Players = game:GetService("Players")
@@ -23,6 +23,7 @@ local DataManager = require(ServerScriptService.Server.Data.Manager)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 
 local SYNC_INTERVAL = 1 -- seconds between remaining-time syncs to clients
+local MULTIPLIER = 2 -- the Shop sells this as "x2 Speed"
 
 local SpeedBoostService = {}
 
@@ -43,6 +44,10 @@ end
 function SpeedBoostService.HasActiveBoost(player: Player): boolean
 	local expiresAt = DataManager.Get(player, "SpeedBoostExpiresAt") or 0
 	return os.time() < expiresAt
+end
+
+function SpeedBoostService.GetMultiplierForPlayer(player: Player): number
+	return SpeedBoostService.HasActiveBoost(player) and MULTIPLIER or 1
 end
 
 local function onSpeedBoostPurchased(player: Player, durationMinutes: number)

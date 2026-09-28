@@ -9,9 +9,11 @@ local SoundService = game:GetService("SoundService")
 local InventoryConfig = require(ReplicatedStorage.Shared.Configs.InventoryConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
+local InstanceUtils = require(ReplicatedStorage.Shared.Packages.InstanceUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 --//Configs
 local ENABLE_SHOP_RANGE = 8
@@ -23,7 +25,16 @@ local SELL_THIS_TEXT = {
 local SELL_THIS_EMPTY_TEXT = "Sell what you're holding!"
 local SELL_ALL_TEXT = "Sell All Pets & Eggs in Inventory!"
 
-local SELL_UI_TEMPLATE = ReplicatedStorage.Shared.Assets:WaitForChild("BillBoards"):WaitForChild("SellAnimalsGui")
+-- Resolved on first use, not at module scope: init.client.luau requires every
+-- controller synchronously, so a wait out here stalls every controller queued
+-- behind this one until the asset replicates.
+local sellUiTemplate: Instance? = nil
+local function SellUiTemplate(): Instance
+	if not sellUiTemplate then
+		sellUiTemplate = InstanceUtils.AwaitPath(ReplicatedStorage, { "Shared", "Assets", "BillBoards", "SellAnimalsGui" }, "SellAnimals")
+	end
+	return sellUiTemplate :: Instance
+end
 
 --//Cache
 local localPlayer = nil
@@ -89,6 +100,9 @@ local function ToggleFrame()
 	end
 	sellGui.Enabled = not sellGui.Enabled
 	if sellGui.Enabled then
+		-- Same arrival sound PopupController gives every other panel - this
+		-- billboard is toggled here, not through PopupController.Open.
+		SoundController.PlayLocalSound(SoundService.SFX.PopupOpen)
 		ZoomController.ZoomOut()
 		SetPromptsTextTo("Close")
 		RefreshSellText()
@@ -160,15 +174,14 @@ local function OnAnimalsPromptAdded(prompt: ProximityPrompt)
 end
 
 local function SetupSellUI()
-	local InteractableBoardsFolder =
-		localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main"):WaitForChild("InteractableBoards")
+	local InteractableBoardsFolder = UIRef.Await({ "Main", "InteractableBoards" })
 
 	if not InteractableBoardsFolder then
 		warn("SellAnimalsControlelr wasn't started properly, the InteractableBoards folder wasn't found")
 		return
 	end
 
-	local sellUI = SELL_UI_TEMPLATE:Clone()
+	local sellUI = SellUiTemplate():Clone()
 	sellUI.Parent = InteractableBoardsFolder
 
 	local background = sellUI:WaitForChild("Background")

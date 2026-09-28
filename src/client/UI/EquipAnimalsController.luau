@@ -29,6 +29,8 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+local UIRef = require(script.Parent.UIRef)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 local localPlayer = Players.LocalPlayer
 
@@ -222,12 +224,10 @@ local function BuildUI(mainFrames: Instance)
 end
 
 function EquipAnimalsController.Start()
-	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	local mainFrames = playerGui:WaitForChild("Main"):WaitForChild("Frames")
+	local mainFrames = UIRef.Await({ "Main", "Frames" })
 	BuildUI(mainFrames)
 
-	local playerData = localPlayer:WaitForChild("PlayerData")
-	baseLevelValue = playerData:WaitForChild("BaseLevel") :: NumberValue
+	baseLevelValue = PlayerDataClient.Await("BaseLevel") :: NumberValue
 	baseLevelValue:GetPropertyChangedSignal("Value"):Connect(function()
 		RefreshEquippedAmount()
 		RefreshUpgradeBaseButton()

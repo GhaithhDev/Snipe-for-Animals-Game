@@ -5,63 +5,63 @@ EggsConfig.Eggs = {
 	--GreenFields
 	["Chicken Egg"] = {
 		Rarity = "Common",
-		GrowTime = 15,
+		GrowTime = 5,
 		Image = "rbxassetid://85034884977174",
 	},
 	["Pipi Avocado Egg"] = {
 		Rarity = "Common",
-		GrowTime = 20,
+		GrowTime = 5,
 		Image = "rbxassetid://129591990276759",
 	},
 	["Pipi Kiwi Egg"] = {
 		Rarity = "Common",
-		GrowTime = 25,
+		GrowTime = 6,
 		Image = "rbxassetid://80052599930668"
 	},
 	["CapyBara Egg"]  = {
 		Rarity = "UnCommon",
-		GrowTime = 30,
+		GrowTime = 8,
 		Image = "rbxassetid://109092310797915"
 	},
 	["Raccoon Egg"]  = {
 		Rarity = "UnCommon",
-		GrowTime = 40,
+		GrowTime = 10,
 		Image = "rbxassetid://127630326648553"
 	},
 	["Wolf Egg"]  = {
 		Rarity = "Rare",
-		GrowTime = 50,
+		GrowTime = 12,
 		Image = "rbxassetid://76404685720724"
 	},
 	--WetLands
 	["Goose Egg"] = {
 		Rarity = "Rare",
-		GrowTime = 40,
+		GrowTime = 20,
 		Image = "rbxassetid://110457552149286",
 	},
 	["Bombardino Crocodilo Egg"] = {
 		Rarity = "Rare",
-		GrowTime = 45,
+		GrowTime = 25,
 		Image = "rbxassetid://135747283244321",
 	},
 	["Bombombini Gusini Egg"] = {
 		Rarity = "Rare",
-		GrowTime = 50,
+		GrowTime = 30,
 		Image = "rbxassetid://92169554872556",
 	},
 	["Ruota Rana Egg"] = {
 		Rarity = "Epic",
-		GrowTime = 60,
+		GrowTime = 40,
 		Image = "rbxassetid://134769819333160",
 	},
 	["Turtle Egg"] = {
 		Rarity = "Epic",
-		GrowTime = 70,
+		GrowTime = 50,
 		Image = "rbxassetid://101100908981022",
 	},
 	["Frog Egg"] = {
 		Rarity = "Legendary",
-		GrowTime = 80,
+		GrowTime = 60,
 		Image = "rbxassetid://85582265533860",
 	},
 
@@ -73,264 +73,268 @@ EggsConfig.Eggs = {
 	},
 	["Elephant Egg"] = {
 		Rarity = "Legendary",
-		GrowTime = 60,
+		GrowTime = 50,
 		Image = "rbxassetid://82054941309722",
 	},
 	["Fragilo Camilo Egg"] = {
 		Rarity = "Legendary",
-		GrowTime = 70,
+		GrowTime = 60,
 		Image = "rbxassetid://73678154157223",
 	},
 	["Spider Egg"] = {
 		Rarity = "Mythic",
-		GrowTime = 90,
+		GrowTime = 75,
 		Image = "rbxassetid://83263254418434",
 	},
 	["Lirili Larila Egg"] = {
 		Rarity = "Mythic",
-		GrowTime = 100,
+		GrowTime = 90,
 		Image = "rbxassetid://139878347485781",
 	},
 	["Scorpion Egg"] = {
 		Rarity = "Cosmic",
-		GrowTime = 45,
+		GrowTime = 120,
 		Image = "rbxassetid://87937450003667",
 	},
 
 	--WildWoods
 	["Tiger Egg"] = {
 		Rarity = "Secret",
-		GrowTime = 100,
+		GrowTime = 240,
 		Image = "rbxassetid://132945451887495"
 	},
 	["Orangutini Ananasini Egg"] = {
 		Rarity = "Mythic",
-		GrowTime = 120,
+		GrowTime = 90,
 		Image = "rbxassetid://81738919866853"
 	},
 	["Udin Din Din Dun Egg"] = {
-		Rarity = "Cosmic",
-		GrowTime = 130,
+		Rarity = "Mythic",
+		GrowTime = 100,
 		Image = "rbxassetid://109701204252666"
 	},
 	["Pandaccini Bananini Egg"] = {
-		Rarity = "Cosmic",
-		GrowTime = 140,
+		Rarity = "Mythic",
+		GrowTime = 120,
 		Image = "rbxassetid://70495401012652"
 	},
 	["Chimpanzini Bananini Egg"] = {
-		Rarity = "Mythic",
-		GrowTime = 150,
+		Rarity = "Cosmic",
+		GrowTime = 140,
 		Image = "rbxassetid://95661781807689"
 	},
 	["Big Foot Egg"] = {
-		Rarity = "Mythic",
+		Rarity = "Cosmic",
 		GrowTime = 160,
 		Image = "rbxassetid://139571075082785"
 	},
 
 	--FrozenLands
 	["Mammoth Egg"] = {
-		Rarity = "Mythic",
-		GrowTime = 150,
+		Rarity = "Cosmic",
+		GrowTime = 250,
 		Image = "rbxassetid://106450106755525"
 	},
 	["Frozen Tiger Egg"] = {
 		Rarity = "Mythic",
-		GrowTime = 160,
+		GrowTime = 150,
 		Image = "rbxassetid://112231323447522"
 	},
 	["Polar Bear Egg"] = {
-		Rarity = "Cosmic",
+		Rarity = "Mythic",
 		GrowTime = 170,
 		Image = "rbxassetid://85790162566023"
 	},
 	["Penguin Egg"] = {
-		Rarity = "Cosmic",
-		GrowTime = 180,
+		Rarity = "Mythic",
+		GrowTime = 190,
 		Image = "rbxassetid://116299823600031"
 	},
 	["Frozen Scorpion Egg"] = {
 		Rarity = "Cosmic",
-		GrowTime = 190,
+		GrowTime = 220,
 		Image = "rbxassetid://84092216640394"
 	},
 	["Yeti Egg"] = {
 		Rarity = "Secret",
-		GrowTime = 190,
+		GrowTime = 360,
 		Image = "rbxassetid://107918171175208"
 	},
 
 	--LavaLands
 	["Lava Frog Egg"] = {
 		Rarity = "Mythic",
-		GrowTime = 100,
+		GrowTime = 240,
 		Image = "rbxassetid://96536153138237"
 	},
 	["Lava Tiger Egg"] = {
 		Rarity = "Cosmic",
-		GrowTime = 120,
+		GrowTime = 270,
 		Image = "rbxassetid://85159863687501"
 	},
 	["Lava Spider Egg"] = {
 		Rarity = "Cosmic",
-		GrowTime = 140,
+		GrowTime = 300,
 		Image = "rbxassetid://111746676785378"
 	},
 	["Lava Scorpion Egg"] = {
 		Rarity = "Cosmic",
-		GrowTime = 160,
+		GrowTime = 340,
 		Image = "rbxassetid://75580298244795"
 	},
 	["Lava Mammoth Egg"] = {
 		Rarity = "Cosmic",
-		GrowTime = 180,
+		GrowTime = 380,
 		Image = "rbxassetid://80690133528199"
 	},
 	["Lava Turtle Egg"] = {
 		Rarity = "Secret",
-		GrowTime = 200,
+		GrowTime = 480,
 		Image = "rbxassetid://83998691430435"
 	},
 
 	--OceanDepths 
 	["PufferFish Egg"] = {
 		Rarity = "Mythic",
-		GrowTime = 150,
+		GrowTime = 300,
 		Image = "rbxassetid://103366139016103"
 	},
 	["Trippi Troppie Egg"] = {
 		Rarity = "Mythic",
-		GrowTime = 150,
+		GrowTime = 340,
 		Image = "rbxassetid://72843477064928"
 	},
 	["Bananita Dolphinita Egg"] = {
 		Rarity = "Cosmic",
-		GrowTime = 175,
+		GrowTime = 380,
 		Image = "rbxassetid://137316849182000"
 	},
 	["Tralalero Tralala Egg"] = {
 		Rarity = "Cosmic",
-		GrowTime = 175,
+		GrowTime = 430,
 		Image = "rbxassetid://117793640958086"
 	},
 	["MantaRay Egg"] = {
-		Rarity = "Cosmic",
-		GrowTime = 200,
+		Rarity = "Secret",
+		GrowTime = 480,
 		Image = "rbxassetid://73655970046724"
 	},
 	["Kraken Egg"] = {
-		Rarity = "Secret",
-		GrowTime = 200,
+		Rarity = "Eternal",
+		GrowTime = 600,
 		Image = "rbxassetid://111600213105624"
 	},
 
 	--AncientLands
 	["Dodo Egg"] = {
 		Rarity = "Mythic",
-		GrowTime = 150,
+		GrowTime = 420,
 		Image = "rbxassetid://77939202494729"
 	},
 	["Nuclearo Dinossauro Egg"] = {
 		Rarity = "Mythic",
-		GrowTime = 150,
+		GrowTime = 480,
 		Image = "rbxassetid://119660452680546"
 	},
 	["Pterodactyl Egg"] = {
 		Rarity = "Mythic",
-		GrowTime = 175,
+		GrowTime = 540,
 		Image = "rbxassetid://127770453201975"
 	},
 	["Stegosaurus Egg"] = {
 		Rarity = "Cosmic",
-		GrowTime = 175,
+		GrowTime = 600,
 		Image = "rbxassetid://80558211072293"
 	},
 	["Triceratops Egg"] = {
-		Rarity = "Cosmic",
-		GrowTime = 200,
+		Rarity = "Secret",
+		GrowTime = 720,
 		Image = "rbxassetid://88578813898597"
 	},
 	["T-Rex Egg"] = {
-		Rarity = "Secret",
-		GrowTime = 200,
+		Rarity = "Eternal",
+		GrowTime = 900,
 		Image = "rbxassetid://75108051831313"
 	},
 }
 
-EggsConfig.EggsInEachArea = 5
+-- Spawn weights per area (relative - see GetRandomEgg). Listed common -> rarest;
+-- a rarer egg always hatches a pet that earns more (AnimalsConfig), and from
+-- WildWoods on the last one is the area's Secret at 0.05. Eternal eggs sit in
+-- their area's pool at Chance 0 - they never roll, EternalEggService places
+-- them - so the AnimalIndex still lists them under their biome.
 EggsConfig.EggsPerArea = {
 	GreenFields = {
 		{ Name = "Chicken Egg", Chance = 1 },
 		{ Name = "Pipi Avocado Egg", Chance = 0.8 },
-		{ Name = "Pipi Kiwi Egg", Chance = .6 },
-		{ Name = "CapyBara Egg", Chance = .5 },
-		{ Name = "Raccoon Egg", Chance = .4 },
-		{ Name = "Wolf Egg", Chance = .2 },
+		{ Name = "Pipi Kiwi Egg", Chance = 0.6 },
+		{ Name = "CapyBara Egg", Chance = 0.5 },
+		{ Name = "Raccoon Egg", Chance = 0.4 },
+		{ Name = "Wolf Egg", Chance = 0.2 },
 	},
 
 	WetLands = {
 		{ Name = "Goose Egg", Chance = 1 },
-		{ Name = "Bombardino Crocodilo Egg", Chance = 1 },
-		{ Name = "Bombombini Gusini Egg", Chance = 1 },
-		{ Name = "Ruota Rana Egg", Chance = 1 },
-		{ Name = "Turtle Egg", Chance = 1 },
-		{ Name = "Frog Egg", Chance = 1 },
+		{ Name = "Bombardino Crocodilo Egg", Chance = 0.8 },
+		{ Name = "Bombombini Gusini Egg", Chance = 0.6 },
+		{ Name = "Ruota Rana Egg", Chance = 0.5 },
+		{ Name = "Turtle Egg", Chance = 0.4 },
+		{ Name = "Frog Egg", Chance = 0.2 },
 	},
 
 	SandLands = {
 		{ Name = "Camel Egg", Chance = 1 },
-		{ Name = "Elephant Egg", Chance = .8 },
-		{ Name = "Fragilo Camilo Egg", Chance = .6 },
-		{ Name = "Spider Egg", Chance = .5 },
-		{ Name = "Lirili Larila Egg", Chance = .4 },
-		{ Name = "Scorpion Egg", Chance = .2 },
+		{ Name = "Elephant Egg", Chance = 0.8 },
+		{ Name = "Fragilo Camilo Egg", Chance = 0.6 },
+		{ Name = "Spider Egg", Chance = 0.5 },
+		{ Name = "Lirili Larila Egg", Chance = 0.4 },
+		{ Name = "Scorpion Egg", Chance = 0.2 },
 	},
 
 	WildWoods = {
-		{ Name = "Tiger Egg", Chance = .05 },
-		{ Name = "Orangutini Ananasini Egg", Chance = .8 },
-		{ Name = "Udin Din Din Dun Egg", Chance = .6 },
-		{ Name = "Pandaccini Bananini Egg", Chance = .4 },
-		{ Name = "Chimpanzini Bananini Egg", Chance = .5 },
-		{ Name = "Big Foot Egg", Chance = .4 },
+		{ Name = "Orangutini Ananasini Egg", Chance = 1 },
+		{ Name = "Udin Din Din Dun Egg", Chance = 0.8 },
+		{ Name = "Pandaccini Bananini Egg", Chance = 0.6 },
+		{ Name = "Chimpanzini Bananini Egg", Chance = 0.4 },
+		{ Name = "Big Foot Egg", Chance = 0.3 },
+		{ Name = "Tiger Egg", Chance = 0.05 },
 	},
 
 	FrozenLands = {
-		{ Name = "Frozen Tiger Egg", Chance = .8 },
-		{ Name = "Polar Bear Egg", Chance = .6},
-		{ Name = "Penguin Egg", Chance = .4},
-		{ Name = "Frozen Scorpion Egg", Chance = .3},
-		{ Name = "Mammoth Egg", Chance = .25 },
-		{ Name = "Yeti Egg", Chance = .05 }
+		{ Name = "Frozen Tiger Egg", Chance = 1 },
+		{ Name = "Polar Bear Egg", Chance = 0.8 },
+		{ Name = "Penguin Egg", Chance = 0.6 },
+		{ Name = "Frozen Scorpion Egg", Chance = 0.4 },
+		{ Name = "Mammoth Egg", Chance = 0.3 },
+		{ Name = "Yeti Egg", Chance = 0.05 },
 	},
 
-	LavaLands = { 
+	LavaLands = {
 		{ Name = "Lava Frog Egg", Chance = 1 },
-		{ Name = "Lava Tiger Egg", Chance = .8 },
-		{ Name = "Lava Spider Egg", Chance = .6 },
-		{ Name = "Lava Scorpion Egg", Chance = .4 },
-		{ Name = "Lava Mammoth Egg", Chance = .3 },
-		{ Name = "Lava Turtle Egg", Chance = .05 },
+		{ Name = "Lava Tiger Egg", Chance = 0.8 },
+		{ Name = "Lava Spider Egg", Chance = 0.6 },
+		{ Name = "Lava Scorpion Egg", Chance = 0.4 },
+		{ Name = "Lava Mammoth Egg", Chance = 0.3 },
+		{ Name = "Lava Turtle Egg", Chance = 0.05 },
 	},
 
-	OceanDepths = { 
+	OceanDepths = {
 		{ Name = "PufferFish Egg", Chance = 1 },
-		{ Name = "Trippi Troppie Egg", Chance = .8 },
-		{ Name = "Bananita Dolphinita Egg", Chance = .6 },
-		{ Name = "Tralalero Tralala Egg", Chance = .4 },
-		{ Name = "MantaRay Egg", Chance = .3 },
-		{ Name = "Kraken Egg", Chance = .05 },
+		{ Name = "Trippi Troppie Egg", Chance = 0.8 },
+		{ Name = "Bananita Dolphinita Egg", Chance = 0.6 },
+		{ Name = "Tralalero Tralala Egg", Chance = 0.4 },
+		{ Name = "MantaRay Egg", Chance = 0.05 },
+		{ Name = "Kraken Egg", Chance = 0 },
 	},
 
 	AncientLands = {
 		{ Name = "Dodo Egg", Chance = 1 },
-		{ Name = "Nuclearo Dinossauro Egg", Chance = .8 },
-		{ Name = "Pterodactyl Egg", Chance = .6 },
-		{ Name = "Stegosaurus Egg", Chance = .4 },
-		{ Name = "Triceratops Egg", Chance = .3 },
-		{ Name = "T-Rex Egg", Chance = .05 },
-	}
+		{ Name = "Nuclearo Dinossauro Egg", Chance = 0.8 },
+		{ Name = "Pterodactyl Egg", Chance = 0.6 },
+		{ Name = "Stegosaurus Egg", Chance = 0.4 },
+		{ Name = "Triceratops Egg", Chance = 0.05 },
+		{ Name = "T-Rex Egg", Chance = 0 },
+	},
 }
 
 -- Order matters: closest-to-spawn area first. Drives AreaEggsService.GetAreaAtPosition's
@@ -360,6 +364,9 @@ EggsConfig.NEST_SCALE_MULTIPLIER = 1.25
 -- GrowingEggsConfig).
 EggsConfig.BABY_SCALE_FRACTION = 0.4
 
+-- How many nests each workspace.Functional.EggsAreas part gets
+EggsConfig.EggsInEachArea = 5
+
 -- Gap (studs) left between two touching nests' footprints - every egg is placed
 -- touching another egg by this much, so the group always reads as one cluster
 EggsConfig.EGG_PLACEMENT_PADDING = 0.5
@@ -370,17 +377,27 @@ EggsConfig.EGG_PLACEMENT_MAX_ATTEMPTS = 20
 -- How many nests get destroyed / spawned per frame during a full nest reset.
 EggsConfig.NEST_RESET_BATCH_SIZE = 1
 
--- Highlight put on Secret-rarity map eggs so they can be spotted from far away
-EggsConfig.SECRET_HIGHLIGHT_COLOR = Color3.new(0, 0, 0)
+-- Highlight put on map eggs of these rarities so they can be spotted from far
+-- away - also the colour of the rarity word in the spawn chat message.
+EggsConfig.RARITY_HIGHLIGHT_COLORS = {
+	Secret = Color3.new(0, 0, 0),
+	Eternal = Color3.fromRGB(255, 105, 180),
+}
 EggsConfig.SECRET_HIGHLIGHT_FILL_TRANSPARENCY = 0.5
 EggsConfig.SECRET_HIGHLIGHT_OUTLINE_TRANSPARENCY = 0
 
 -- Carrying
 EggsConfig.CARRY_PROMPT_ACTION_TEXT = "Carry"
-EggsConfig.CARRY_PROMPT_HOLD_DURATION = 0.5
+EggsConfig.CARRY_PROMPT_HOLD_DURATION = 0.1
 EggsConfig.CARRY_PROMPT_MAX_DISTANCE = 8
-EggsConfig.CARRY_OFFSET = Vector3.new(0, 3, -3) -- carried egg's position relative to the rig's HumanoidRootPart
+-- Centre of the carried-egg grid, relative to the rig's HumanoidRootPart. With
+-- one egg on board that is exactly where it sits; past that, EggCarryConfig's
+-- Columns/Pitch spread the slots around this point (CarryEggsService.SlotCFrame).
+EggsConfig.CARRY_OFFSET = Vector3.new(0, 3, -3)
 EggsConfig.DropOffset = 3 -- how much studs away the egg will be from player
+-- Sideways step per egg when a whole load is dropped at once, so they land in a
+-- line instead of all on the same stud.
+EggsConfig.DropSpread = 4
 
 -- Climbs GLOBAL_SCALE_MIN..GLOBAL_SCALE_MAX one whole-unit step at a time - each
 -- step has a chance to keep climbing before finally picking a continuous value
@@ -405,25 +422,61 @@ function EggsConfig.RollGlobalScalePercent(luckMultiplier: number?): number
 	return min + math.random() * (currentUpper - min)
 end
 
+-- How many of an area's lowest-weight eggs a rareOdds boost applies to.
+EggsConfig.RARE_ODDS_EGG_COUNT = 2
+
+-- The `count` eggs with the lowest spawn weight in an area's pool, rarest
+-- first - what "rare odds" rewards boost, and what their card shows.
+function EggsConfig.GetRarestEggs(area: string, count: number): { string }
+	local pool = EggsConfig.EggsPerArea[area]
+	if not pool then
+		return {}
+	end
+	-- Zero-chance entries (Eternal eggs) can't roll, so no odds boost or card
+	-- should ever point at them.
+	local sorted = {}
+	for _, entry in pool do
+		if entry.Chance > 0 then
+			table.insert(sorted, entry)
+		end
+	end
+	table.sort(sorted, function(a, b)
+		return a.Chance < b.Chance
+	end)
+	local names = {}
+	for i = 1, math.min(count, #sorted) do
+		table.insert(names, sorted[i].Name)
+	end
+	return names
+end
+
 -- Chance values are relative weights, not independent probabilities - an egg
 -- with Chance = 1 isn't picked every time, it's picked proportionally to its
 -- share of the pool's total weight (e.g. GreenFields' 1/0.8/0.6 weights give
 -- Chicken/Avocado/Kiwi eggs roughly 42%/33%/25% each). The roll has to be
 -- scaled by that total, not left in [0, 1), or the first entry alone can
 -- exceed the roll's range and get picked every single time.
-function EggsConfig.GetRandomEgg(area: string, luckMultiplier: number?): (string, number)
+--
+-- rareOdds (optional, 1 = none) multiplies the weight of the area's
+-- RARE_ODDS_EGG_COUNT rarest eggs - the "lucky" daily/playtime rewards.
+function EggsConfig.GetRandomEgg(area: string, luckMultiplier: number?, rareOdds: number?): (string, number)
 	local pool = EggsConfig.EggsPerArea[area]
 	assert(pool, `No egg pool configured for area "{area}"`)
 
+	local boosted = if rareOdds and rareOdds ~= 1 then EggsConfig.GetRarestEggs(area, EggsConfig.RARE_ODDS_EGG_COUNT) else {}
+	local function weightOf(entry): number
+		return if table.find(boosted, entry.Name) then entry.Chance * (rareOdds :: number) else entry.Chance
+	end
+
 	local totalWeight = 0
 	for _, entry in pool do
-		totalWeight += entry.Chance
+		totalWeight += weightOf(entry)
 	end
 
 	local roll = math.random() * totalWeight
 	local cumulative = 0
 	for _, entry in pool do
-		cumulative += entry.Chance
+		cumulative += weightOf(entry)
 		if roll <= cumulative then
 			local chosenScale = EggsConfig.RollGlobalScalePercent(luckMultiplier)
 			--print(`Chosen scale {chosenScale}`)
@@ -435,6 +488,35 @@ function EggsConfig.GetRandomEgg(area: string, luckMultiplier: number?): (string
 	local chosenScale = EggsConfig.RollGlobalScalePercent(luckMultiplier)
 	--print(`Chosen scale {chosenScale}`)
 	return fallback.Name, chosenScale
+end
+
+-- Eternal eggs never roll in a nest - one is placed at the start of every Nth
+-- morning, N = this / NestResetConfig.RESET_INTERVAL (see EternalEggService).
+EggsConfig.ETERNAL_RARITY = "Eternal"
+EggsConfig.SECONDS_BETWEEN_ETERNAL_SPAWNS = 15 * 60
+
+-- Every Eternal egg with the area whose EggsPerArea pool lists it - where
+-- EternalEggService puts it.
+function EggsConfig.GetEternalEggs(): { { Name: string, Area: string } }
+	local eternalEggs = {}
+	for area, pool in EggsConfig.EggsPerArea do
+		for _, entry in pool do
+			local egg = EggsConfig.Eggs[entry.Name]
+			if egg and egg.Rarity == EggsConfig.ETERNAL_RARITY then
+				table.insert(eternalEggs, { Name = entry.Name, Area = area })
+			end
+		end
+	end
+	return eternalEggs
+end
+
+function EggsConfig.GetEggRarity(eggName: string): string | nil
+	for _eggName , eggData in pairs(EggsConfig.Eggs) do
+		if eggName == _eggName then 
+			return eggData.Rarity
+		end
+	end
+	warn(`egg {eggName} not found`)
 end
 
 return EggsConfig

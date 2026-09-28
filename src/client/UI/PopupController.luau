@@ -1,3 +1,21 @@
+--[[
+	PopupController
+
+	Opens and closes Main.Frames.<Name> panels: the bounce tween, the blur, the
+	HUD hiding, and the Workspace.Functional.OpenFrames proximity triggers.
+
+	Most panels are wired from the frame itself, through two ObjectValues the
+	frame carries - CloseButton (its own Header X) and ToggleButton (the HUD icon
+	that opens it). A few register themselves in their own Start instead, through
+	PopupController.Register (Gift, Settings, DailyRewards, PlaytimeRewards).
+
+	The wiring is deliberately event-driven rather than a single pass: PlayerGui
+	replicates in pieces, so a frame, its ObjectValues, and the HUD button a
+	ToggleButton points at can each arrive at any time. Reading them once used to
+	leave the Index / Shop / egg / pet icons dead for the whole session whenever
+	HUD landed after Main (see whenLinkResolves).
+]]
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
@@ -6,7 +24,9 @@ local SoundService = game:GetService("SoundService")
 
 --//Pacakges
 local Vector3Utils = require(ReplicatedStorage.Shared.Packages.Vector3Utils)
+local HideHUDController = require(script.Parent.HideHUDController)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local UIRef = require(script.Parent.UIRef)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -26,12 +46,19 @@ local HOVER_TIME = 0.15
 -- attribute (same attribute-driven convention as ObstaclePaths/TreadmillService).
 local PROXIMITY_CHECK_INTERVAL = 0.1
 
+-- The whole HUD ScreenGui goes away while a panel is open, so a panel is never
+-- read against a screen full of icons, counters and boost timers. One hold name
+-- for the whole controller is enough: only one popup is open at a time.
+-- A frame that has to keep the HUD up carries a "KeepHUD" attribute (same
+-- per-frame attribute convention as NoBlur / OpenPosition / ClosePosition).
+local HUD_HOLD = "Popup"
+
 local blur: BlurEffect
 local currentOpenFrame: Frame?
 local activeTweens: { [Frame]: { Tween } } = {}
 
--- Main.Frames, resolved in Init and read again in Start to match OpenFrames
--- marker parts against the popups registered from it.
+-- Main.Frames, resolved by the thread Init spawns. Read by the proximity loop to
+-- match OpenFrames marker parts against panels by name.
 local framesFolder: Instance
 
 -- True only while a frame is open *because* the player walked into its
@@ -39,6 +66,54 @@ local framesFolder: Instance
 -- also closing a frame the player opened manually (icon click) while
 -- standing in the same zone.
 local openedByProximity: { [Frame]: boolean } = {}
+
+-- One entry per frame once its toggle / close signal is connected. Registration
+-- can be attempted more than once for the same frame (a late-replicating
+-- ObjectValue, or a controller calling Register for a frame the folder scan
+-- already saw), and these keep a second attempt from connecting a duplicate.
+local wiredToggles: { [Frame]: boolean } = {}
+local wiredCloses: { [Frame]: boolean } = {}
+
+-- Re-pointed at whichever panel is open, by refreshHudHold below.
+local openFrameWatch: RBXScriptConnection? = nil
+
+-- Derived from currentOpenFrame rather than set by each of Open/Close, so the
+-- two can't disagree: Close(frame) for a frame that isn't the open one leaves
+-- the HUD hidden, and Open switching panels releases and re-takes the hold
+-- within one resumption, which never reaches the renderer as a flash of HUD.
+--
+-- HideHUDController ORs this with the player's own Tab toggle, so a player who
+-- had already hidden the HUD keeps it hidden after closing a panel.
+--
+-- The watch is what keeps the hold from outliving the panel: nothing hides a
+-- registered frame behind Close's back today, but if something ever does, a
+-- stranded hold costs the player their whole HUD for the rest of the session.
+local function refreshHudHold()
+	if openFrameWatch then
+		openFrameWatch:Disconnect()
+		openFrameWatch = nil
+	end
+
+	local frame = currentOpenFrame
+	if frame and not frame.Visible then
+		currentOpenFrame = nil
+		frame = nil
+	end
+
+	HideHUDController.SetHold(HUD_HOLD, frame ~= nil and not frame:GetAttribute("KeepHUD"))
+
+	if frame then
+		local openFrame = frame
+		openFrameWatch = openFrame:GetPropertyChangedSignal("Visible"):Connect(function()
+			-- Close nils currentOpenFrame before its tween flips Visible, so a
+			-- normal close has already disconnected this and never lands here.
+			if not openFrame.Visible and currentOpenFrame == openFrame then
+				currentOpenFrame = nil
+				refreshHudHold()
+			end
+		end)
+	end
+end
 
 local function ensureBlur()
 	if blur then
@@ -58,6 +133,19 @@ local function cancelTweens(frame: Frame)
 	activeTweens[frame] = nil
 end
 
+-- Where the frame was authored, captured the first time we see it. The fallback
+-- covers a frame opened before its registration landed: wherever it sits now is
+-- its authored spot anyway (nothing has moved it yet), and it's what the bounce
+-- tweens need - a nil here used to throw "attempt to perform arithmetic".
+local function restingOf(frame: Frame): UDim2
+	local resting = PopupController.restingPositions[frame]
+	if not resting then
+		resting = frame.Position
+		PopupController.restingPositions[frame] = resting
+	end
+	return resting
+end
+
 function PopupController.Open(frame: Frame)
 	ensureBlur()
 	if currentOpenFrame and currentOpenFrame ~= frame then
@@ -66,11 +154,16 @@ function PopupController.Open(frame: Frame)
 
 	cancelTweens(frame)
 
-	local restingPosition = PopupController.restingPositions[frame]
+	local restingPosition = restingOf(frame)
 	local startPositionOverwrite = frame:GetAttribute("ClosePosition")
 	frame.Position = startPositionOverwrite and startPositionOverwrite or restingPosition - BOUNCE_OFFSET
 	frame.Visible = true
-	SoundController.PlayLocalSound(SoundService.SFX.PopupOpen)
+	-- "NoSound" is for a panel that wants its own arrival sound instead of the
+	-- generic one every other panel shares (LeaveReward plays a reward fanfare).
+	-- Same per-frame attribute convention as NoBlur / KeepHUD.
+	if not frame:GetAttribute("NoSound") then
+		SoundController.PlayLocalSound(SoundService.SFX.PopupOpen)
+	end
 
 	local overwriteOpenPosition = frame:GetAttribute("OpenPosition")
 	local bounceTween = TweenService:Create(
@@ -93,6 +186,7 @@ function PopupController.Open(frame: Frame)
 
 	activeTweens[frame] = { bounceTween, applyBlur and blurTween or nil }
 	currentOpenFrame = frame
+	refreshHudHold()
 end
 
 function PopupController.Close(frame: Frame)
@@ -103,8 +197,10 @@ function PopupController.Close(frame: Frame)
 	ensureBlur()
 	cancelTweens(frame)
 
-	local restingPosition = PopupController.restingPositions[frame]
-	SoundController.PlayLocalSound(SoundService.SFX.PopupClose)
+	local restingPosition = restingOf(frame)
+	if not frame:GetAttribute("NoSound") then
+		SoundController.PlayLocalSound(SoundService.SFX.PopupClose)
+	end
 
 	local overWriteSpawnPosition = frame:GetAttribute("ClosePosition")
 	local bounceTween = TweenService:Create(
@@ -129,6 +225,10 @@ function PopupController.Close(frame: Frame)
 	if currentOpenFrame == frame then
 		currentOpenFrame = nil
 	end
+
+	-- Released as the close tween starts rather than on its Completed, so the HUD
+	-- is back while the panel is still sliding away.
+	refreshHudHold()
 end
 
 local function ensureUIScale(icon: GuiButton): UIScale
@@ -159,10 +259,128 @@ local function wireHover(icon: GuiButton)
 	end)
 end
 
--- icon is optional - a frame with a valid CloseButton but no (or an unset)
--- ToggleButton still gets its resting position captured and its close button
--- wired, so PopupController.Open/.Close work when driven externally (e.g. a
--- keybind-only panel like AdminPanel), it just has no icon to hover/click.
+------------------------------------------------------------------------
+-- Registration
+------------------------------------------------------------------------
+
+-- Hands the button behind frame.<valueName> to callback - now if it's already
+-- there, otherwise whenever it replicates.
+--
+-- Three states have to be covered, because PlayerGui arrives in pieces: the
+-- ObjectValue is there with its Value set; it's there with a nil Value (its
+-- button hasn't replicated yet - a reference property reads nil until its target
+-- exists on this client, which is the common case for a ToggleButton, since
+-- every one of those points into the HUD ScreenGui rather than Main); or the
+-- ObjectValue itself hasn't arrived with the rest of the frame.
+--
+-- A deliberately unset ObjectValue (GroupReward, Aura/Trail, AdminPanel - panels
+-- with no icon) simply never resolves, so this stays quiet about it. What it does
+-- report is a *late* resolve, which is the fingerprint of the race this exists
+-- for and the only way to see it happening in a live server's log.
+local function whenLinkResolves(frame: Frame, valueName: string, callback: (GuiButton) -> ())
+	local connections: { RBXScriptConnection } = {}
+	local resolved = false
+	local waited = false
+
+	local function finish(button: Instance)
+		if resolved then
+			return
+		end
+		resolved = true
+
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		table.clear(connections)
+
+		if not button:IsA("GuiButton") then
+			return
+		end
+		if waited then
+			warn(`PopupController: "{frame.Name}".{valueName} replicated late - wired "{button.Name}" after the fact`)
+		end
+		callback(button)
+	end
+
+	local function tryValue(objectValue: ObjectValue): boolean
+		local button = objectValue.Value
+		if not button then
+			return false
+		end
+		finish(button)
+		return true
+	end
+
+	local function watch(child: Instance)
+		if resolved or child.Name ~= valueName or not child:IsA("ObjectValue") then
+			return
+		end
+		if tryValue(child) then
+			return
+		end
+
+		waited = true
+		table.insert(connections, child:GetPropertyChangedSignal("Value"):Connect(function()
+			tryValue(child)
+		end))
+	end
+
+	local existing = frame:FindFirstChild(valueName)
+	if existing then
+		watch(existing)
+	else
+		waited = true
+	end
+
+	if not resolved then
+		table.insert(connections, frame.ChildAdded:Connect(watch))
+	end
+end
+
+local function wireToggleSignal(frame: Frame, signal: RBXScriptSignal)
+	wiredToggles[frame] = true
+	signal:Connect(function()
+		openedByProximity[frame] = false
+		if frame.Visible then
+			PopupController.Close(frame)
+		else
+			PopupController.Open(frame)
+		end
+	end)
+end
+
+local function wireToggle(frame: Frame, icon: GuiButton, skipHover: boolean?)
+	if wiredToggles[frame] then
+		return
+	end
+
+	if not skipHover then
+		wireHover(icon)
+	end
+	wireToggleSignal(frame, icon.Activated)
+end
+
+local function wireClose(frame: Frame, signal: RBXScriptSignal)
+	if wiredCloses[frame] then
+		return
+	end
+	wiredCloses[frame] = true
+	signal:Connect(function()
+		PopupController.Close(frame)
+	end)
+end
+
+-- Capturing the resting position is all it takes for Open/Close to work on a
+-- frame, so it happens for every frame the moment we see it, whether or not its
+-- buttons have resolved yet.
+local function registerFrame(frame: Frame)
+	restingOf(frame)
+end
+
+-- closeButton / icon are both optional - a frame with neither (or with an unset
+-- ObjectValue) still gets its resting position captured, so PopupController
+-- .Open/.Close work when driven externally (a keybind-only panel like AdminPanel,
+-- or the Gift frames), it just has nothing of its own to click.
 local function registerPopup(
 	frame,
 	closeButton: GuiButton?,
@@ -170,67 +388,79 @@ local function registerPopup(
 	skipHover: boolean?,
 	openCloseSignal: RBXScriptSignal?
 )
-	PopupController.restingPositions[frame] = frame.Position
+	registerFrame(frame)
 
-	if icon and not skipHover then
-		wireHover(icon)
+	if icon then
+		wireToggle(frame, icon, skipHover)
+	elseif openCloseSignal then
+		if not wiredToggles[frame] then
+			wireToggleSignal(frame, openCloseSignal)
+		end
 	end
 
-	local signal = icon and icon.Activated or openCloseSignal
-	if signal then
-		signal:Connect(function()
-			openedByProximity[frame] = false
-			if frame.Visible then
-				PopupController.Close(frame)
-			else
-				PopupController.Open(frame)
-			end
-		end)
-	end
-
-	local closeSignal = closeButton and closeButton.Activated or openCloseSignal
+	local closeSignal = if closeButton then closeButton.Activated else openCloseSignal
 	if closeSignal then
-		closeSignal:Connect(function()
-			PopupController.Close(frame)
-		end)
+		wireClose(frame, closeSignal)
 	end
 end
 
+-- Registers every frame in Main.Frames and keeps listening, so a frame that
+-- replicates after this runs is wired the same way instead of being dropped.
+local function registerFramesFolder(folder: Instance)
+	local function onFrame(frame: Instance)
+		if not frame:IsA("Frame") then
+			return
+		end
+
+		registerFrame(frame)
+		whenLinkResolves(frame, "CloseButton", function(button)
+			wireClose(frame, button.Activated)
+		end)
+		whenLinkResolves(frame, "ToggleButton", function(icon)
+			wireToggle(frame, icon)
+		end)
+	end
+
+	for _, frame in folder:GetChildren() do
+		onFrame(frame)
+	end
+	folder.ChildAdded:Connect(onFrame)
+end
+
+------------------------------------------------------------------------
+-- Proximity triggers
+------------------------------------------------------------------------
+
 -- Workspace.Functional.OpenFrames.<Name> parts (marker parts, same
 -- convention as SpawnZombiePositions/ObstaclePaths) open Main.<Name> when
--- the player walks within range - only parts whose name matches an
--- already-registered popup (present in restingPositions) are wired.
+-- the player walks within range.
 --
 -- Keyed by part rather than held in an array so a part streaming out is a
 -- single nil-out of both tables - workspace.StreamingEnabled is on, so these
 -- marker parts come and go as the player moves, and an array would need a
 -- linear scan that mutates itself mid-iteration.
-local function startProximityTriggers(framesFolder: Instance)
+local function startProximityTriggers()
 	local openFramesFolder = workspace:WaitForChild("Functional"):WaitForChild("OpenFrames")
 
-	local triggers: { [BasePart]: Frame } = {}
+	local trackedParts: { [BasePart]: boolean } = {}
 	local playerInsideZone: { [BasePart]: boolean } = {}
 
-	local function SetupProximityTrigger(part: Instance)
-		if not part:IsA("BasePart") then
-			return
-		end
-		local frame = framesFolder:FindFirstChild(part.Name)
-		if frame and frame:IsA("Frame") and PopupController.restingPositions[frame] then
-			triggers[part] = frame
+	local function trackPart(part: Instance)
+		if part:IsA("BasePart") then
+			trackedParts[part] = true
 		end
 	end
 
 	for _, part in openFramesFolder:GetChildren() do
-		SetupProximityTrigger(part)
+		trackPart(part)
 	end
-	openFramesFolder.ChildAdded:Connect(SetupProximityTrigger)
+	openFramesFolder.ChildAdded:Connect(trackPart)
 	openFramesFolder.ChildRemoved:Connect(function(part)
-		triggers[part] = nil
+		trackedParts[part] = nil
 		playerInsideZone[part] = nil
 	end)
 
-	-- Started unconditionally, even with nothing registered yet: with streaming
+	-- Started unconditionally, even with nothing tracked yet: with streaming
 	-- on, the marker parts routinely haven't replicated by the time this runs,
 	-- and they arrive through ChildAdded above - gating the loop on the initial
 	-- count would leave those late arrivals in a table nothing ever reads.
@@ -242,7 +472,15 @@ local function startProximityTriggers(framesFolder: Instance)
 			if not rootPart then
 				continue
 			end
-			for part, frame in triggers do
+			for part in trackedParts do
+				-- Paired with its panel by name here rather than when the part
+				-- arrives: parts and frames replicate independently, so matching
+				-- them up front dropped whichever of the two came second.
+				local frame = framesFolder:FindFirstChild(part.Name)
+				if not (frame and frame:IsA("Frame")) then
+					continue
+				end
+
 				local wasInside = playerInsideZone[part] or false
 				local isInside = Vector3Utils.isInsideBox(rootPart.Position, part)
 				if isInside and not wasInside then
@@ -273,41 +511,20 @@ function PopupController.Register(
 	registerPopup(frame, closeButton, icon, skipHover, openCloseSignal)
 end
 
+-- Nothing here yields: the bootstrap calls every Init inline, so a wait would
+-- stall every other controller's Init and every Start behind them. All the
+-- waiting happens in this one thread, and registration is written to cope with
+-- any arrival order, which is what lets it run off on its own.
 function PopupController.Init()
-	ensureBlur()
+	task.spawn(function()
+		ensureBlur()
 
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local mainGui = playerGui:WaitForChild("Main")
-	framesFolder = mainGui:WaitForChild("Frames")
+		local mainGui = UIRef.Main()
+		framesFolder = mainGui:WaitForChild("Frames")
 
-	for _, frame in framesFolder:GetChildren() do
-		if not frame:IsA("Frame") then
-			continue
-		end
-
-		local closeButton = frame:FindFirstChild("CloseButton")
-		local closeInstance = closeButton and closeButton:IsA("ObjectValue") and closeButton.Value
-		if not (closeInstance and closeInstance:IsA("GuiButton")) then
-			continue
-		end
-
-		local toggleButton = frame:FindFirstChild("ToggleButton")
-		local icon = toggleButton and toggleButton:IsA("ObjectValue") and toggleButton.Value
-		if not (icon and icon:IsA("GuiButton")) then
-			icon = nil
-		end
-
-		registerPopup(frame, closeInstance, icon)
-	end
-end
-
--- Separate from Init because resolving the OpenFrames folder has to wait on
--- replication, and the bootstrap calls every Init inline (a yield here stalls
--- every other controller) while it task.spawns each Start. The split is also
--- what guarantees restingPositions is fully populated before any trigger is
--- matched against it, since every Init runs before the first Start.
-function PopupController.Start()
-	startProximityTriggers(framesFolder)
+		registerFramesFolder(framesFolder)
+		startProximityTriggers()
+	end)
 end
 
 return PopupController

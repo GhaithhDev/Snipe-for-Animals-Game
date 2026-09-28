@@ -20,8 +20,12 @@
 	    the server-time the event ends at, which is all EventsController
 	    needs to mirror it client-side.
 
-	Nothing schedules events yet - StartEvent is only reached from the admin
-	panel's SpawnEvent row (AdminService).
+	A random event spawns naturally every
+	EventsConfig.SECONDS_BETWEEN_NATURAL_EVENTS (events that last longer than
+	that are warned about and left out of the rotation), and the admin panel's
+	SpawnEvent row (AdminService) can start one at any time. The countdown to
+	the next natural spawn is written to
+	Workspace.Functional.CountdownPart.SurfaceGui.Frame.EventSpawnTimer.
 ]]
 
 --//Services
@@ -34,6 +38,9 @@ local EventsConfig = require(ReplicatedStorage.Shared.Configs.Events.EventsConfi
 
 --//Modules
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
+
+--//Packages
+local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
 
 local Assets = ReplicatedStorage.Shared.Assets
 
@@ -57,6 +64,11 @@ local workspaceEventsFolder: Folder
 local originalSky: Sky? = nil
 local originalAtmosphere: Atmosphere? = nil
 local activeLightingId: string? = nil
+
+local naturalEventIds: { string } = {}
+local nextNaturalEventAt = 0
+local nextNaturalEventId: string? = nil
+local spawnTimerLabel: TextLabel? = nil
 
 local function GetEventModule(id: string)
 	local module = eventModules[id]
@@ -259,10 +271,111 @@ function EventsService.StopEvent(id: string)
 	end
 
 	ResolveLighting()
+	Notify.All("info", `{eventData.Config.Name} has ended!`)
+end
+
+------------------------------------------------------------------------
+-- Natural spawns
+------------------------------------------------------------------------
+
+-- Only events shorter than the interval rotate naturally, so whichever one
+-- the last slot started has always ended by the next - picking doesn't need
+-- to skip active events, which keeps a single-event config working.
+local function BuildNaturalEventPool()
+	local interval = EventsConfig.SECONDS_BETWEEN_NATURAL_EVENTS
+	for id, config in EventsConfig.Events do
+		if config.DefaultDuration > interval then
+			warn(
+				`EventsService: {id} lasts {config.DefaultDuration}s, longer than SECONDS_BETWEEN_NATURAL_EVENTS ({interval}s) - it won't spawn naturally`
+			)
+			continue
+		end
+		table.insert(naturalEventIds, id)
+	end
+end
+
+local function PickNaturalEventId(): string?
+	if #naturalEventIds == 0 then
+		return nil
+	end
+	return naturalEventIds[math.random(#naturalEventIds)]
+end
+
+-- Warns every player at each NATURAL_EVENT_WARNING_MARKS mark before spawnAt.
+-- Each wait is computed from the absolute deadline so task.wait's overshoot
+-- can't drift the marks, and a mark already behind us is dropped rather than
+-- fired late. Stops if the schedule has moved on to another slot.
+local function WarnBeforeNaturalEvent(spawnAt: number, id: string)
+	local eventName = EventsConfig.Events[id].Name
+	for _, mark in EventsConfig.NATURAL_EVENT_WARNING_MARKS do
+		local secondsUntilMark = (spawnAt - mark) - Workspace:GetServerTimeNow()
+		if secondsUntilMark <= 0 then
+			continue
+		end
+		task.wait(secondsUntilMark)
+		if nextNaturalEventAt ~= spawnAt then
+			return
+		end
+
+		Notify.All("count", `{eventName} spawns in {TimeFormat.FormatDuration(mark)}!`)
+	end
+end
+
+-- The event is picked when its slot is scheduled, not when it spawns, so the
+-- warnings can name it.
+local function ScheduleNaturalEvent(spawnAt: number)
+	nextNaturalEventAt = spawnAt
+	-- Replicated for the HUD's SessionTime countdown.
+	activeEventsFolder:SetAttribute("NextNaturalEventAt", spawnAt)
+	nextNaturalEventId = PickNaturalEventId()
+	if nextNaturalEventId then
+		task.spawn(WarnBeforeNaturalEvent, spawnAt, nextNaturalEventId)
+	end
+end
+
+local function TickNaturalSpawn(now: number)
+	if now < nextNaturalEventAt then
+		return
+	end
+
+	local id = nextNaturalEventId
+	local spawnAt = nextNaturalEventAt
+	while spawnAt <= now do
+		spawnAt += EventsConfig.SECONDS_BETWEEN_NATURAL_EVENTS
+	end
+	ScheduleNaturalEvent(spawnAt)
+
+	if id then
+		EventsService.StartEvent(id)
+	end
+end
+
+-- The sign is built in Studio, so it may not exist (or not yet) - look it up
+-- until found and skip quietly otherwise.
+local function GetSpawnTimerLabel(): TextLabel?
+	if spawnTimerLabel and spawnTimerLabel.Parent then
+		return spawnTimerLabel
+	end
+	local functional = Workspace:FindFirstChild("Functional")
+	local countdownPart = functional and functional:FindFirstChild("CountdownPart")
+	local surfaceGui = countdownPart and countdownPart:FindFirstChild("SurfaceGui")
+	local frame = surfaceGui and surfaceGui:FindFirstChild("Frame")
+	spawnTimerLabel = frame and frame:FindFirstChild("EventSpawnTimer") :: TextLabel?
+	return spawnTimerLabel
+end
+
+local function UpdateSpawnTimerLabel(now: number)
+	local label = GetSpawnTimerLabel()
+	if label then
+		label.Text = `Event Spawns in {TimeFormat.FormatClock(nextNaturalEventAt - now)}s`
+	end
 end
 
 local function Tick()
 	local now = Workspace:GetServerTimeNow()
+	TickNaturalSpawn(now)
+	UpdateSpawnTimerLabel(now)
+
 	for id, eventData in activeEvents do
 		local secondsLeft = eventData.EndsAt - now
 		if secondsLeft <= 0 then
@@ -288,6 +401,9 @@ function EventsService.Start()
 	workspaceEventsFolder = Instance.new("Folder")
 	workspaceEventsFolder.Name = "ActiveEvents"
 	workspaceEventsFolder.Parent = Workspace:WaitForChild("Functional")
+
+	BuildNaturalEventPool()
+	ScheduleNaturalEvent(Workspace:GetServerTimeNow() + EventsConfig.SECONDS_BETWEEN_NATURAL_EVENTS)
 
 	task.spawn(function()
 		while true do

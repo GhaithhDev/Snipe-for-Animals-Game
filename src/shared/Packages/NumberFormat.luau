@@ -47,6 +47,19 @@ function NumberFormat.Format(value: number): string
 	return tostring(math.floor(value))
 end
 
+-- Every digit, grouped in threes ("1,555,245,555") - the style the Shop's pack
+-- tiles and the Speed offer popup are authored in, where the whole point is how
+-- big the number looks. Format's "1.5B" is the one to use anywhere space is
+-- tight instead.
+function NumberFormat.WithCommas(value: number): string
+	local text = tostring(math.floor(value))
+	local grouped, replacements = text, 1
+	while replacements > 0 do
+		grouped, replacements = grouped:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
+	end
+	return grouped
+end
+
 -- Formats a small decimal value (e.g. a multiplier like 1.2, 1.8, 20) with up
 -- to 2 decimal places, trimming trailing zeros - unlike Format, this doesn't
 -- floor/abbreviate, so 1.2 stays "1.2" instead of being truncated to "1".

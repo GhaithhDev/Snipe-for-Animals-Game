@@ -160,8 +160,7 @@ local function GetRig(player: Player): Model?
 end
 
 -- Clones an egg template straight into the world at `position` (bottom
--- aligned there, not the fixed wild-area GroundHeight SpawnsEggsService uses -
--- plots sit at their own elevation) with no nest and no CarryPrompt: a
+-- aligned there) with no nest and no CarryPrompt: a
 -- growing egg in a player's own base isn't meant to be stealable. Spawns at
 -- `eggScale * scaleFraction` - the growth-scale system re-scales it upward
 -- from there over time (see SpawnGrowingEgg).
@@ -712,7 +711,7 @@ function GrowingEggsService.SpawnGrowingEgg(
 	-- Everything below is built onto the still-unparented model, and the parent
 	-- assignment comes last, so the egg replicates as one complete piece. An
 	-- attribute written after parenting arrives as its own delta, and
-	-- HatchPromptController gates on EggId the moment the model appears - an
+	-- GrowingEggPromptController gates on EggId the moment the model appears - an
 	-- egg whose model lands a beat ahead of its id would never get a prompt.
 	eggModel:SetAttribute("EggId", eggId)
 	eggModel:SetAttribute("StartTime", eggData.StartTime)
@@ -866,6 +865,18 @@ local function UpdateGrowingEgg(eggModel: Model, plotFolder: Instance)
 			TweenInfo.new(GrowingEggsConfig.GROWTH_STEP_TWEEN_TIME, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 			{ Value = targetFraction }
 		)
+
+		-- Toast on the final step landing, not in the Ready branch below: a
+		-- restored egg that finished while the owner was offline spawns already
+		-- at TOTAL_GROWTH_STEPS and skips this branch, so rejoining with five
+		-- ready eggs doesn't stack five toasts. The owner is often across the
+		-- map stealing when this lands, so the egg's own pulse isn't enough.
+		if targetStep >= TOTAL_GROWTH_STEPS then
+			local player = Players:GetPlayerByUserId(plotFolder:GetAttribute(PlotConfig.OWNER_ATTRIBUTE))
+			if player then
+				Notify.Send(player, "info", `Your {eggModel:GetAttribute("EggName") or "egg"} is ready to hatch!`)
+			end
+		end
 		return
 	end
 
@@ -875,10 +886,10 @@ local function UpdateGrowingEgg(eggModel: Model, plotFolder: Instance)
 		eggModel:SetAttribute("NextReadyAnimAt", now + RandomReadyInterval())
 		eggModel:SetAttribute("Ready", true)
 		local player = Players:GetPlayerByUserId(plotFolder:GetAttribute(PlotConfig.OWNER_ATTRIBUTE))
-		if player then 
+		if player then
 			TutorialService.CompleteSection(player, "WaitEgg")
 		end
-		
+
 		return
 	end
 
@@ -905,7 +916,8 @@ function GrowingEggsService.ValidateHatchEgg(player: Player, eggId: string)
 	end
 
 	if not eggModel:GetAttribute("Ready") then
-		return -- not ready yet
+		Notify.Send(player, "error", "That egg isn't ready yet!")
+		return
 	end
 
 	TryStartHatch(eggModel, plotFolder, player)
@@ -914,6 +926,9 @@ end
 -- Prompts the (single, not per-egg) GrowOneEgg dev product for one specific
 -- growing egg. Which egg gets skipped once the purchase completes is tracked
 -- via pendingSkipEggId, since the resulting receipt only carries a ProductId.
+-- Reached from both the GrowingEggs UI's per-card SkipTime button
+-- (GrowingEggsController) and the world "Instant Grow" prompt on the egg
+-- itself (GrowingEggPromptController) - same remote, same eggId.
 function GrowingEggsService.RequestSkipEggGrowth(player: Player, eggId: string)
 	if typeof(eggId) ~= "string" then
 		return
@@ -948,7 +963,8 @@ function GrowingEggsService.RequestGrowAllEggs(player: Player)
 		end
 	end
 	if not hasEggToSkip then
-		return -- nothing growing worth skipping
+		Notify.Send(player, "error", "No eggs are growing right now!")
+		return
 	end
 
 	MonetizationService.PromptPurchaseById(player, MonetizationConfig.DevProducts.GrowAllEggs)
@@ -1067,10 +1083,16 @@ function GrowingEggsService.Start(Services)
 		local eggModel = growingEggsFolder and FindGrowingEggModel(growingEggsFolder, eggId)
 		if plotFolder and eggModel then
 			SkipEggGrowthNow(plotFolder, player, eggId, eggModel)
+			Notify.Send(player, "success", `Your {eggModel:GetAttribute("EggName") or "egg"} is fully grown!`)
 		end
 	end)
 
-	MonetizationService.RegisterConsumable(MonetizationConfig.DevProducts.GrowAllEggs, GrowingEggsService.GrowAllEggsNow)
+	-- Toast lives here rather than in GrowAllEggsNow itself - the admin panel
+	-- shares that function and reports its own result.
+	MonetizationService.RegisterConsumable(MonetizationConfig.DevProducts.GrowAllEggs, function(player: Player)
+		local skipped = GrowingEggsService.GrowAllEggsNow(player)
+		Notify.Send(player, "success", `Grew {skipped} egg{skipped == 1 and "" or "s"}!`)
+	end)
 
 	Players.PlayerRemoving:Connect(function(player)
 		pendingSkipEggId[player] = nil

@@ -20,7 +20,7 @@ end
 
 local function getStatus(player: Player)
 	return {
-		InGroup = player:IsInGroup(GroupRewardsConfig.GroupId),
+		InGroup = player:IsInGroupAsync(GroupRewardsConfig.GroupId),
 		Claimed = hasClaimed(player),
 	}
 end

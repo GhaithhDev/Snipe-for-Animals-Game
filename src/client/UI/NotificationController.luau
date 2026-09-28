@@ -13,7 +13,6 @@
 ]]
 
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
@@ -25,15 +24,17 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local GuiFadeUtils = require(ReplicatedStorage.Shared.Packages.GuiFadeUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local UIRef = require(script.Parent.UIRef)
 
-local localPlayer = Players.LocalPlayer
 
 local ENTER_TIME = 0.5
 local HOLD_TIME = 3
 local EXIT_TIME = 0.3
 local SHRUNK_SCALE = 0.6
 
-local MODE_NAMES = { error = "Error", success = "Success", info = "Info" }
+local MODE_NAMES = { error = "Error", success = "Success", info = "Info", count = "Info" }
+-- Modes whose sound differs from their gradient name; the rest play SFX[modeName].
+local MODE_SOUNDS = { count = "CountdownBeep" }
 
 local NotiifcationGradientsContainer = nil
 local notificationsFrame: Frame
@@ -61,8 +62,7 @@ local function EnsureFrames()
 	if notificationsFrame then
 		return
 	end
-	notificationsFrame = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
-		:WaitForChild("Notifications"):WaitForChild("NotificationsFrame")
+	notificationsFrame = UIRef.Await({ "Main", "Notifications", "NotificationsFrame" })
 	template = notificationsFrame:WaitForChild("Template") :: Frame
 	NotiifcationGradientsContainer = notificationsFrame:WaitForChild("NotificationGradients")
 	template.Visible = false
@@ -86,7 +86,7 @@ local function ShowNotification(mode: string, message: string)
 	notif.Visible = true
 	notif.Parent = notificationsFrame
 
-	local sound = SoundService.SFX:FindFirstChild(modeName)
+	local sound = SoundService.SFX:FindFirstChild(MODE_SOUNDS[mode] or modeName)
 	SoundController.PlayLocalSound(sound)
 
 	local enterTween = TweenService:Create(

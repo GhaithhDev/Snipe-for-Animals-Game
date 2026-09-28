@@ -11,5 +11,11 @@ return {
 
 	TELEPORT_BUFFER = 15, -- studs pushed past the border into the Bases zone
 
-	NIGHT_GROWTH_MULTIPLIER = 30,
+	-- Seconds-before-night marks that get a "count" warning toast, descending.
+	-- Sent to every player, not just those in the Animals zone.
+	WARNING_MARKS = { 20, 15, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1 },
+
+	-- x8 over the 10s night = +70s of growth: a boost, not an instant finish
+	-- (x30 added 290s, more than every egg's whole GrowTime).
+	NIGHT_GROWTH_MULTIPLIER = 8,
 }

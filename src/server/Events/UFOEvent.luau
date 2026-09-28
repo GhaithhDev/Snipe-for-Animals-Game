@@ -5,7 +5,7 @@
 	UpdateEvent / StopEvent). While active, MaxConcurrentUFOs ships drift
 	around Workspace.Functional.EventAreas.UFO's footprint; a character
 	touching a ship's beam is claimed, lifted (client-side, see
-	UFOEventController), rewarded with Speed scaled by their WalkSpeed
+	UFOEventController), rewarded with RewardSeconds of their base Speed/s
 	(UFOEventConfig.GetSpeedReward) and lowered back down, after which that
 	ship despawns and a replacement appears.
 
@@ -211,8 +211,7 @@ local function OnBeamTouched(ufo: Model, hit: BasePart, claimedRef: ClaimedRef)
 	claimedRef.claimed = true
 	abductingPlayers[player] = true
 
-	-- Read now, before the client anchors the character for the lift.
-	local reward = UFOEventConfig.GetSpeedReward(humanoid.WalkSpeed)
+	local reward = UFOEventConfig.GetSpeedReward(TreadmillService.GetBaseSpeedPerSecond(player))
 
 	Net:RemoteEvent(RemoteConfig.Events.AbductionStarted.Name):FireClient(player, suckedWorldPosition)
 

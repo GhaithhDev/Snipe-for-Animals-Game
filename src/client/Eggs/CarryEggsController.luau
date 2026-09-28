@@ -11,12 +11,12 @@ local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Controllers
 local DangerCornersController = require(script.Parent.Parent.UI.DangerCornersController)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 local localPlayer = Players.LocalPlayer
 
 local CarryEggsController = {}
 
-local playerGui: PlayerGui
 local mainGui: ScreenGui
 local dropButton: TextButton
 
@@ -28,13 +28,16 @@ local function IsEgg(instance: Instance): boolean
 	return instance:IsA("Model") and instance:GetAttribute("EggName") ~= nil and not instance:IsA("Tool")
 end
 
-local function FindCarriedEgg(character: Model): Model?
+-- The server parents every carried egg under the character, so counting those
+-- children is the whole carry state - there is no remote for it.
+local function CountCarriedEggs(character: Model): number
+	local count = 0
 	for _, child in character:GetChildren() do
 		if IsEgg(child) then
-			return child
+			count += 1
 		end
 	end
-	return nil
+	return count
 end
 
 local function SetCarrying(isCarrying: boolean)
@@ -45,16 +48,23 @@ end
 local function ListenToCharacter(character: Model)
 	characterTrove:Clean()
 
-	SetCarrying(FindCarriedEgg(character) ~= nil)
+	local function Refresh()
+		SetCarrying(CountCarriedEggs(character) > 0)
+	end
+
+	Refresh()
 
 	characterTrove:Connect(character.ChildAdded, function(child)
 		if IsEgg(child) then
-			SetCarrying(true)
+			Refresh()
 		end
 	end)
+	-- Re-counts rather than clearing: with a carry capacity above 1, dropping
+	-- one of several would otherwise hide the drop button and the danger
+	-- corners while the rest are still welded on.
 	characterTrove:Connect(character.ChildRemoved, function(child)
 		if IsEgg(child) then
-			SetCarrying(false)
+			Refresh()
 		end
 	end)
 
@@ -69,8 +79,7 @@ local function ListenToCharacter(character: Model)
 end
 
 function CarryEggsController.Start()
-	playerGui = localPlayer:WaitForChild("PlayerGui") :: PlayerGui
-	mainGui = playerGui:WaitForChild("Main") :: ScreenGui
+	mainGui = UIRef.Main()
 	dropButton = mainGui:WaitForChild("Frames"):WaitForChild("DropEgg") :: TextButton
 	dropButton.Visible = false
 	local dropTextButton = dropButton:WaitForChild("TextButton")

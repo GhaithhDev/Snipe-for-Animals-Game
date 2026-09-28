@@ -9,7 +9,7 @@ GrowingEggsConfig.EDGE_PADDING = 3
 -- (edge to edge, not center to center, accounting for each egg's full-grown
 -- footprint radius) - a placement too close to an already-growing egg is
 -- rejected.
-GrowingEggsConfig.MIN_EGG_GAP = 3
+GrowingEggsConfig.MIN_EGG_GAP = .5
 
 -- Place-down juice: jump up then fall/jiggle into its resting CFrame.
 GrowingEggsConfig.PLACE_JUMP_HEIGHT = 4
@@ -24,7 +24,7 @@ GrowingEggsConfig.GUI_REFRESH_INTERVAL = 1
 -- relative to the Adornee's bounding box - since the egg's own ScaleTo grows
 -- over time (see the growth-scale system below), a Scale-based Size would
 -- visibly grow right along with it. Offset-only keeps it a constant size.
-GrowingEggsConfig.GUI_SIZE = UDim2.fromScale(10, 10)
+GrowingEggsConfig.GUI_SIZE = UDim2.fromScale(10, 5)
 
 -- Growth-scale steps: a placed egg climbs from EggsConfig.BABY_SCALE_FRACTION
 -- to 1.0 in GROWTH_STEP_SIZE-sized jumps (0.1 -> 8 steps), each played as a
@@ -52,13 +52,22 @@ GrowingEggsConfig.READY_ANIM_HIGHLIGHT_OUTLINE_TRANSPARENCY = 0
 
 -- Hatch prompt: appears on a growing egg the moment it's fully grown (mirrors
 -- SpawnsEggsService.AddCarryPrompt's convention). MAX_DISTANCE is clearance
--- past the egg's own footprint, not an absolute radius - HatchPromptController
+-- past the egg's own footprint, not an absolute radius - GrowingEggPromptController
 -- adds half the model's widest horizontal span on top, so an egg rolled at a
 -- high EggScale is reachable from every side rather than only from whichever
 -- one its (often off-centre) PrimaryPart happens to sit nearest.
 GrowingEggsConfig.HATCH_PROMPT_ACTION_TEXT = "Hatch"
 GrowingEggsConfig.HATCH_PROMPT_HOLD_DURATION = 0.5
 GrowingEggsConfig.HATCH_PROMPT_MAX_DISTANCE = 8
+
+-- Instant-grow prompt: world twin of the GrowingEggs GUI's per-card SkipTime
+-- button. Shown on a still-growing egg in the owner's base, fires
+-- RequestSkipEggGrowth (the GrowOneEgg Robux product), and is replaced by the
+-- hatch prompt above the moment Ready lands. MAX_DISTANCE is the same
+-- clearance-past-the-footprint convention the hatch prompt uses.
+GrowingEggsConfig.INSTANT_GROW_PROMPT_ACTION_TEXT = "Instant Grow"
+GrowingEggsConfig.INSTANT_GROW_PROMPT_HOLD_DURATION = 0.5
+GrowingEggsConfig.INSTANT_GROW_PROMPT_MAX_DISTANCE = 8
 
 -- Hatch wiggle: 3 escalating shake phases (mild -> harder -> hardest), each a
 -- single offset-then-Elastic-settle wiggle on PrimaryPart (same technique as

@@ -1,31 +1,28 @@
 --[[
 	ActiveBoostsController
 
-	Bottom-right HUD widget showing whichever timed boosts are currently
-	active, driven entirely by src/shared/Configs/ActiveBoostsConfig.luau -
-	a row is cloned in when a boost's remaining-seconds source goes above 0
-	and destroyed when it hits 0, for every configured entry regardless of
-	scope. Adding a future boost (server-wide event, a second per-player
-	boost) is a config-only change, no edits here.
+	Shows whichever timed boosts are currently active as icons in the shared
+	HUD.ActiveEvents strip (ActiveIconsBar), next to running events - driven
+	entirely by src/shared/Configs/ActiveBoostsConfig.luau. An icon
+	(Assets.BoostsIcon.<Id>) is added when a boost's remaining-seconds source
+	goes above 0 and removed when it hits 0, for every configured entry
+	regardless of scope; DisplayName (plus the multiplier, if any) is the hover
+	tooltip. Adding a future boost is a config entry plus its icon, no edits here.
 ]]
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local ActiveBoostsConfig = require(ReplicatedStorage.Shared.Configs.ActiveBoostsConfig)
+local ActiveIconsBar = require(script.Parent.ActiveIconsBar)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
-local LocalPlayer = Players.LocalPlayer
+-- Boosts sit after events (LayoutOrder 0) in the shared strip, in config order.
+local BOOST_LAYOUT_ORDER_START = 1
 
 local ActiveBoostsController = {}
 
-local activeRows: { [string]: Frame } = {}
-
-local function formatCountdown(remainingSeconds: number): string
-	local minutes = math.floor(remainingSeconds / 60)
-	local seconds = remainingSeconds % 60
-	return string.format("%d:%02d", minutes, seconds)
-end
+local boostIcons: Instance? = nil
 
 -- Scope = "Server" only for now - MultiplierValueName is read the same way
 -- as ValueName per Scope, but no Player-scope boost has needed it yet.
@@ -37,55 +34,42 @@ local function readMultiplier(entry: ActiveBoostsConfig.BoostEntry): number?
 	return nil
 end
 
-local function updateRow(container: Frame, template: Frame, entry: ActiveBoostsConfig.BoostEntry, remainingSeconds: number)
-	if remainingSeconds > 0 then
-		local row = activeRows[entry.Id]
-		if not row then
-			row = template:Clone()
-			row.Name = entry.Id
-			row.Visible = true
-			row.Parent = container
-			activeRows[entry.Id] = row
-		end
-
-		local label = row:FindFirstChild("TextLabel")
-		if label and label:IsA("TextLabel") then
-			local multiplier = readMultiplier(entry)
-			if multiplier then
-				label.Text = `{entry.DisplayName} x{multiplier}: {formatCountdown(remainingSeconds)}`
-			else
-				label.Text = `{entry.DisplayName}: {formatCountdown(remainingSeconds)}`
-			end
-		end
-	else
-		local row = activeRows[entry.Id]
-		if row then
-			row:Destroy()
-			activeRows[entry.Id] = nil
-		end
+-- remainingSeconds is turned into a server-time EndsAt so the strip's own
+-- tick counts down smoothly between the source's updates.
+local function updateIcon(entry: ActiveBoostsConfig.BoostEntry, layoutOrder: number, remainingSeconds: number)
+	local key = `Boost:{entry.Id}`
+	if remainingSeconds <= 0 then
+		ActiveIconsBar.Remove(key)
+		return
 	end
+
+	local multiplier = readMultiplier(entry)
+	ActiveIconsBar.Set(key, {
+		Icon = boostIcons and boostIcons:FindFirstChild(entry.Id),
+		HoverText = if multiplier then `{entry.DisplayName} x{multiplier}` else entry.DisplayName,
+		EndsAt = Workspace:GetServerTimeNow() + remainingSeconds,
+		LayoutOrder = layoutOrder,
+	})
 end
 
-local function wirePlayerScope(container: Frame, template: Frame, entry: ActiveBoostsConfig.BoostEntry)
-	local playerData = LocalPlayer:WaitForChild("PlayerData")
-	local value = playerData:WaitForChild(entry.ValueName, 5)
-	if not value then return end
-
-	updateRow(container, template, entry, value.Value)
-	value.Changed:Connect(function()
-		updateRow(container, template, entry, value.Value)
+local function wirePlayerScope(entry: ActiveBoostsConfig.BoostEntry, layoutOrder: number)
+	-- Observe rather than a 5s wait that silently dropped the row: these values are
+	-- synced by their own services well after the profile loads, so on a slow join
+	-- the boost simply never appeared in the HUD for the rest of the session.
+	PlayerDataClient.Observe(entry.ValueName, function(value: any)
+		updateIcon(entry, layoutOrder, value or 0)
 	end)
 end
 
-local function wireServerScope(container: Frame, template: Frame, entry: ActiveBoostsConfig.BoostEntry)
+local function wireServerScope(entry: ActiveBoostsConfig.BoostEntry, layoutOrder: number)
 	local function refresh()
-		updateRow(container, template, entry, Workspace:GetAttribute(entry.ValueName) or 0)
+		updateIcon(entry, layoutOrder, Workspace:GetAttribute(entry.ValueName) or 0)
 	end
 
 	refresh()
 	Workspace:GetAttributeChangedSignal(entry.ValueName):Connect(refresh)
 
-	-- A tier upgrade should update the label immediately, not wait for the
+	-- A tier upgrade should update the tooltip immediately, not wait for the
 	-- next countdown tick.
 	if entry.MultiplierValueName then
 		Workspace:GetAttributeChangedSignal(entry.MultiplierValueName):Connect(refresh)
@@ -93,15 +77,14 @@ local function wireServerScope(container: Frame, template: Frame, entry: ActiveB
 end
 
 function ActiveBoostsController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local container = playerGui:WaitForChild("Main"):WaitForChild("ActiveBoosts")
-	local template = container:WaitForChild("BoostEntryTemplate")
+	boostIcons = ReplicatedStorage.Shared.Assets:WaitForChild("BoostsIcon")
 
-	for _, entry in ActiveBoostsConfig do
+	for index, entry in ActiveBoostsConfig do
+		local layoutOrder = BOOST_LAYOUT_ORDER_START + index
 		if entry.Scope == "Player" then
-			wirePlayerScope(container, template, entry)
+			wirePlayerScope(entry, layoutOrder)
 		elseif entry.Scope == "Server" then
-			wireServerScope(container, template, entry)
+			wireServerScope(entry, layoutOrder)
 		end
 	end
 end

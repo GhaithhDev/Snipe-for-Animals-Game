@@ -3,17 +3,25 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 --//Pacakges 
-local Trove = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("Trove"))
-local InstanceUtils = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("InstanceUtils"))
-local ModelUtils = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("ModelUtils"))
-local PartUtils = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("PartUtils"))
+local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
+local InstanceUtils = require(ReplicatedStorage.Shared.Packages.InstanceUtils)
+local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 
 --//CONSTS
 local MOVE_AMOUNT = 6
 
 --//Cache
-local SleepingGuiTemplate = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")
-    :WaitForChild("BillBoards"):WaitForChild("SleepingGui")
+-- Resolved on first use, not at module scope: init.client.luau requires every
+-- controller synchronously, so a wait out here stalls every controller queued
+-- behind this one until the asset replicates.
+local sleepingGuiTemplate: Instance? = nil
+local function SleepingGuiTemplate(): Instance
+	if not sleepingGuiTemplate then
+		sleepingGuiTemplate = InstanceUtils.AwaitPath(ReplicatedStorage, { "Shared", "Assets", "BillBoards", "SleepingGui" }, "SleepingOverHead")
+	end
+	return sleepingGuiTemplate :: Instance
+end
 local activeGuards = {}
 
 local SleepingOverHeadController = {}
@@ -26,7 +34,7 @@ local function RunSleepingGuiAnimaitonForGuard(guard: Model)
     trove:Add(newPart)
     newPart.Position = topPosition
 
-    local newGui = SleepingGuiTemplate:Clone()
+    local newGui = SleepingGuiTemplate():Clone()
     trove:Add(newGui)
     newGui.Adornee = newPart
     newGui.Parent = newPart

@@ -1,17 +1,15 @@
-local Players = game:GetService("Players")
+local GroupService = game:GetService("GroupService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GuiService = game:GetService("GuiService")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local GroupRewardsConfig = require(ReplicatedStorage.Shared.Configs.GroupRewardsConfig)
+local UIRef = require(script.Parent.UIRef)
 
-local LocalPlayer = Players.LocalPlayer
 
 local GroupRewardsController = {}
 
 function GroupRewardsController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local mainGui = playerGui:WaitForChild("Main")
+	local mainGui = UIRef.Main()
 
 	local frame = mainGui:WaitForChild("Frames"):WaitForChild("GroupReward")
 	local claim = frame:WaitForChild("Claim")
@@ -31,7 +29,7 @@ function GroupRewardsController.Start()
 
 		if not lastStatus.InGroup then
 			pcall(function()
-				GuiService:OpenBrowserWindow(`https://www.roblox.com/groups/{GroupRewardsConfig.GroupId}`)
+				GroupService:PromptJoinAsync(GroupRewardsConfig.GroupId)
 			end)
 		end
 
