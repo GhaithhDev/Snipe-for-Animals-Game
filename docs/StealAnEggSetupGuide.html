@@ -210,7 +210,7 @@
 
 <h3>2.1 The loop</h3>
 <ol>
-  <li><b>Steal an egg</b> from a nest. Each area has a <b>guard</b> animal that wakes up and chases anyone carrying one of its area's eggs. Eggs from later areas are heavier and slow you down.</li>
+  <li><b>Steal an egg</b> from a nest. Each area has a <b>guard</b> animal that wakes up and chases anyone carrying one of its area's eggs.</li>
   <li><b>Carry it home</b> across the border into the Bases zone, then <b>place</b> it in your base, where it <b>grows</b> and <b>hatches</b> into a pet.</li>
   <li><b>Place the pet</b> in your pen. Pets earn <b>Cash</b> every second.</li>
   <li>Spend Cash on <b>treadmill</b> upgrades (Speed/second), <b>base</b> upgrades (more pet slots), <b>trails</b> and <b>auras</b>. More <b>Speed</b> means a higher WalkSpeed, which is what lets you outrun the next area's guard.</li>
@@ -219,19 +219,19 @@
 
 <h3>2.2 The eight areas</h3>
 <table>
-  <thead><tr><th>#</th><th>Area key</th><th>Guard</th><th class="num">Guard speed</th><th class="num">Speed stat to escape</th><th class="num">Egg carry slow-down</th></tr></thead>
+  <thead><tr><th>#</th><th>Area key</th><th>Guard</th><th class="num">Guard speed</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>GreenFields</td><td>Chicken</td><td class="num">16</td><td class="num">0</td><td class="num">×1.00</td></tr>
-    <tr><td>2</td><td>WetLands</td><td>Goose</td><td class="num">30</td><td class="num">0</td><td class="num">×0.85</td></tr>
-    <tr><td>3</td><td>SandLands</td><td>Scorpion</td><td class="num">50</td><td class="num">40K</td><td class="num">×0.75</td></tr>
-    <tr><td>4</td><td>WildWoods</td><td>Tiger</td><td class="num">55</td><td class="num">400K</td><td class="num">×0.65</td></tr>
-    <tr><td>5</td><td>FrozenLands</td><td>Yeti</td><td class="num">65</td><td class="num">5M</td><td class="num">×0.55</td></tr>
-    <tr><td>6</td><td>LavaLands</td><td>Lava Turtle</td><td class="num">70</td><td class="num">40M</td><td class="num">×0.45</td></tr>
-    <tr><td>7</td><td>OceanDepths</td><td>Kraken</td><td class="num">75</td><td class="num">150M</td><td class="num">×0.358</td></tr>
-    <tr><td>8</td><td>AncientLands</td><td>T-Rex</td><td class="num">75</td><td class="num">1B</td><td class="num">×0.31</td></tr>
+    <tr><td>1</td><td>GreenFields</td><td>Chicken</td><td class="num">40</td></tr>
+    <tr><td>2</td><td>WetLands</td><td>Goose</td><td class="num">75</td></tr>
+    <tr><td>3</td><td>SandLands</td><td>Scorpion</td><td class="num">90</td></tr>
+    <tr><td>4</td><td>WildWoods</td><td>Tiger</td><td class="num">120</td></tr>
+    <tr><td>5</td><td>FrozenLands</td><td>Yeti</td><td class="num">150</td></tr>
+    <tr><td>6</td><td>LavaLands</td><td>Lava Turtle</td><td class="num">180</td></tr>
+    <tr><td>7</td><td>OceanDepths</td><td>Kraken</td><td class="num">225</td></tr>
+    <tr><td>8</td><td>AncientLands</td><td>T-Rex</td><td class="num">260</td></tr>
   </tbody>
 </table>
-<p class="d" style="font-size:9pt;color:var(--muted)">Guard speed is the guard model's <code>Humanoid.WalkSpeed</code>. The last two columns come from <code>WalkSpeedConfig</code> and <code>CarrySpeedConfig</code> (chapter 7). The <b>area key</b> is the exact spelling every config and world folder uses, capitals included.</p>
+<p class="d" style="font-size:9pt;color:var(--muted)">Guard speed is the guard model's <code>Humanoid.WalkSpeed</code>. A player needs a higher WalkSpeed than an area's guard to escape it; the recommended-speed signs in the world show the Speed stat that gets them there (chapter 7). The <b>area key</b> is the exact spelling every config and world folder uses, capitals included.</p>
 
 <h3>2.3 Where things live</h3>
 <table>
@@ -401,26 +401,23 @@ AdminConfig.OPEN_KEYBIND = Enum.KeyCode.P</code></pre>
 <!-- ================= 7 ================= -->
 <section>
 <h2><span class="n">7</span>Balancing the economy</h2>
-<p class="lede">Every number that controls pacing. The defaults aim for about 15 hours from GreenFields to AncientLands. Each area's Speed requirement is matched to its guard, so if you change one side, check the other.</p>
+<p class="lede">Every number that controls pacing. Each area's guard speed, the Speed → WalkSpeed chart and the recommended-speed signs in the world are set up together, so if you change one, check the others.</p>
 <div class="note"><b>Big numbers.</b> Underscores are just digit separators for readability: <code>1_000_000</code> is one million. You can write numbers with or without them.</div>
 
 <h3>7.1 Speed → WalkSpeed <span class="tag t-script">Script</span></h3>
 <span class="path">Configs ▸ WalkSpeedConfig</span>
 <pre><code>WALKSPEED_FROM_SPEED = {
-    [50]  = 0,              -- GreenFields, WetLands
-    [74]  = 40_000,         -- SandLands
-    [108] = 400_000,        -- WildWoods
-    [146] = 5_000_000,      -- FrozenLands
-    [185] = 40_000_000,     -- LavaLands
-    [218] = 150_000_000,    -- OceanDepths
-    [252] = 1_000_000_000,  -- AncientLands
-    [300] = 10_000_000_000, -- top speed
+    [50]  = 0,
+    [100] = 50_000,
+    [150] = 5_000_000,
+    [225] = 1_000_000_000,
+    [300] = 5_000_000_000,
 }</code></pre>
-<p>Read each line as <i>"at this Speed stat, the player's WalkSpeed is [the bracketed number]"</i>, with smooth blending between lines. Each area's WalkSpeed is set to beat that area's guard while carrying its egg, so if you make a guard faster, raise its line too. Lowering the Speed numbers makes the whole game faster.</p>
+<p>Read each line as <i>"at this Speed stat, the player's WalkSpeed is [the bracketed number]"</i>, with smooth blending between lines. To escape an area, a player's WalkSpeed must beat that area's guard (table in 2.2). If you change a guard's speed or this chart, update that area's recommended-speed sign to match. Lowering the Speed numbers makes the whole game faster.</p>
 
 <h3>7.2 Egg weight while carrying</h3>
 <span class="path">Configs ▸ CarrySpeedConfig</span>
-<p><code>MODIFIER_PER_AREA</code> multiplies a carrier's WalkSpeed by the egg's home area: <code>1</code> means no slow-down, <code>0.5</code> means half speed. Raising a value makes that area easier. Players carry one egg at a time (<code>Configs ▸ EggCarryConfig ▸ Capacity</code>).</p>
+<p>By default carrying an egg doesn't slow a player down. <code>MODIFIER_PER_AREA</code> can add a slow-down per egg area: <code>1</code> means none, <code>0.5</code> means half speed. If you add one, the recommended-speed signs will understate what's needed. Players carry one egg at a time (<code>Configs ▸ EggCarryConfig ▸ Capacity</code>).</p>
 
 <h3>7.3 Treadmill (Speed per second)</h3>
 <span class="path">Configs ▸ TreadmillConfig</span>
@@ -660,7 +657,7 @@ WARNING_MARKS = { 20, 15, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1 }   -- countdown toasts<
   <li><code>GroupRewardsConfig.GroupId</code> is your group (chapter 4).</li>
   <li><b>All 37 IDs</b> in <code>MonetizationConfig</code> are Developer Products from <i>your</i> game, and the Output shows no "placeholder ProductId" warnings. Test one of each kind: a pass (e.g. 2× Money), a pack and a boost (chapter 5).</li>
   <li>The template's User ID is removed from <code>AdminConfig.Whitelist</code>, yours is added, and <code>WHITELIST_ACTIVE = true</code> (chapter 6).</li>
-  <li>If you changed any guard speeds or Speed numbers, each area can still be escaped (2.2 and 7.1), and you updated the shop card labels for any trail or aura multipliers you changed.</li>
+  <li>If you changed any guard speeds or the Speed chart, each area can still be escaped and its recommended-speed sign matches (2.2 and 7.1), and you updated the shop card labels for any trail or aura multipliers you changed.</li>
   <li>You played through with a <b>fresh profile</b> (change the Studio store name): tutorial → steal → escape → hatch → place pet → treadmill → first trail.</li>
   <li>With a friend (or <b>Test ▸ Clients and Servers</b> with 2 players), you checked gifting, that guards chase and catch, the night reset, and that the leaderboard fills after a couple of minutes.</li>
   <li>The published store name is final and will <b>not</b> be renamed after launch.</li>

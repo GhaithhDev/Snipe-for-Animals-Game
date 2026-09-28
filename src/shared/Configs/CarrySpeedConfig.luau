@@ -25,12 +25,6 @@ CarrySpeedConfig.MODIFIER_PER_AREA = {
 	WildWoods = 1,
 	FrozenLands = 1,
 	LavaLands = 1,
-	-- These two are solved against WalkSpeedConfig rather than picked by feel:
-	-- both guards run at WalkSpeed 75, so the escape target is 78 studs/s
-	-- (chase speed + OUTRUN_MARGIN) and the modifier is 78 / the area's
-	-- breakpoint WalkSpeed - 78/218 for OceanDepths, 78/252 for AncientLands,
-	-- each nudged up to the round number so the requirement lands just under
-	-- its breakpoint instead of spilling into the next, far steeper segment.
 	OceanDepths = 1,
 	AncientLands = 1,
 }
