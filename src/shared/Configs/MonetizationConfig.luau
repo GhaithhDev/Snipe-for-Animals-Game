@@ -71,6 +71,6 @@ return {
 
 		-- Freezes every egg guard server-wide for EggGuardsConfig.FREEZE_DURATION
 		-- (FreezeGuardsService). PLACEHOLDER - create in the Creator Dashboard.
-		FreezeGuards = 0,
+		FreezeGuards = 3715332837,
 	},
 }
