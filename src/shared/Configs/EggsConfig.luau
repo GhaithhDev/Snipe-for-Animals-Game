@@ -256,6 +256,38 @@ EggsConfig.Eggs = {
 		GrowTime = 900,
 		Image = "rbxassetid://75108051831313"
 	},
+
+	--CosmicLands
+	["Meteor Axolotl Egg"] = {
+		Rarity = "Legendary",
+		GrowTime = 600,
+		Image = "rbxassetid://105615962689623"
+	},
+	["Nebula Owl Egg"] = {
+		Rarity = "Legendary",
+		GrowTime = 650,
+		Image = "rbxassetid://89338767130175"
+	},
+	["Moon Rabbit Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 700,
+		Image = "rbxassetid://140035771050347"
+	},
+	["Comet Fox Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 750,
+		Image = "rbxassetid://75962638430351"
+	},
+	["Star Whale Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 800,
+		Image = "rbxassetid://81992235471646"
+	},
+	["Saturn Turtle Egg"] = {
+		Rarity = "Eternal",
+		GrowTime = 900,
+		Image = "rbxassetid://125442912703333"
+	}
 }
 
 -- Spawn weights per area (relative - see GetRandomEgg). Listed common -> rarest;
@@ -335,11 +367,20 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Triceratops Egg", Chance = 0.05 },
 		{ Name = "T-Rex Egg", Chance = 0 },
 	},
+
+	CosmicLands = {
+		{ Name = "Meteor Axolotl Egg", Chance = 1},
+		{ Name = "Nebula Owl Egg", Chance = 0.8},
+		{ Name = "Moon Rabbit Egg", Chance = 0.6},
+		{ Name = "Comet Fox Egg", Chance = 0.4},
+		{ Name = "Star Whale Egg", Chance = 0.05},
+		{ Name = "Saturn Turtle Egg", Chance = 0},
+	}
 }
 
 -- Order matters: closest-to-spawn area first. Drives AreaEggsService.GetAreaAtPosition's
 -- boundary walk (workspace.Functional.AreaEndAt) - must mirror the real world layout.
-EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "FrozenLands", "LavaLands", "OceanDepths", "AncientLands"  }
+EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "FrozenLands", "LavaLands", "OceanDepths", "AncientLands", "CosmicLands" }
 
 -- Shared global scale-roll curve every egg's scale is rolled directly on - one
 -- difficulty curve and one luck knob for every egg, no per-egg range to tune.

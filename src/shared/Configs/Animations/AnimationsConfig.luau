@@ -103,6 +103,17 @@ return {
 	["T-RexRun"] = "rbxassetid://124848199457737",
 	["T-RexSleep"] = "rbxassetid://135628195496590",
 	["T-RexWakeup"] = "rbxassetid://136460691300675",
+	
+	--CosmicLands
+	["Meteor AxolotlWalk"] = "rbxassetid://105826353177391",
+	["Nebula OwlWalk"] = "rbxassetid://92826904895954",
+	["Moon RabbitWalk"] = "rbxassetid://79258459180577",
+	["Comet FoxWalk"] = "rbxassetid://122223350262119",
+	["Star WhaleWalk"] = "rbxassetid://133875270055988",
+	["Saturn TurtleWalk"] = "rbxassetid://110604300790574",
+	["Saturn TurtleRun"] = "rbxassetid://132603017307602",
+	["Saturn TurtleSleep"] = "rbxassetid://90953337773463",
+	["Saturn TurtleWakeup"] = "rbxassetid://119331562559857",
 
 	--Other animations
 	PlayerTreadmillRun = "rbxassetid://913376220",

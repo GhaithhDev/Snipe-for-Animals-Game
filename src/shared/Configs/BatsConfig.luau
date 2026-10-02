@@ -28,7 +28,8 @@ BatsConfig.Items = {
 	FrozenLands = { Name = "FrozenLands Bat", Image = "rbxassetid://100192388675273", Area = "FrozenLands" },
 	LavaLands = { Name = "LavaLands Bat", Image = "rbxassetid://98251002891280", Area = "LavaLands" },
 	OceanDepths = { Name = "OceanDepths Bat", Image = "rbxassetid://108871217138048", Area = "OceanDepths" },
-	AncientLands = { Name = "AncientLands Bat", Image = "rbxassetid://122606190925662", Area = "AncientLands"}
+	AncientLands = { Name = "AncientLands Bat", Image = "rbxassetid://122606190925662", Area = "AncientLands"},
+	CosmicLands = { Name = "CosmicLands Bat", Image = "rbxassetid://80282157030967", Area = "CosmicLands"},
 } :: { [string]: Item }
 
 BatsConfig.SWING_ANIMATION_NAME = "BatSwing"
