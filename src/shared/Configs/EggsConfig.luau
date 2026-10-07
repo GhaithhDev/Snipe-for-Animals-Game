@@ -287,6 +287,38 @@ EggsConfig.Eggs = {
 		Rarity = "Eternal",
 		GrowTime = 900,
 		Image = "rbxassetid://125442912703333"
+	},
+
+	--CherryBlossom
+	["Spring Hedgehog Egg"] = {
+		Rarity = "Legendary",
+		GrowTime = 600,
+		Image = "rbxassetid://129488205774534"
+	},
+	["Cherry Crane Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 650,
+		Image = "rbxassetid://84120713232033"
+	},
+	["Petal Moth Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 700,
+		Image = "rbxassetid://100253185343591"
+	},
+	["Sakura Red Panda Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 750,
+		Image = "rbxassetid://87951605126554"
+	},
+	["Blossom Deer Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 800,
+		Image = "rbxassetid://135088688977814"
+	},
+	["Sakura Kitsune Egg"] = {
+		Rarity = "Eternal",
+		GrowTime = 900,
+		Image = "rbxassetid://102108832678600"
 	}
 }
 
@@ -375,12 +407,20 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Comet Fox Egg", Chance = 0.4},
 		{ Name = "Star Whale Egg", Chance = 0.05},
 		{ Name = "Saturn Turtle Egg", Chance = 0},
+	},
+	CherryBlossom = {
+		{ Name = "Spring Hedgehog Egg", Chance = 1},
+		{ Name = "Cherry Crane Egg", Chance = 0.8},
+		{ Name = "Petal Moth Egg", Chance = 0.6},
+		{ Name = "Sakura Red Panda Egg", Chance = 0.4},
+		{ Name = "Blossom Deer Egg", Chance = 0.05},
+		{ Name = "Sakura Kitsune Egg", Chance = 0},
 	}
 }
 
 -- Order matters: closest-to-spawn area first. Drives AreaEggsService.GetAreaAtPosition's
 -- boundary walk (workspace.Functional.AreaEndAt) - must mirror the real world layout.
-EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "FrozenLands", "LavaLands", "OceanDepths", "AncientLands", "CosmicLands" }
+EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "FrozenLands", "LavaLands", "OceanDepths", "AncientLands", "CosmicLands", "CherryBlossom" }
 
 -- Shared global scale-roll curve every egg's scale is rolled directly on - one
 -- difficulty curve and one luck knob for every egg, no per-egg range to tune.

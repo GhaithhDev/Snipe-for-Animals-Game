@@ -49,6 +49,7 @@ end
 function SpawnsEggsService.GetEggFootprintRadius(eggName: string, eggScale: number, scaleFraction: number?): number?
     local template = EggModels:FindFirstChild(eggName)
     if not template or not template:IsA("Model") then
+        warn(`SpawnsEggsService: no egg model named "{eggName}" in {EggModels:GetFullName()}`)
         return nil
     end
 
@@ -131,6 +132,7 @@ function SpawnsEggsService.SpawnEgg(eggName: string, eggScale: number, spawnPosi
 	--spawn egg model and position so that it's bottom is at the ground
     local template = EggModels:FindFirstChild(eggName)
     if not template or not template:IsA("Model") then
+        warn(`SpawnsEggsService: no egg model named "{eggName}" in {EggModels:GetFullName()}`)
         return nil
     end
 

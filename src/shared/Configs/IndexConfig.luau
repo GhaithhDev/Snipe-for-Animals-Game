@@ -39,6 +39,7 @@ IndexConfig.BiomeButtonToArea = {
 	OceanDepths = "OceanDepths",
 	AncientLands = "AncientLands",
 	CosmicLands = "CosmicLands",
+	CherryBlossom = "CherryBlossom",
 }
 
 -- Dedup'd animal list for a biome, derived from its egg pool - the single

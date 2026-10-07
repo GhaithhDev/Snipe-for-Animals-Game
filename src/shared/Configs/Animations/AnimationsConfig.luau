@@ -115,6 +115,17 @@ return {
 	["Saturn TurtleSleep"] = "rbxassetid://90953337773463",
 	["Saturn TurtleWakeup"] = "rbxassetid://119331562559857",
 
+	--CherryBlossom
+	["Spring HedgehogWalk"] = "rbxassetid://102067113524727",
+	["Cherry CraneWalk"] = "rbxassetid://109819584211787",
+	["Petal MothWalk"] = "rbxassetid://127245429340295",
+	["Sakura Red PandaWalk"] = "rbxassetid://132064047967990",
+	["Blossom DeerWalk"] = "rbxassetid://109272496873667",
+	["Sakura KitsuneWalk"] = "rbxassetid://108227585147635",
+	["Sakura KitsuneRun"] = "rbxassetid://106312645678566",
+	["Sakura KitsuneSleep"] = "rbxassetid://106283564024998",
+	["Sakura KitsuneWakeup"] = "rbxassetid://87938811306171",
+
 	--Other animations
 	PlayerTreadmillRun = "rbxassetid://913376220",
 	Carry = "rbxassetid://140504368597624",

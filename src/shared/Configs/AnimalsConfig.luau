@@ -296,6 +296,38 @@ AnimalsConfig.Pets = {
 		HatchesFrom = "Saturn Turtle Egg",
 		Image = "rbxassetid://84930764486411",
 	},
+
+	--CherryBlossom
+	["Spring Hedgehog"] = {
+		MoneyPerSecond = 100_000,
+		HatchesFrom = "Spring Hedgehog Egg",
+		Image = "rbxassetid://123148493207758",
+	},
+	["Cherry Crane"] = {
+		MoneyPerSecond = 120_000,
+		HatchesFrom = "Cherry Crane Egg",
+		Image = "rbxassetid://101916969110476",
+	},
+	["Petal Moth"] = {
+		MoneyPerSecond = 150_000,
+		HatchesFrom = "Petal Moth Egg",
+		Image = "rbxassetid://73430533822014",
+	},
+	["Sakura Red Panda"] = {
+		MoneyPerSecond = 180_000,
+		HatchesFrom = "Sakura Red Panda Egg",
+		Image = "rbxassetid://120648945350756",
+	},
+	["Blossom Deer"] = {
+		MoneyPerSecond = 250_000,
+		HatchesFrom = "Blossom Deer Egg",
+		Image = "rbxassetid://83337106169312",
+	},
+	["Sakura Kitsune"] = {
+		MoneyPerSecond = 500_000,
+		HatchesFrom = "Sakura Kitsune Egg",
+		Image = "rbxassetid://113080701977815",
+	},
 }
 
 -- Reverse lookup built once: which pet a given egg name hatches into.
