@@ -17,6 +17,7 @@ local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
+local MountService = require(ServerScriptService.Server.Mount.MountService)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 -- Injected in Start() from Services rather than require()d here - IndexService
@@ -377,6 +378,8 @@ function InventoryService.RemoveAnimal(player: Player, animalId: string): { Anim
 
 	local removed = inventoryAnimals[animalId]
 	inventoryAnimals[animalId] = nil
+	-- Selling, gifting or placing the pet being ridden gets off it first.
+	MountService.DismountIfRiding(player, animalId)
 
 	local containers = { player:FindFirstChildOfClass("Backpack"), player.Character }
 	for _, container in containers do

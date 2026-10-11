@@ -50,6 +50,7 @@ local MonetizationService = require(ServerScriptService.Server.Monetization.Mone
 -- Safe to require outright: MoneyBoostService takes AnimalsService through its
 -- Start(Services) injection rather than requiring it back, so this stays one-way.
 local MoneyBoostService = require(ServerScriptService.Server.Currency.MoneyBoostService)
+local MountService = require(ServerScriptService.Server.Mount.MountService)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
@@ -831,6 +832,8 @@ function AnimalsService.UnequipBaseAnimal(player: Player, animalId: string)
 	end
 
 	baseAnimals[animalId] = nil
+	-- After the entry is gone, so the dismount has nothing to respawn.
+	MountService.DismountIfRiding(player, animalId)
 
 	local model = FindBaseAnimalModel(plotFolder, animalId)
 	if model then
@@ -838,6 +841,27 @@ function AnimalsService.UnequipBaseAnimal(player: Player, animalId: string)
 	end
 
 	InventoryService.GrantAnimalWithId(player, animalId, data.AnimalName, data.Scale)
+end
+
+-- MountService takes a placed pet out of the base while it's ridden and puts
+-- it back on dismount. Its BaseAnimals entry is left alone both ways, so the
+-- slot stays taken for the ride.
+function AnimalsService.DespawnRiddenBaseAnimal(player: Player, animalId: string)
+	local plotFolder = FindOwnedPlotFolder(player)
+	local model = plotFolder and FindBaseAnimalModel(plotFolder, animalId)
+	if model then
+		DespawnBaseAnimalModel(model)
+	end
+end
+
+function AnimalsService.RespawnRiddenBaseAnimal(player: Player, animalId: string)
+	local plotFolder = FindOwnedPlotFolder(player)
+	local baseAnimals = DataManager.Get(player, "BaseAnimals")
+	local data = baseAnimals and baseAnimals[animalId]
+	if not (plotFolder and data) or FindBaseAnimalModel(plotFolder, animalId) then
+		return
+	end
+	AnimalsService.SpawnBaseAnimal(plotFolder, player, animalId, data)
 end
 
 -- "Unequip All" button: snapshots BaseAnimals' keys first since

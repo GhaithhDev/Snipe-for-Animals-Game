@@ -23,6 +23,7 @@ local Workspace = game:GetService("Workspace")
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local BaseUpgradesConfig = require(ReplicatedStorage.Shared.Configs.BaseUpgradesConfig)
+local MountConfig = require(ReplicatedStorage.Shared.Configs.MountConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
@@ -31,10 +32,12 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local UIRef = require(script.Parent.UIRef)
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
+local MountController = require(script.Parent.Parent.Mount.MountController)
 
 local localPlayer = Players.LocalPlayer
 
 local UNEQUIP_COLOR = Color3.fromRGB(190, 70, 70) -- matches the template's authored red
+local RIDE_COLOR = Color3.fromRGB(70, 170, 90)
 
 local EquipAnimalsController = {}
 
@@ -46,7 +49,11 @@ local upgradeBaseLabel: TextLabel?
 local baseLevelValue: NumberValue
 
 local equippedCards: { [string]: Frame } = {}
+local moneyLabelConnections: { [string]: RBXScriptConnection } = {}
+local rideLabels: { [string]: TextLabel } = {}
 local ownedPlotFolder: Instance? = nil
+local baseAnimalsFolder: Instance? = nil
+local mountedAnimalId: string? = nil
 
 local function GetCapacity(): number?
 	local levelConfig = BaseUpgradesConfig.Levels[baseLevelValue.Value]
@@ -84,6 +91,37 @@ local function RefreshUpgradeBaseButton()
 	upgradeBaseLabel.Text = `+{slotDelta} Slot ({NumberFormat.Format(nextConfig.UpgradeCost)})`
 end
 
+-- reads the model's own MoneyPerSecond attribute (server-authored - size
+-- roll + Money2x pass baked in, see AnimalsService.GetAnimalMoneyPerSecond)
+-- rather than the config's flat base rate, and stays live if
+-- RefreshMoneyPerSecond rewrites it while this card is on screen. Rebound when
+-- a ridden pet's model is respawned under a card that outlived the old one.
+local function BindMoneyLabel(animalId: string, card: Frame, model: Instance)
+	local moneyLabel = card:FindFirstChild("MoneyPerSec") :: TextLabel?
+	if not moneyLabel then
+		return
+	end
+
+	local previous = moneyLabelConnections[animalId]
+	if previous then
+		previous:Disconnect()
+	end
+
+	local function RefreshMoneyLabel()
+		local moneyPerSecond = model:GetAttribute("MoneyPerSecond")
+		moneyLabel.Text = if moneyPerSecond then `(${NumberFormat.Format(moneyPerSecond)}/s)` else ""
+	end
+	RefreshMoneyLabel()
+	moneyLabelConnections[animalId] = model:GetAttributeChangedSignal("MoneyPerSecond"):Connect(RefreshMoneyLabel)
+end
+
+local function RefreshRideLabel(animalId: string)
+	local label = rideLabels[animalId]
+	if label then
+		label.Text = if animalId == mountedAnimalId then MountConfig.DISMOUNT_TEXT else MountConfig.RIDE_TEXT
+	end
+end
+
 local function CreateCard(animalId: string, animalName: string, model: Instance): Frame
 	local card = cardTemplate:Clone()
 	card.Name = animalId
@@ -96,18 +134,21 @@ local function CreateCard(animalId: string, animalName: string, model: Instance)
 
 	local petConfig = AnimalsConfig.Pets[animalName]
 
-	-- reads the model's own MoneyPerSecond attribute (server-authored - size
-	-- roll + Money2x pass baked in, see AnimalsService.GetAnimalMoneyPerSecond)
-	-- rather than the config's flat base rate, and stays live if
-	-- RefreshMoneyPerSecond rewrites it while this card is on screen.
-	local moneyLabel = card:FindFirstChild("MoneyPerSec") :: TextLabel?
-	if moneyLabel then
-		local function RefreshMoneyLabel()
-			local moneyPerSecond = model:GetAttribute("MoneyPerSecond")
-			moneyLabel.Text = if moneyPerSecond then `(${NumberFormat.Format(moneyPerSecond)}/s)` else ""
-		end
-		RefreshMoneyLabel()
-		model:GetAttributeChangedSignal("MoneyPerSecond"):Connect(RefreshMoneyLabel)
+	BindMoneyLabel(animalId, card, model)
+
+	local rideFrame = card:FindFirstChild("Ride")
+	local rideButton = rideFrame and rideFrame:FindFirstChildOfClass("TextButton")
+	if rideButton then
+		rideButton.BackgroundColor3 = RIDE_COLOR
+		rideLabels[animalId] = rideButton:FindFirstChildOfClass("TextLabel")
+		RefreshRideLabel(animalId)
+		rideButton.Activated:Connect(function()
+			if animalId == mountedAnimalId then
+				MountController.RequestDismount()
+			else
+				MountController.RequestMount(animalId)
+			end
+		end)
 	end
 
 	local animalPicture = card:FindFirstChild("AnimalPicture") :: ImageLabel?
@@ -128,17 +169,35 @@ local function CreateCard(animalId: string, animalName: string, model: Instance)
 	return card
 end
 
-local function ClearEquippedCards()
-	for _, card in equippedCards do
+local function DestroyCard(animalId: string)
+	local card = equippedCards[animalId]
+	if card then
 		card:Destroy()
+		equippedCards[animalId] = nil
 	end
-	table.clear(equippedCards)
+	local connection = moneyLabelConnections[animalId]
+	if connection then
+		connection:Disconnect()
+		moneyLabelConnections[animalId] = nil
+	end
+	rideLabels[animalId] = nil
+end
+
+local function ClearEquippedCards()
+	for animalId in equippedCards do
+		DestroyCard(animalId)
+	end
 	RefreshEquippedAmount()
 end
 
 local function AddEquippedCard(model: Instance)
 	local animalId = model:GetAttribute("AnimalId")
-	if typeof(animalId) ~= "string" or equippedCards[animalId] then
+	if typeof(animalId) ~= "string" then
+		return
+	end
+	local existing = equippedCards[animalId]
+	if existing then
+		BindMoneyLabel(animalId, existing, model)
 		return
 	end
 	equippedCards[animalId] = CreateCard(animalId, model.Name, model)
@@ -147,11 +206,45 @@ end
 
 local function RemoveEquippedCard(model: Instance)
 	local animalId = model:GetAttribute("AnimalId")
-	local card = animalId and equippedCards[animalId]
-	if card then
-		card:Destroy()
-		equippedCards[animalId] = nil
+	-- A ridden pet leaves the base but still holds its slot.
+	if typeof(animalId) ~= "string" or animalId == mountedAnimalId then
+		return
+	end
+	if equippedCards[animalId] then
+		DestroyCard(animalId)
 		RefreshEquippedAmount()
+	end
+end
+
+local function HasBaseModel(animalId: string): boolean
+	if not baseAnimalsFolder then
+		return false
+	end
+	for _, model in baseAnimalsFolder:GetChildren() do
+		if model:GetAttribute("AnimalId") == animalId then
+			return true
+		end
+	end
+	return false
+end
+
+-- A dismount respawns the pet before the attribute clears, so a card whose
+-- pet is still missing afterwards was taken out of the base mid-ride.
+local function OnMountedChanged()
+	local previous = mountedAnimalId
+	local current = localPlayer:GetAttribute(MountConfig.MOUNTED_ATTRIBUTE)
+	mountedAnimalId = if typeof(current) == "string" then current else nil
+
+	if previous and previous ~= mountedAnimalId then
+		if equippedCards[previous] and not HasBaseModel(previous) then
+			DestroyCard(previous)
+			RefreshEquippedAmount()
+		else
+			RefreshRideLabel(previous)
+		end
+	end
+	if mountedAnimalId then
+		RefreshRideLabel(mountedAnimalId)
 	end
 end
 
@@ -161,6 +254,7 @@ end
 -- upgrade only swaps the base Model itself and never touches this folder.
 local function HookBaseAnimalsFolder(folder: Instance)
 	ClearEquippedCards()
+	baseAnimalsFolder = folder
 	for _, model in folder:GetChildren() do
 		AddEquippedCard(model)
 	end
@@ -181,6 +275,7 @@ local function WatchOwnedPlot(plotFolder: Instance)
 	end)
 	plotFolder.ChildRemoved:Connect(function(child: Instance)
 		if child.Name == "BaseAnimals" then
+			baseAnimalsFolder = nil
 			ClearEquippedCards()
 		end
 	end)
@@ -234,6 +329,9 @@ function EquipAnimalsController.Start()
 	end)
 	RefreshEquippedAmount()
 	RefreshUpgradeBaseButton()
+
+	localPlayer:GetAttributeChangedSignal(MountConfig.MOUNTED_ATTRIBUTE):Connect(OnMountedChanged)
+	OnMountedChanged()
 
 	local plotsFolder = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):WaitForChild("Plots")
 

@@ -255,10 +255,24 @@ local function autoOpenIfReady(popupController)
 		if not lastStatus or not lastStatus.CanClaim then
 			return
 		end
-		for otherFrame in popupController.restingPositions do
-			if otherFrame.Visible then
-				return
+		-- Waits its turn behind a panel already up (e.g. OfflineEarnings on join)
+		-- rather than giving up the session's auto-open.
+		local function anotherPopupIsOpen()
+			for otherFrame in popupController.restingPositions do
+				if otherFrame.Visible then
+					return true
+				end
 			end
+			return false
+		end
+		while anotherPopupIsOpen() do
+			if frame.Visible then
+				return -- opened by hand in the meantime
+			end
+			task.wait(0.5)
+		end
+		if not lastStatus.CanClaim then
+			return
 		end
 		-- Selecting the icon fires icon.toggled, which is what opens the frame,
 		-- so the icon's highlight stays in step with the frame.

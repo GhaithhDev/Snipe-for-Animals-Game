@@ -68,6 +68,11 @@ return {
 		UnequipAllAnimals = { Name = "UnequipAllAnimals", Type = "Event" }, -- Client to server
 	},
 
+	Mount = {
+		Mount = { Name = "MountAnimal", Type = "Event" }, -- Client to server (animalId)
+		Dismount = { Name = "DismountAnimal", Type = "Event" }, -- Client to server
+	},
+
 	Treadmill = {
 		RequestUpgrade = { Name = "RequestTreadmillUpgrade", Type = "Event" }, -- Client to server
 		RequestX2Boost = { Name = "RequestTreadmillX2Boost", Type = "Event" }, -- Client to server; answered via PlayerData.TreadmillX2Active
@@ -159,6 +164,14 @@ return {
 		-- Function (no args) -> boolean success, so the popup can wait for the
 		-- grant before closing itself.
 		Claim = { Name = "ClaimLeaveReward", Type = "Function" },
+	},
+
+	OfflineEarnings = {
+		-- Function () -> { Cash, Seconds }?, nil when there's nothing to claim.
+		GetStatus = { Name = "GetOfflineEarningsStatus", Type = "Function" },
+		-- Function () -> boolean success, so the popup can wait for the payout
+		-- before closing.
+		Claim = { Name = "ClaimOfflineEarnings", Type = "Function" },
 	},
 
 	Gifting = {

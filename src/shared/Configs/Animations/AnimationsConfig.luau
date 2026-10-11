@@ -129,5 +129,9 @@ return {
 	--Other animations
 	PlayerTreadmillRun = "rbxassetid://913376220",
 	Carry = "rbxassetid://140504368597624",
-	BatSwing = "rbxassetid://86249763798042"
+	BatSwing = "rbxassetid://86249763798042",
+
+	-- Rider pose while mounted - Roblox's default sit animations for now.
+	RiderSitR15 = "rbxassetid://2506281703",
+	RiderSitR6 = "rbxassetid://178130996",
 }

@@ -41,6 +41,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local AnimalsService = require(ServerScriptService.Server.NPCs.AnimalsService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local MoneyBoostService = require(ServerScriptService.Server.Currency.MoneyBoostService)
+local MountService = require(ServerScriptService.Server.Mount.MountService)
 
 local CurrencyService = {}
 
@@ -123,9 +124,13 @@ function CurrencyService.GetIncomePerSecond(player: Player): number
 
 	-- Same function that writes each animal's MoneyPerSecond attribute, so
 	-- the client's popups always add up to exactly what's paid here.
+	-- A base pet out on a ride isn't in the base, so it isn't earning.
+	local riddenId = MountService.GetRiddenAnimalId(player)
 	local perSecond = 0
-	for _, data in baseAnimals do
-		perSecond += AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale)
+	for animalId, data in baseAnimals do
+		if animalId ~= riddenId then
+			perSecond += AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale)
+		end
 	end
 	return perSecond
 end

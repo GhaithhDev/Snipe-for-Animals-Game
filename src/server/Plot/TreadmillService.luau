@@ -66,6 +66,7 @@ local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local CurrencyService = require(ServerScriptService.Server.Currency.CurrencyService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local KnockbackService = require(ServerScriptService.Server.Combat.KnockbackService)
+local MountService = require(ServerScriptService.Server.Mount.MountService)
 local PainPointOffersService = require(ServerScriptService.Server.Monetization.PainPointOffersService)
 local PlotBaseSpawner = require(ServerScriptService.Server.Plot.PlotBaseSpawner)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
@@ -288,6 +289,10 @@ end
 -- Lock / release
 ------------------------------------------------------------------------
 
+function TreadmillService.IsLocked(player: Player): boolean
+	return lockedPlayers[player] ~= nil
+end
+
 function TreadmillService.ReleaseLock(player: Player)
 	local lock = lockedPlayers[player]
 	if not lock then
@@ -317,6 +322,7 @@ local function LockPlayer(player: Player, marker: BasePart)
 		return
 	end
 
+	MountService.Dismount(player)
 	rootPart:SetNetworkOwner()
 	humanoid.WalkSpeed = 0
 	rootPart.AssemblyLinearVelocity = Vector3.zero

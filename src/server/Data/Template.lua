@@ -33,6 +33,12 @@ local Template = {
 	-- claim (0 = never). Both scalar so they replicate to Player.PlayerData.
 	DailyRewardStreak = 0,
 	DailyRewardLastClaimAt = 0,
+
+	-- os.time() last stamped while the player was in game (0 = never), and the
+	-- offline earnings waiting to be claimed. See OfflineEarningsService.
+	LastOnlineAt = 0,
+	PendingOfflineCash = 0,
+	PendingOfflineSeconds = 0,
 }
 
 return Template

@@ -27,11 +27,15 @@ local markerRegistrations = {} -- [animationName] = { {markerName, callback}, ..
 -- Humanoid/Animator can still be mid-replication when the very first
 -- Play/Resume remote for it arrives, especially right after PathfindingAgent
 -- parents a freshly cloned model.
+--
+-- A rig with no Humanoid (a ridden mount) carries an AnimationController instead.
 local function getAnimator(character: Model?): Animator?
 	if not character then return nil end
-	local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
-	if not humanoid then return nil end
-	return humanoid:FindFirstChildOfClass("Animator") or humanoid:WaitForChild("Animator", 5)
+	local controller = character:FindFirstChildOfClass("Humanoid")
+		or character:FindFirstChildOfClass("AnimationController")
+		or character:WaitForChild("Humanoid", 5)
+	if not controller then return nil end
+	return controller:FindFirstChildOfClass("Animator") or controller:WaitForChild("Animator", 5)
 end
 
 -- Registers a callback fired whenever ANY character's track for animationName crosses
