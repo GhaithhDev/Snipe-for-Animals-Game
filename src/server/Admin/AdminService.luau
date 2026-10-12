@@ -31,6 +31,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local MessagingService = game:GetService("MessagingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 local Workspace = game:GetService("Workspace")
 
 --//Configs
@@ -58,6 +59,9 @@ local TOPIC = "AdminAction"
 local SYNC_INTERVAL = 1
 local PENDING_PREFIX = "Pending_"
 local MAX_SCALE = 100
+-- Announcement text is broadcast through MessagingService, whose messages are
+-- capped at 1 KB, and shown on one line of the banner - so it's kept short.
+local MAX_ANNOUNCEMENT_LENGTH = 200
 
 local AdminService = {}
 
@@ -360,6 +364,8 @@ local function handleAction(action: string, data: { [string]: any })
 		-- placeholder. FreezeGuardsService's sync loop picks up the countdown.
 		EggGuardsService.FreezeAll(data.Duration)
 		Notify.All("info", `An admin froze every guard for {data.Duration}s!`)
+	elseif action == "Announce" then
+		Net:RemoteEvent(RemoteConfig.Admin.AdminAnnouncement.Name):FireAllClients(data.Name, data.UserId, data.Text)
 	end
 end
 
@@ -390,9 +396,28 @@ local SERVER_COMMANDS = {
 	FreezeGuards = function()
 		return { Duration = EggGuardsConfig.FREEZE_DURATION }
 	end,
-	Announce = function(args, player: Player )
-		Net:RemoteEvent("AdminAnnouncement"):FireAllClients(player.Name, player.UserId, args.A)
-		return {}
+	-- Filtered here, once, on the admin's own server: TextService needs the
+	-- author present, and every other server just shows the filtered result it
+	-- receives (handleAction). Text shown to other players has to go through
+	-- the filter, admin or not.
+	Announce = function(args, player: Player)
+		local text = typeof(args.A) == "string" and args.A:match("^%s*(.-)%s*$") or ""
+		if text == "" then
+			return nil, "Type a message first."
+		end
+		if utf8.len(text) == nil or utf8.len(text) > MAX_ANNOUNCEMENT_LENGTH then
+			return nil, `Keep it under {MAX_ANNOUNCEMENT_LENGTH} characters.`
+		end
+
+		local ok, filtered = pcall(function()
+			local result = TextService:FilterStringAsync(text, player.UserId, Enum.TextFilterContext.PublicChat)
+			return result:GetNonChatStringForBroadcastAsync()
+		end)
+		if not ok then
+			warn("AdminService: couldn't filter announcement:", filtered)
+			return nil, "Couldn't check the message - try again."
+		end
+		return { Name = player.Name, UserId = player.UserId, Text = filtered }
 	end,
 	SpeedBoost = function(args)
 		local multiplier = tonumber(args.A)
