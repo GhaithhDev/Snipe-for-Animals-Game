@@ -10,6 +10,7 @@
 ]]
 
 --//Services
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
@@ -160,7 +161,23 @@ function AnimationController.AdjustSpeed(character: Model?, animationName: strin
 	track:AdjustSpeed(speed)
 end
 
+-- Played on player characters on demand, with nothing else loading them first -
+-- downloaded up front so the first play isn't held back by the asset fetch.
+local PRELOADED_ANIMATIONS = { "RiderSitR15", "RiderSitR6", "Carry", "BatSwing", "PlayerTreadmillRun" }
+
+local function PreloadAnimations()
+	local animations = {}
+	for _, animationName in PRELOADED_ANIMATIONS do
+		local animation = Instance.new("Animation")
+		animation.AnimationId = AnimationsConfig[animationName]
+		table.insert(animations, animation)
+	end
+	ContentProvider:PreloadAsync(animations)
+end
+
 function AnimationController.Start()
+	task.spawn(PreloadAnimations)
+
 	Net:Connect(RemoteConfig.Animations.PlayAnimation.Name, function(character, animationName, looped, priority)
 		AnimationController.Play(character, animationName, looped, priority)
 	end)

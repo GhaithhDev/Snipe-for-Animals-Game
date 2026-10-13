@@ -1,8 +1,8 @@
 local MountConfig = {}
 
--- Attachment under each animal template's HumanoidRootPart marking where the
--- rider sits. Placeholders were placed at the top of every template's bounding
--- box - move them per animal in Studio.
+-- Attachment marking where the rider sits, under any part of the animal
+-- template. The rider follows it as that part animates (MountSeatController),
+-- so one under HumanoidRootPart, which never animates, holds the rider still.
 MountConfig.MOUNT_ATTACHMENT_NAME = "MountPoint"
 
 -- Where the rider's HumanoidRootPart sits relative to the MountPoint. Shared by
