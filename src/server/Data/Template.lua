@@ -12,6 +12,7 @@ local Template = {
 	BaseLevel = 1,
 
 	Speed = 1,
+	Rebirths = 0,
 
 	OwnedPasses = {},
 

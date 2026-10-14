@@ -41,6 +41,7 @@ local ServerBoostService = require(ServerScriptService.Server.Monetization.Serve
 local TrailsAndAurasService
 local AdminService
 local SpeedBoostService
+local RebirthService
 --//Configs
 local CarrySpeedConfig = require(ReplicatedStorage.Shared.Configs.CarrySpeedConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
@@ -406,7 +407,7 @@ local function Update(deltaTime: number)
 end
 
 -- Speed/s the player's treadmill gives with its permanent multipliers only
--- (level, Speed Pass, trail, aura) - what progress-scaled rewards and Speed
+-- (level, Speed Pass, trail, aura, rebirths) - what progress-scaled rewards and Speed
 -- packs are sized from (PlayerProgress). The timed boosts TickSpeedGain adds
 -- on top are left out so a reward doesn't swing with a 10-minute boost.
 function TreadmillService.GetBaseSpeedPerSecond(player: Player): number
@@ -418,6 +419,7 @@ function TreadmillService.GetBaseSpeedPerSecond(player: Player): number
 	return levelConfig.SpeedPerSecond
 		* SpeedPassService.GetMultiplierForPlayer(player)
 		* TrailsAndAurasService.GetSpeedMultiplier(player)
+		* RebirthService.GetSpeedMultiplier(player)
 end
 
 local function TickSpeedGain()
@@ -484,6 +486,7 @@ function TreadmillService.Start(Services)
 	TrailsAndAurasService = Services.TrailsAndAurasService
 	AdminService = Services.AdminService
 	SpeedBoostService = Services.SpeedBoostService
+	RebirthService = Services.RebirthService
 
 
 	for _, player in Players:GetPlayers() do

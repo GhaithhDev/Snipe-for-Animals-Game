@@ -88,6 +88,12 @@ return {
 		RequestUpgrade = { Name = "RequestBaseUpgrade", Type = "Event" }, -- Client to server
 	},
 
+	Rebirth = {
+		-- Function () -> boolean, so the panel's button can wait out the answer
+		-- instead of letting a double-click send two requests.
+		RequestRebirth = { Name = "RequestRebirth", Type = "Function" },
+	},
+
 	Shop = {
 		RequestGamePassPurchase = { Name = "RequestGamePassPurchase", Type = "Event" },
 		-- Function (not Event) so the client can await the answer before

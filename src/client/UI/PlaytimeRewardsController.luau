@@ -377,7 +377,7 @@ function PlaytimeRewardsController.Start(Controllers)
 	timerLabel = header:WaitForChild("Timer")
 	local closeButton = header:WaitForChild("X")
 	local progressBar = frame:WaitForChild("ProgressBar")
-	progressFill = progressBar:WaitForChild("Fill")
+	progressFill = progressBar:WaitForChild("Clip"):WaitForChild("Fill")
 	progressLabel = progressBar:WaitForChild("Label")
 
 	icon = UIRef.Await({ "HUD", "RightIcons", "PlaytimeRewards", "ImageButton" })
