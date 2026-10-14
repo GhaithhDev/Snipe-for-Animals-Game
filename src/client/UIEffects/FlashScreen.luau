@@ -43,6 +43,9 @@ local function Flash(mode: string, overrideFadeTime: number?)
     fadeTween:Play()
 end
 
+-- Yields for the mode's hold duration.
+FlashScreenController.Flash = Flash
+
 function FlashScreenController.Start()
     mainGui = UIRef.Main()
 

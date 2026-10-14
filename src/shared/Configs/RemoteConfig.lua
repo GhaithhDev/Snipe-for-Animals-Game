@@ -68,6 +68,12 @@ return {
 		UnequipAllAnimals = { Name = "UnequipAllAnimals", Type = "Event" }, -- Client to server
 	},
 
+	Fuse = {
+		-- Function ({ animalId }) -> { EggName, WeightKg, Roll }?, nil when the
+		-- server refused (and toasted why), so the panel can play the reveal.
+		FusePets = { Name = "FusePets", Type = "Function" },
+	},
+
 	Mount = {
 		Mount = { Name = "MountAnimal", Type = "Event" }, -- Client to server (animalId)
 		Dismount = { Name = "DismountAnimal", Type = "Event" }, -- Client to server
