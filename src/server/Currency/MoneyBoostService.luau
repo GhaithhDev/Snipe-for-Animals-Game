@@ -3,16 +3,21 @@
 
 	A temporary multiplier on passive pet income, granted by the "MoneyBoost"
 	reward type (see DailyRewardsConfig / RewardsService.Grant). The Speed twin
-	of this is SpeedBoostService, and this follows it deliberately: a wall-clock
-	expiry stamp in DataManager ("MoneyBoostExpiresAt") rather than a session
-	timer, so the boost survives a disconnect and grants stack additively on top
-	of whatever time is already left instead of discarding it.
+	of this is SpeedBoostService, and this follows it deliberately: wall-clock
+	expiry stamps in DataManager rather than a session timer, so the boost
+	survives a disconnect and grants stack additively on top of whatever time is
+	already left instead of discarding it.
+
+	Every multiplier keeps its own stamp - x2 in "MoneyBoostExpiresAt", higher
+	ones in the "MoneyBoostTierExpiresAt" table - and only the highest one still
+	running applies. A free gift's x3 therefore runs on top of a x2 without
+	eating its time, and the x2 carries on once the x3 is over.
 
 	Scope matches the Money2x gamepass exactly - passive pet income only, not
 	selling (see AnimalsService.GetAnimalMoneyPerSecond, where both are applied).
 
-	The replicated MoneyBoostRemainingSeconds drives the ActiveBoosts HUD widget
-	client-side; ActiveBoostsConfig is the only place that had to learn about it.
+	The replicated MoneyBoostRemainingSeconds / MoneyBoostMultiplier drive the
+	ActiveBoosts HUD widget client-side.
 ]]
 
 local Players = game:GetService("Players")
@@ -22,24 +27,43 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 
 local SYNC_INTERVAL = 1 -- seconds between remaining-time syncs to clients
-local MULTIPLIER = 2 -- every source of this boost sells it as "x2 Money"
+local DEFAULT_MULTIPLIER = 2
 
 local EXPIRES_AT_KEY = "MoneyBoostExpiresAt"
+local TIER_EXPIRES_AT_KEY = "MoneyBoostTierExpiresAt"
 local REMAINING_KEY = "MoneyBoostRemainingSeconds"
+local MULTIPLIER_KEY = "MoneyBoostMultiplier"
 
 local MoneyBoostService = {}
 
 local lastSyncedRemaining: { [Player]: number } = {}
+local lastSyncedMultiplier: { [Player]: number } = {}
 
 local AnimalsService -- injected in Start
 
+-- The highest multiplier still running and the seconds it has left.
+local function getActive(player: Player): (number, number)
+	local now = os.time()
+	local best, remaining = 1, 0
+	local x2ExpiresAt = DataManager.Get(player, EXPIRES_AT_KEY) or 0
+	if x2ExpiresAt > now then
+		best, remaining = DEFAULT_MULTIPLIER, x2ExpiresAt - now
+	end
+	for multiplierKey, expiresAt in DataManager.Get(player, TIER_EXPIRES_AT_KEY) or {} do
+		local multiplier = tonumber(multiplierKey) or 1
+		if expiresAt > now and multiplier > best then
+			best, remaining = multiplier, expiresAt - now
+		end
+	end
+	return best, remaining
+end
+
 function MoneyBoostService.HasActiveBoost(player: Player): boolean
-	local expiresAt = DataManager.Get(player, EXPIRES_AT_KEY) or 0
-	return os.time() < expiresAt
+	return (getActive(player)) > 1
 end
 
 function MoneyBoostService.GetMultiplierForPlayer(player: Player): number
-	return MoneyBoostService.HasActiveBoost(player) and MULTIPLIER or 1
+	return (getActive(player))
 end
 
 -- Every placed animal caches its rate in a MoneyPerSecond attribute, baked at
@@ -53,23 +77,32 @@ local function refreshAnimalRates(player: Player)
 	end
 end
 
--- Adds to whatever time is left rather than replacing it, so a second grant
--- while one is running never costs the player the remainder of the first.
+-- Adds to whatever time that multiplier has left rather than replacing it, so
+-- a second grant while one is running never costs the player the remainder of
+-- the first.
 --
 -- Deliberately silent: every caller reaches this through RewardsService.Grant,
 -- and each of those flows already sends its own summary toast naming the whole
 -- reward. A toast here would stack a second one on top of it. A future purchase
 -- path that grants a boost on its own should notify at its own call site, the
 -- way SpeedBoostService does.
-function MoneyBoostService.Grant(player: Player, durationMinutes: number)
-	if type(durationMinutes) ~= "number" or durationMinutes <= 0 then
-		warn(`MoneyBoostService: refusing a {tostring(durationMinutes)}-minute grant for {player.Name}`)
+function MoneyBoostService.Grant(player: Player, durationMinutes: number, multiplier: number?)
+	multiplier = multiplier or DEFAULT_MULTIPLIER
+	if type(durationMinutes) ~= "number" or durationMinutes <= 0 or type(multiplier) ~= "number" or multiplier <= 1 then
+		warn(`MoneyBoostService: refusing a {tostring(durationMinutes)}-minute x{tostring(multiplier)} grant for {player.Name}`)
 		return
 	end
 
-	local currentExpiresAt = DataManager.Get(player, EXPIRES_AT_KEY) or 0
-	local newExpiresAt = math.max(currentExpiresAt, os.time()) + durationMinutes * 60
-	DataManager.Set(player, EXPIRES_AT_KEY, newExpiresAt)
+	local now = os.time()
+	if multiplier == DEFAULT_MULTIPLIER then
+		local currentExpiresAt = DataManager.Get(player, EXPIRES_AT_KEY) or 0
+		DataManager.Set(player, EXPIRES_AT_KEY, math.max(currentExpiresAt, now) + durationMinutes * 60)
+	else
+		local tiers = table.clone(DataManager.Get(player, TIER_EXPIRES_AT_KEY) or {})
+		local key = tostring(multiplier)
+		tiers[key] = math.max(tiers[key] or 0, now) + durationMinutes * 60
+		DataManager.Set(player, TIER_EXPIRES_AT_KEY, tiers)
+	end
 
 	refreshAnimalRates(player)
 end
@@ -81,16 +114,23 @@ function MoneyBoostService.Start(Services)
 		while true do
 			task.wait(SYNC_INTERVAL)
 			for _, player in Players:GetPlayers() do
-				local expiresAt = DataManager.Get(player, EXPIRES_AT_KEY) or 0
-				local remaining = math.max(0, math.floor(expiresAt - os.time()))
-				local previous = lastSyncedRemaining[player]
-				if previous ~= remaining then
+				if not DataManager.GetData(player) then
+					continue
+				end
+				local multiplier, remaining = getActive(player)
+				remaining = math.floor(remaining)
+				if lastSyncedRemaining[player] ~= remaining then
 					lastSyncedRemaining[player] = remaining
 					DataManager.SyncToClient(player, REMAINING_KEY, remaining)
+				end
 
-					-- The tick the boost runs out on: the rates the animals are
-					-- advertising are now 2x what they'll be paid.
-					if remaining == 0 and previous and previous > 0 then
+				-- A boost ending, or a x3 handing back to a x2: the rates the
+				-- animals are advertising no longer match what they'll be paid.
+				local previousMultiplier = lastSyncedMultiplier[player]
+				if previousMultiplier ~= multiplier then
+					lastSyncedMultiplier[player] = multiplier
+					DataManager.SyncToClient(player, MULTIPLIER_KEY, multiplier)
+					if previousMultiplier then
 						refreshAnimalRates(player)
 					end
 				end
@@ -100,6 +140,7 @@ function MoneyBoostService.Start(Services)
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastSyncedRemaining[player] = nil
+		lastSyncedMultiplier[player] = nil
 	end)
 end
 

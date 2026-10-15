@@ -319,6 +319,38 @@ EggsConfig.Eggs = {
 		Rarity = "Eternal",
 		GrowTime = 900,
 		Image = "rbxassetid://102108832678600"
+	},
+
+	--Enchanted Mushroom Forest
+	["Mushroom Snail Egg"] = {
+		Rarity = "Legendary",
+		GrowTime = 600,
+		Image = "rbxassetid://111444981127607"
+	},
+	["GlowCap Frog Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 650,
+		Image = "rbxassetid://139421355137906"
+	},
+	["Spore Beetle Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 700,
+		Image = "rbxassetid://77849671133011"
+	},
+	["Bluecap Salamander Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 750,
+		Image = "rbxassetid://99158458650456"
+	},
+	["Mushroom Bat Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 800,
+		Image = "rbxassetid://79979132025197"
+	},
+	["Mushroom Golem Egg"] = {
+		Rarity = "Eternal",
+		GrowTime = 900,
+		Image = "rbxassetid://128624495220873"
 	}
 }
 
@@ -415,12 +447,20 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Sakura Red Panda Egg", Chance = 0.4},
 		{ Name = "Blossom Deer Egg", Chance = 0.05},
 		{ Name = "Sakura Kitsune Egg", Chance = 0},
+	},
+	["Enchanted Mushroom Forest"] = {
+		{ Name = "Mushroom Snail Egg", Chance = 1},
+		{ Name = "GlowCap Frog Egg", Chance = 0.8},
+		{ Name = "Spore Beetle Egg", Chance = 0.6},
+		{ Name = "Bluecap Salamander Egg", Chance = 0.4},
+		{ Name = "Mushroom Bat Egg", Chance = 0.05},
+		{ Name = "Mushroom Golem Egg", Chance = 0},
 	}
 }
 
 -- Order matters: closest-to-spawn area first. Drives AreaEggsService.GetAreaAtPosition's
 -- boundary walk (workspace.Functional.AreaEndAt) - must mirror the real world layout.
-EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "FrozenLands", "LavaLands", "OceanDepths", "AncientLands", "CosmicLands", "CherryBlossom" }
+EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "FrozenLands", "LavaLands", "OceanDepths", "AncientLands", "CosmicLands", "CherryBlossom", "Enchanted Mushroom Forest" }
 
 -- Shared global scale-roll curve every egg's scale is rolled directly on - one
 -- difficulty curve and one luck knob for every egg, no per-egg range to tune.

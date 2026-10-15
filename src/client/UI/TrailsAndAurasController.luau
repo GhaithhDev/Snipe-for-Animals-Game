@@ -17,8 +17,26 @@ local TrailsAndAurasController = {}
 local EQUIP_COLOR = Color3.fromRGB(80, 200, 60)
 local UNEQUIP_COLOR = Color3.fromRGB(220, 60, 60)
 
+-- The raised buttons keep their text inside Main; the older flat ones held it
+-- directly.
+local function buttonLabel(button: GuiButton): TextLabel?
+	local main = button:FindFirstChild("Main")
+	return (main and main:FindFirstChildOfClass("TextLabel")) or button:FindFirstChildOfClass("TextLabel")
+end
+
+-- The first descendant called `name`, yielding until one exists - the tab
+-- buttons sit in Header on the flat frame and in Tabs on the raised one.
+local function awaitDescendant(root: Instance, name: string): Instance
+	local found = root:FindFirstChild(name, true)
+	while not found do
+		root.DescendantAdded:Wait()
+		found = root:FindFirstChild(name, true)
+	end
+	return found
+end
+
 local function tryShowLivePrice(button: TextButton, productId: number)
-	local label = button:FindFirstChildOfClass("TextLabel")
+	local label = buttonLabel(button)
 	if not label then return end
 
 	task.spawn(function()
@@ -66,7 +84,15 @@ function TrailsAndAurasController.Start()
 			equipFrame.Visible = owned
 
 			local equipButton = equipFrame:FindFirstChildOfClass("TextButton")
-			if equipButton then
+			local main = equipButton and equipButton:FindFirstChild("Main")
+			if main then
+				-- raised button: green Equip is its Ready look, red UnEquip its NotReady one
+				main.TextLabel.Text = equipped and "UnEquip" or "Equip"
+				main.ReadyColor.Enabled = not equipped
+				main.NotReadyColor.Enabled = equipped
+				equipButton.ReadyShade.Visible = not equipped
+				equipButton.NotReadyShade.Visible = equipped
+			elseif equipButton then
 				equipButton.TextLabel.Text = equipped and "UnEquip" or "Equip"
 				equipButton.BackgroundColor3 = equipped and UNEQUIP_COLOR or EQUIP_COLOR
 				equipButton.BackgroundTransparency = 0
@@ -83,7 +109,7 @@ function TrailsAndAurasController.Start()
 		local buyCashFrame = card:FindFirstChild("BuywithCash")
 		local buyCashButton = buyCashFrame and buyCashFrame:FindFirstChildOfClass("TextButton")
 		if buyCashButton then
-			local priceLabel = buyCashButton:FindFirstChildOfClass("TextLabel")
+			local priceLabel = buttonLabel(buyCashButton)
 			if priceLabel then
 				priceLabel.Text = `${NumberFormat.Format(item.CashCost)}`
 			end
@@ -181,8 +207,8 @@ function TrailsAndAurasController.Start()
 
 	local trailsPanel = inventoryFrame:WaitForChild("Trails")
 	local aurasPanel = inventoryFrame:WaitForChild("Auras")
-	local openTrailButton = inventoryFrame:WaitForChild("Header"):WaitForChild("OpenTrailButton"):FindFirstChildOfClass("TextButton")
-	local openAurasButton = inventoryFrame:WaitForChild("Header"):WaitForChild("OpenAurasButton"):FindFirstChildOfClass("TextButton")
+	local openTrailButton = awaitDescendant(inventoryFrame, "OpenTrailButton"):WaitForChild("TextButton")
+	local openAurasButton = awaitDescendant(inventoryFrame, "OpenAurasButton"):WaitForChild("TextButton")
 
 	-- Two-way tab: each button shows its own panel and hides the other.
 	local function showPanel(panel: Instance)

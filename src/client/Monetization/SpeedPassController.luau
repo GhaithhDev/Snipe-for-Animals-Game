@@ -28,12 +28,12 @@ local function tryShowLivePrice(label: TextLabel, productId: number)
 end
 
 function SpeedPassController.Start()
-	local x2Speed = UIRef.Await({ "HUD", "LeftIcons", "LeftIconsFrame", "x2Speed" })
+	local button = UIRef.Await({ "HUD", "X2Speed" }) :: GuiButton
 
-	local button = x2Speed:WaitForChild("Button")
-	local tierLabel = x2Speed:WaitForChild("TierLabel")
-	local priceLabel = x2Speed:WaitForChild("PriceLabel")
-	local notice = x2Speed:WaitForChild("Notice")
+	local main = button:WaitForChild("Main")
+	local tierLabel = main:WaitForChild("TextLabel")
+	local notice = main:WaitForChild("Notice")
+	local priceLabel = button:WaitForChild("FreePos"):WaitForChild("PriceLabel")
 	local onTreadmill = PlayerDataClient.Await(TreadmillConfig.X2Boost.ON_TREADMILL_VALUE) :: BoolValue
 
 	local currentNextTierProductId: number? = nil

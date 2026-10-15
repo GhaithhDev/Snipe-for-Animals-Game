@@ -40,6 +40,7 @@ IndexConfig.BiomeButtonToArea = {
 	AncientLands = "AncientLands",
 	CosmicLands = "CosmicLands",
 	CherryBlossom = "CherryBlossom",
+	["Enchanted Mushroom Forest"] = "Enchanted Mushroom Forest",
 }
 
 -- Dedup'd animal list for a biome, derived from its egg pool - the single

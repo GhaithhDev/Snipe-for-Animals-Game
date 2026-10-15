@@ -172,11 +172,11 @@ local function setModal(active: boolean)
 	end
 end
 
--- The Green/Red component's own label is a child named "text" (lowercase) - the
--- Robux/Orange variant is the one that calls it "TextLabel", which is the
--- reason to look it up by name rather than by class.
+-- The flat Green/Red component's own label is a child named "text" (lowercase);
+-- the raised button keeps its label in Main as "TextLabel".
 local function setButtonText(button: GuiButton, text: string)
-	local label = button:FindFirstChild("text")
+	local main = button:FindFirstChild("Main")
+	local label = if main then main:FindFirstChild("TextLabel") else button:FindFirstChild("text")
 	if label and label:IsA("TextLabel") then
 		label.Text = text
 	end

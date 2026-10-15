@@ -126,6 +126,17 @@ return {
 	["Sakura KitsuneSleep"] = "rbxassetid://106283564024998",
 	["Sakura KitsuneWakeup"] = "rbxassetid://87938811306171",
 
+	--Enchanted Mushroom Forest
+	["Mushroom SnailWalk"] = "rbxassetid://135143556697366",
+	["GlowCap FrogWalk"] = "rbxassetid://91873145106226",
+	["Spore BeetleWalk"] = "rbxassetid://86458487356339",
+	["Bluecap SalamanderWalk"] = "rbxassetid://116367416409851",
+	["Mushroom BatWalk"] = "rbxassetid://135779798057066",
+	["Mushroom GolemWalk"] = "rbxassetid://131375944890501",
+	["Mushroom GolemRun"] = "rbxassetid://99708681625004",
+	["Mushroom GolemSleep"] = "rbxassetid://91263396762194",
+	["Mushroom GolemWakeup"] = "rbxassetid://105760955293046",
+
 	--Other animations
 	PlayerTreadmillRun = "rbxassetid://913376220",
 	Carry = "rbxassetid://140504368597624",

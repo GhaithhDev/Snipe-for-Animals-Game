@@ -14,6 +14,16 @@ local ToggleButton = {}
 ToggleButton.__index = ToggleButton
 
 function ToggleButton:ApplyVisuals()
+	local main = self.button:FindFirstChild("Main")
+	if main then
+		-- Raised button: green ON is its Ready look, red OFF its NotReady one.
+		main.ReadyColor.Enabled = self.isToggled
+		main.NotReadyColor.Enabled = not self.isToggled
+		self.button.ReadyShade.Visible = self.isToggled
+		self.button.NotReadyShade.Visible = not self.isToggled
+		main.TextLabel.Text = self.isToggled and "ON" or "OFF"
+		return
+	end
 	self.button.BackgroundColor3 = self.isToggled and BUTTON_ENABLED_COLOR or BUTTON_DISABLED_COLOR
 	self.button.Parent.Stroke.Color = self.isToggled and STROKE_ENABLED_COLOR or STROKE_DISABLED_COLOR
 	self.button.TextLabel.Text = self.isToggled and "ON" or "OFF"

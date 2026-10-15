@@ -1,8 +1,8 @@
 --[[
 	RewardsService
 
-	Pays out the reward shape DailyRewardsService and PlaytimeRewardsService
-	share (DailyRewardsConfig.DailyReward), including the progress-scaled kinds
+	Pays out the reward shape DailyRewardsService, PlaytimeRewardsService and
+	FreeGiftsService share (DailyRewardsConfig.DailyReward), including the progress-scaled kinds
 	(CashMinutes, SpeedMinutes, AreaEgg, AreaPet), and owns the numbers those
 	kinds - and PacksConfig's Shop packs - are sized from (PlayerProgress).
 
@@ -27,9 +27,11 @@ local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local CurrencyService
+local FreezeGuardsService
 local IndexService
 local InventoryService
 local MoneyBoostService
+local SpeedBoostService
 local TreadmillService
 
 local PUSH_INTERVAL = 1 -- seconds between PlayerProgress pushes
@@ -62,8 +64,12 @@ function RewardsService.IsValid(reward: DailyRewardsConfig.DailyReward): boolean
 		return type(reward.Amount) == "number" and reward.Amount > 0
 	elseif reward.Type == "CashMinutes" or reward.Type == "SpeedMinutes" then
 		return type(reward.Minutes) == "number" and reward.Minutes > 0 and type(reward.Amount) == "number"
-	elseif reward.Type == "MoneyBoost" then
-		return type(reward.DurationMinutes) == "number" and reward.DurationMinutes > 0
+	elseif reward.Type == "MoneyBoost" or reward.Type == "SpeedBoost" then
+		return type(reward.DurationMinutes) == "number"
+			and reward.DurationMinutes > 0
+			and (reward.Multiplier == nil or (type(reward.Multiplier) == "number" and reward.Multiplier > 1))
+	elseif reward.Type == "FreezeGuards" then
+		return reward.Amount == nil or (type(reward.Amount) == "number" and reward.Amount >= 1 and reward.Amount % 1 == 0)
 	elseif reward.Type == "Egg" then
 		return reward.Name ~= nil and EggsConfig.Eggs[reward.Name] ~= nil
 	elseif reward.Type == "Pet" then
@@ -109,7 +115,11 @@ function RewardsService.Grant(player: Player, reward: DailyRewardsConfig.DailyRe
 		DataManager.Add(player, "Speed", resolved.Amount)
 		TreadmillService.ApplySpeed(player)
 	elseif resolved.Type == "MoneyBoost" then
-		MoneyBoostService.Grant(player, resolved.DurationMinutes)
+		MoneyBoostService.Grant(player, resolved.DurationMinutes, resolved.Multiplier)
+	elseif resolved.Type == "SpeedBoost" then
+		SpeedBoostService.Grant(player, resolved.DurationMinutes, resolved.Multiplier)
+	elseif resolved.Type == "FreezeGuards" then
+		FreezeGuardsService.GrantFreeUses(player, resolved.Amount or 1)
 	elseif resolved.Type == "Egg" then
 		InventoryService.GrantEgg(player, resolved.Name, resolved.Scale or EggsConfig.RollGlobalScalePercent())
 	elseif resolved.Type == "Pet" then
@@ -154,9 +164,11 @@ end
 
 function RewardsService.Start(Services)
 	CurrencyService = Services.CurrencyService
+	FreezeGuardsService = Services.FreezeGuardsService
 	IndexService = Services.IndexService
 	InventoryService = Services.InventoryService
 	MoneyBoostService = Services.MoneyBoostService
+	SpeedBoostService = Services.SpeedBoostService
 	TreadmillService = Services.TreadmillService
 
 	Players.PlayerRemoving:Connect(function(player)

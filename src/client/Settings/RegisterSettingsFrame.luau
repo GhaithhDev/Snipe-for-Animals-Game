@@ -15,7 +15,12 @@ local RegisterSettingsFrame = {}
 
 function RegisterSettingsFrame.Start(Controllers)
     settingsFrame = UIRef.Await({ "Main", "Frames", "Settings" })
-    local closeButton = settingsFrame:WaitForChild("Header"):WaitForChild("X")
+    -- The raised header keeps X inside its Main; the flat one held it directly.
+    local header = settingsFrame:WaitForChild("Header")
+    while not (header:FindFirstChild("Main") or header:FindFirstChild("X")) do
+        header.ChildAdded:Wait()
+    end
+    local closeButton = (header:FindFirstChild("Main") or header):WaitForChild("X")
 
     PopupController = Controllers.PopupController
 

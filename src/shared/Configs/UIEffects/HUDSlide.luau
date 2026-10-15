@@ -25,7 +25,6 @@ return {
 	-- One of Left/Right/Up/Down, or a corner: UpLeft/UpRight/DownLeft/DownRight.
 	Directions = {
 		LeftIcons = "Left",
-		RightIcons = "Right",
 		Monetization = "UpRight",
 	},
 

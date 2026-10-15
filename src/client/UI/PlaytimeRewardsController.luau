@@ -4,8 +4,9 @@
 	Drives Main.Frames.PlaytimeRewards: fills each tier card from
 	PlaytimeRewardsConfig, counts the session locally from the server's
 	PlaytimeSessionStartedAt, and flips cards between locked / ready / claimed.
-	Opened from the RightIcons.PlaytimeRewards button registered with
-	PopupController; its Notice badge is visible while any tier is claimable.
+	Opened from the HUD.LeftIcons.Playtime button registered with
+	PopupController. The button's label counts down to the next tier and reads
+	CLAIM! while one is claimable, and its Notice badge shows with it.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -47,6 +48,8 @@ local timerLabel: TextLabel
 local progressFill: Frame
 local progressLabel: TextLabel
 local icon: any = nil
+local iconLabel: TextLabel? = nil
+local iconNotice: GuiObject? = nil
 local notificationController
 local playerData: Instance
 local cards: { [number]: Frame } = {}
@@ -122,22 +125,42 @@ end
 
 local function styleCard(card: Frame, ready: boolean, dimmed: boolean, text: string)
 	local claim = card.Claim
-	claim.BackgroundColor3 = ready and READY_COLOR or IDLE_COLOR
-	claim.TextLabel.Text = text
-	for _, stroke in { card.UIStroke, claim.UIStroke } do
-		stroke.Color = ready and READY_STROKE or IDLE_STROKE
-		stroke.Thickness = ready and READY_STROKE_THICKNESS or IDLE_STROKE_THICKNESS
+	local claimButton = claim:FindFirstChild("ClaimButton")
+	local main = claimButton and claimButton:FindFirstChild("Main")
+	if main then
+		-- Raised button: both looks are authored on it (ReadyColor / NotReadyColor
+		-- on Main and a matching shade under it), exactly one of each on. Its
+		-- strokes are scaled, so only the card's colour changes, not thickness.
+		main.TextLabel.Text = text
+		main.ReadyColor.Enabled = ready
+		main.NotReadyColor.Enabled = not ready
+		claimButton.ReadyShade.Visible = ready
+		claimButton.NotReadyShade.Visible = not ready
+		card.UIStroke.Color = ready and READY_STROKE or IDLE_STROKE
+	else
+		claim.BackgroundColor3 = ready and READY_COLOR or IDLE_COLOR
+		claim.TextLabel.Text = text
+		for _, stroke in { card.UIStroke, claim.UIStroke } do
+			stroke.Color = ready and READY_STROKE or IDLE_STROKE
+			stroke.Thickness = ready and READY_STROKE_THICKNESS or IDLE_STROKE_THICKNESS
+		end
 	end
 	card.LockedOverlay.Visible = dimmed
 	card.ItemImage.ImageColor3 = dimmed and LOCKED_IMAGE_TINT or WHITE
 end
 
 local function setNotice(anyReady: boolean)
-	if not icon or anyReady == noticeShown then
+	if not iconNotice or anyReady == noticeShown then
 		return
 	end
 	noticeShown = anyReady
-	icon:WaitForChild("Notice").Visible = anyReady
+	iconNotice.Visible = anyReady
+end
+
+local function setIconLabel(text: string)
+	if iconLabel then
+		iconLabel.Text = text
+	end
 end
 
 local function applyStatus()
@@ -149,6 +172,7 @@ local function applyStatus()
 			styleCard(card, false, true, "LOCKED")
 		end
 		setNotice(false)
+		setIconLabel("--:--")
 		return
 	end
 
@@ -192,6 +216,13 @@ local function applyStatus()
 		progressLabel.Text = allClaimed and "All rewards claimed!" or "All rewards unlocked!"
 	end
 
+	if anyReady then
+		setIconLabel("CLAIM!")
+	elseif nextLocked then
+		setIconLabel(formatCountdown(PlaytimeRewardsConfig.Tiers[nextLocked].Minutes * 60 - elapsed))
+	else
+		setIconLabel("Rewards")
+	end
 	setNotice(anyReady)
 	if not anyReady then
 		autoOpenPending = false
@@ -373,14 +404,26 @@ function PlaytimeRewardsController.Start(Controllers)
 
 	frame = UIRef.Await({ "Main", "Frames", "PlaytimeRewards" })
 	frame.Visible = false
+	-- The raised header keeps Timer and X inside its Main; the flat one held them
+	-- directly. Whichever arrives first says which this is.
 	local header = frame:WaitForChild("Header")
-	timerLabel = header:WaitForChild("Timer")
-	local closeButton = header:WaitForChild("X")
+	local headerContent = header
+	while not (header:FindFirstChild("Main") or header:FindFirstChild("Timer")) do
+		header.ChildAdded:Wait()
+	end
+	if header:FindFirstChild("Main") then
+		headerContent = header.Main
+	end
+	timerLabel = headerContent:WaitForChild("Timer")
+	local closeButton = headerContent:WaitForChild("X")
 	local progressBar = frame:WaitForChild("ProgressBar")
 	progressFill = progressBar:WaitForChild("Clip"):WaitForChild("Fill")
 	progressLabel = progressBar:WaitForChild("Label")
 
-	icon = UIRef.Await({ "HUD", "RightIcons", "PlaytimeRewards", "ImageButton" })
+	icon = UIRef.Await({ "HUD", "LeftIcons", "Playtime" })
+	local iconMain = icon:WaitForChild("Main")
+	iconLabel = iconMain:WaitForChild("TextLabel")
+	iconNotice = iconMain:WaitForChild("Notice")
 
 	Controllers.PopupController.Register(frame, closeButton, icon)
 

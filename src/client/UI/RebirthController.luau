@@ -5,7 +5,7 @@
 	PopupController's ToggleButton): a bar filling toward the next rebirth's
 	Speed requirement, the treadmill multiplier it grants, and a REBIRTH button
 	that turns green once the requirement is met. The HUD icon's "!" shows
-	whenever a rebirth is ready.
+	whenever a rebirth is ready, and HUD.Stats.Rebirth shows the rebirth count.
 	RebirthService does the validating and resetting.
 ]]
 
@@ -38,19 +38,42 @@ local buttonText: TextLabel
 local greenStyles: { Instance }
 local redStyles: { Instance }
 local notice: GuiObject
+local statLabel: TextLabel
 
 local speed = 0
 local rebirths = 0
 local requesting = false
 
--- The button carries both colour sets as UIGradients/UIStrokes; exactly one
--- of each pair is enabled.
+-- The button carries both looks - gradients/strokes toggled by Enabled, and on
+-- the raised button a shade frame toggled by Visible - and exactly one of each
+-- pair is on.
+local function setStyleOn(style: Instance, on: boolean)
+	if style:IsA("GuiObject") then
+		style.Visible = on
+	else
+		(style :: any).Enabled = on
+	end
+end
+
+-- Whichever of `names` turns up first under `parent`, yielding until one does.
+local function awaitFirstChild(parent: Instance, names: { string }): Instance
+	while true do
+		for _, name in names do
+			local child = parent:FindFirstChild(name)
+			if child then
+				return child
+			end
+		end
+		parent.ChildAdded:Wait()
+	end
+end
+
 local function setButtonReady(ready: boolean)
 	for _, style in greenStyles do
-		(style :: any).Enabled = ready
+		setStyleOn(style, ready)
 	end
 	for _, style in redStyles do
-		(style :: any).Enabled = not ready
+		setStyleOn(style, not ready)
 	end
 end
 
@@ -106,12 +129,21 @@ function RebirthController.Start()
 	beforeLabel = multiplierRow:WaitForChild("Before"):WaitForChild("Label") :: TextLabel
 	afterLabel = multiplierRow:WaitForChild("After"):WaitForChild("Label") :: TextLabel
 	button = frame:WaitForChild("RebirthButton") :: GuiButton
-	buttonText = button:WaitForChild("text") :: TextLabel
-	greenStyles = { button:WaitForChild("GreenBackground"), button:WaitForChild("GreenInner") }
-	redStyles = { button:WaitForChild("RedBackground"), button:WaitForChild("RedInner") }
+	local marker = awaitFirstChild(button, { "Main", "text" })
+	if marker.Name == "Main" then
+		local main = marker
+		-- raised button: label in Main, ReadyColor/NotReadyColor + matching shades
+		buttonText = main:WaitForChild("TextLabel") :: TextLabel
+		greenStyles = { main:WaitForChild("ReadyColor"), button:WaitForChild("ReadyShade") }
+		redStyles = { main:WaitForChild("NotReadyColor"), button:WaitForChild("NotReadyShade") }
+	else
+		buttonText = button:WaitForChild("text") :: TextLabel
+		greenStyles = { button:WaitForChild("GreenBackground"), button:WaitForChild("GreenInner") }
+		redStyles = { button:WaitForChild("RedBackground"), button:WaitForChild("RedInner") }
+	end
 
-	local icon = UIRef.Await({ "HUD", "LeftIcons", "LeftIconsFrame", "Rebirth" })
-	notice = icon:WaitForChild("Notice") :: GuiObject
+	notice = UIRef.Await({ "HUD", "LeftIcons", "Rebirth", "Main", "Notice" }) :: GuiObject
+	statLabel = UIRef.Await({ "HUD", "Stats", "Rebirth", "Amount" }) :: TextLabel
 
 	button.Activated:Connect(requestRebirth)
 
@@ -121,6 +153,7 @@ function RebirthController.Start()
 	end)
 	PlayerDataClient.Observe("Rebirths", function(value)
 		rebirths = value or 0
+		statLabel.Text = NumberFormat.Format(rebirths)
 		refresh()
 	end)
 end

@@ -24,14 +24,13 @@ local ActiveBoostsController = {}
 
 local boostIcons: Instance? = nil
 
--- Scope = "Server" only for now - MultiplierValueName is read the same way
--- as ValueName per Scope, but no Player-scope boost has needed it yet.
+-- MultiplierValueName is read the same way as ValueName per Scope.
 local function readMultiplier(entry: ActiveBoostsConfig.BoostEntry): number?
 	if not entry.MultiplierValueName then return nil end
 	if entry.Scope == "Server" then
 		return Workspace:GetAttribute(entry.MultiplierValueName)
 	end
-	return nil
+	return PlayerDataClient.Get(entry.MultiplierValueName)
 end
 
 -- remainingSeconds is turned into a server-time EndsAt so the strip's own
@@ -59,6 +58,13 @@ local function wirePlayerScope(entry: ActiveBoostsConfig.BoostEntry, layoutOrder
 	PlayerDataClient.Observe(entry.ValueName, function(value: any)
 		updateIcon(entry, layoutOrder, value or 0)
 	end)
+
+	-- A x3 handing back to a x2 should retitle the tooltip straight away.
+	if entry.MultiplierValueName then
+		PlayerDataClient.Observe(entry.MultiplierValueName, function()
+			updateIcon(entry, layoutOrder, PlayerDataClient.Get(entry.ValueName) or 0)
+		end)
+	end
 end
 
 local function wireServerScope(entry: ActiveBoostsConfig.BoostEntry, layoutOrder: number)

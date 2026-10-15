@@ -13,11 +13,11 @@ local SpeedDisplayController = {}
 local amountLabel: TextLabel
 
 local function Refresh(speedValue: NumberValue)
-	amountLabel.Text = `{NumberFormat.Format(speedValue.Value)} Speed`
+	amountLabel.Text = NumberFormat.Format(speedValue.Value)
 end
 
 function SpeedDisplayController.Start()
-	amountLabel = UIRef.Await({ "HUD", "SpeedBackground", "SpeedAmount" }) :: TextLabel
+	amountLabel = UIRef.Await({ "HUD", "Stats", "Speed", "Amount" }) :: TextLabel
 
 	local speedValue = PlayerDataClient.Await("Speed") :: NumberValue
 

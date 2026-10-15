@@ -328,6 +328,38 @@ AnimalsConfig.Pets = {
 		HatchesFrom = "Sakura Kitsune Egg",
 		Image = "rbxassetid://113080701977815",
 	},
+
+	--Enchanted Mushroom Forest
+	["Mushroom Snail"] = {
+		MoneyPerSecond = 120_000,
+		HatchesFrom = "Mushroom Snail Egg",
+		Image = "rbxassetid://123740458433481",
+	},
+	["GlowCap Frog"] = {
+		MoneyPerSecond = 150_000,
+		HatchesFrom = "GlowCap Frog Egg",
+		Image = "rbxassetid://112866431497000",
+	},
+	["Spore Beetle"] = {
+		MoneyPerSecond = 180_000,
+		HatchesFrom = "Spore Beetle Egg",
+		Image = "rbxassetid://102295379222779",
+	},
+	["Bluecap Salamander"] = {
+		MoneyPerSecond = 220_000,
+		HatchesFrom = "Bluecap Salamander Egg",
+		Image = "rbxassetid://92661329626114",
+	},
+	["Mushroom Bat"] = {
+		MoneyPerSecond = 300_000,
+		HatchesFrom = "Mushroom Bat Egg",
+		Image = "rbxassetid://106927704766690",
+	},
+	["Mushroom Golem"] = {
+		MoneyPerSecond = 600_000,
+		HatchesFrom = "Mushroom Golem Egg",
+		Image = "rbxassetid://115834256925878",
+	},
 }
 
 -- Reverse lookup built once: which pet a given egg name hatches into.

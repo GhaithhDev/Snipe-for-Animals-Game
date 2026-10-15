@@ -19,11 +19,11 @@ local function Refresh()
 		mantissa = localPlayer:GetAttribute("CashMantissa") or 0,
 		exponent = localPlayer:GetAttribute("CashExponent") or 0,
 	})
-	amountLabel.Text = `${formatted}`
+	amountLabel.Text = formatted
 end
 
 function CashDisplayController.Start()
-	amountLabel = UIRef.Await({ "HUD", "Currency" }) :: TextLabel
+	amountLabel = UIRef.Await({ "HUD", "Stats", "Money", "Amount" }) :: TextLabel
 
 	localPlayer:GetAttributeChangedSignal("CashMantissa"):Connect(Refresh)
 	localPlayer:GetAttributeChangedSignal("CashExponent"):Connect(Refresh)

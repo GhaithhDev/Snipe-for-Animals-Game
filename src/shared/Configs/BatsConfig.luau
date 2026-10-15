@@ -31,6 +31,7 @@ BatsConfig.Items = {
 	AncientLands = { Name = "AncientLands Bat", Image = "rbxassetid://122606190925662", Area = "AncientLands"},
 	CosmicLands = { Name = "CosmicLands Bat", Image = "rbxassetid://80282157030967", Area = "CosmicLands"},
 	CherryBlossom = { Name = "CherryBlossom Bat", Image = "rbxassetid://104204769102518", Area = "CherryBlossom"},
+	["Enchanted Mushroom Forest"] = { Name = "Enchanted Mushroom Forest Bat", Image = "rbxassetid://72827816559988", Area = "Enchanted Mushroom Forest"},
 } :: { [string]: Item }
 
 BatsConfig.SWING_ANIMATION_NAME = "BatSwing"

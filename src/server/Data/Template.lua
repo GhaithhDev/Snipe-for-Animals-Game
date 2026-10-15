@@ -40,6 +40,12 @@ local Template = {
 	LastOnlineAt = 0,
 	PendingOfflineCash = 0,
 	PendingOfflineSeconds = 0,
+
+	-- { { Id, Reward } } won but not yet paid - paid as the spin strip lands,
+	-- or on the next join if the player left first.
+	FreeGiftPending = {},
+	-- Banked free uses of the FreezeGuards dev product (FreezeGuardsService).
+	FreeFreezeGuards = 0,
 }
 
 return Template

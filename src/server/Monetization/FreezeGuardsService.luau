@@ -9,6 +9,10 @@
 	freeze restarts the window rather than being refused, and the remaining
 	time is mirrored into a workspace attribute for the "Server" scope row in
 	ActiveBoostsConfig so every player sees the same countdown.
+
+	Free uses (the "FreezeGuards" reward from free gifts) are banked per player
+	in FreeFreezeGuards; a request spends one of those before it ever prompts
+	for Robux.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,10 +24,12 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local EggGuardsConfig = require(ReplicatedStorage.Shared.Configs.EggGuardsConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local DataManager = require(ServerScriptService.Server.Data.Manager)
 local EggGuardsService = require(ServerScriptService.Server.NPCs.EggGuardsService)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 
 local REMAINING_ATTRIBUTE = "GuardsFrozenRemainingSeconds" -- ActiveBoostsConfig.GuardsFrozen.ValueName
+local FREE_USES_KEY = "FreeFreezeGuards"
 local SYNC_INTERVAL = 1
 
 local FreezeGuardsService = {}
@@ -40,7 +46,24 @@ local function syncRemaining()
 	end
 end
 
+local function freezeFor(player: Player)
+	EggGuardsService.FreezeAll(EggGuardsConfig.FREEZE_DURATION)
+	syncRemaining() -- show the row now, not up to SYNC_INTERVAL later
+	Notify.All("info", `{player.DisplayName} froze every guard for {EggGuardsConfig.FREEZE_DURATION}s!`)
+end
+
+function FreezeGuardsService.GrantFreeUses(player: Player, amount: number)
+	DataManager.Add(player, FREE_USES_KEY, amount)
+end
+
 local function onRequestFreezeGuards(player: Player)
+	local freeUses = DataManager.Get(player, FREE_USES_KEY) or 0
+	if freeUses > 0 then
+		DataManager.Set(player, FREE_USES_KEY, freeUses - 1)
+		freezeFor(player)
+		return
+	end
+
 	local productId = MonetizationConfig.DevProducts.FreezeGuards
 	if not productId or productId == 0 then
 		warn("FreezeGuardsService: DevProducts.FreezeGuards is still a placeholder ProductId - replace it in MonetizationConfig before shipping")
@@ -54,11 +77,7 @@ end
 function FreezeGuardsService.Start()
 	local productId = MonetizationConfig.DevProducts.FreezeGuards
 	if productId and productId ~= 0 then
-		MonetizationService.RegisterConsumable(productId, function(player: Player)
-			EggGuardsService.FreezeAll(EggGuardsConfig.FREEZE_DURATION)
-			syncRemaining() -- show the row now, not up to SYNC_INTERVAL later
-			Notify.All("info", `{player.DisplayName} froze every guard for {EggGuardsConfig.FREEZE_DURATION}s!`)
-		end)
+		MonetizationService.RegisterConsumable(productId, freezeFor)
 	end
 
 	Net:Connect(RemoteConfig.Shop.RequestFreezeGuards.Name, onRequestFreezeGuards)

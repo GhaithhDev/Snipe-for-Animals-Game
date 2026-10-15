@@ -53,8 +53,12 @@ end
 local function RunAcceptCountdown(sessionId: number)
 	local secondsLeft = GiftConfig.ACCEPT_WINDOW
 
+	-- Directly under Header on the flat frame, inside Header.Main on the raised one.
+	local secondsLabel = acceptGiftFrame.Header:FindFirstChild("SecondsLeft", true)
 	while secondsLeft > 0 and acceptSessionId == sessionId do
-		acceptGiftFrame.Header.SecondsLeft.Text = `[{secondsLeft}s]`
+		if secondsLabel then
+			secondsLabel.Text = `[{secondsLeft}s]`
+		end
 		task.wait(1)
 		secondsLeft -= 1
 	end

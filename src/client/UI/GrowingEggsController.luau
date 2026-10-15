@@ -249,7 +249,13 @@ local function BuildUI(mainFrames: Instance)
 	growingEggTemplate = listLayout:WaitForChild("GrowingEggTemplate") :: Frame
 	readyEggTemplate = listLayout:WaitForChild("ReadytoHatchEggTemplate") :: Frame
 
+	-- The raised header keeps its contents inside Main; the flat one held them
+	-- directly.
 	local header = growingEggsFrame:WaitForChild("Header")
+	while not (header:FindFirstChild("Main") or header:FindFirstChild("GrowAllEggs")) do
+		header.ChildAdded:Wait()
+	end
+	header = header:FindFirstChild("Main") or header
 	local growAllFrame = header:FindFirstChild("GrowAllEggs")
 	local growAllButton = growAllFrame and growAllFrame:FindFirstChildOfClass("TextButton")
 	if growAllButton then

@@ -84,22 +84,34 @@ local function updateTimer()
 	timerLabel.Text = `Next reward in {formatCountdown(secondsUntilClaim())}`
 end
 
+-- The raised button carries both looks (ReadyColor / NotReadyColor on Main and
+-- a matching shade under it), exactly one of each on; the flat one is recoloured.
+local function styleClaim(claim: Frame, text: string, ready: boolean, flatColor: Color3)
+	local button = claim:FindFirstChild("ClaimButton")
+	local main = button and button:FindFirstChild("Main")
+	if main then
+		main.TextLabel.Text = text
+		main.ReadyColor.Enabled = ready
+		main.NotReadyColor.Enabled = not ready
+		button.ReadyShade.Visible = ready
+		button.NotReadyShade.Visible = not ready
+	else
+		claim.TextLabel.Text = text
+		claim.BackgroundColor3 = flatColor
+	end
+end
+
 local function applyStatus()
 	for day, card in cards do
 		local claim = card.Claim
-		local label = claim.TextLabel
 		if not lastStatus then
-			label.Text = "..."
-			claim.BackgroundColor3 = LOCKED_COLOR
+			styleClaim(claim, "...", false, LOCKED_COLOR)
 		elseif day <= lastStatus.ClaimedCount then
-			label.Text = "CLAIMED"
-			claim.BackgroundColor3 = CLAIMED_COLOR
+			styleClaim(claim, "CLAIMED", false, CLAIMED_COLOR)
 		elseif day == lastStatus.Day then
-			label.Text = "CLAIM"
-			claim.BackgroundColor3 = CLAIM_COLOR
+			styleClaim(claim, "CLAIM", true, CLAIM_COLOR)
 		else
-			label.Text = "LOCKED"
-			claim.BackgroundColor3 = LOCKED_COLOR
+			styleClaim(claim, "LOCKED", false, LOCKED_COLOR)
 		end
 	end
 
@@ -291,9 +303,18 @@ end
 
 function DailyRewardsController.Start(Controllers)
 	frame = UIRef.Await({ "Main", "Frames", "DailyRewards" })
+	-- The raised header keeps Timer and X inside its Main; the flat one held them
+	-- directly. Whichever arrives first says which this is.
 	local header = frame:WaitForChild("Header")
-	timerLabel = header:WaitForChild("Timer")
-	local closeButton = header:WaitForChild("X")
+	local headerContent = header
+	while not (header:FindFirstChild("Main") or header:FindFirstChild("Timer")) do
+		header.ChildAdded:Wait()
+	end
+	if header:FindFirstChild("Main") then
+		headerContent = header.Main
+	end
+	timerLabel = headerContent:WaitForChild("Timer")
+	local closeButton = headerContent:WaitForChild("X")
 
 	icon = TopBarPlusIcon.new()
 		:setName("DailyRewards")

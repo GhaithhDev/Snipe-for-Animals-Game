@@ -2,12 +2,16 @@
 	SpeedBoostService
 
 	Sells a temporary 2x speed boost in tiers defined by
-	src/shared/Configs/SpeedBoostConfig.luau (Shop's "x2 Speed" section).
-	Tracked as a wall-clock expiry timestamp (DataManager "SpeedBoostExpiresAt"),
-	not a session timer, so it survives disconnects - purchases stack
-	additively on top of whatever time is already left, never discarding paid
-	time. TreadmillService.TickSpeedGain reads GetMultiplierForPlayer server-side
-	to apply the 2x; the replicated SpeedBoostRemainingSeconds drives the
+	src/shared/Configs/SpeedBoostConfig.luau (Shop's "x2 Speed" section), and
+	pays the "SpeedBoost" reward type (free gifts) at any multiplier.
+	Tracked as wall-clock expiry timestamps, not a session timer, so it
+	survives disconnects - grants stack additively on top of whatever time is
+	already left, never discarding paid time. Each multiplier keeps its own
+	stamp (x2 in "SpeedBoostExpiresAt", higher ones in the
+	"SpeedBoostTierExpiresAt" table) and only the highest one still running
+	applies, so a free x3 runs on top of a paid x2 without eating into it.
+	TreadmillService.TickSpeedGain reads GetMultiplierForPlayer server-side;
+	the replicated SpeedBoostRemainingSeconds / SpeedBoostMultiplier drive the
 	ActiveBoosts widget client-side.
 ]]
 
@@ -23,11 +27,17 @@ local DataManager = require(ServerScriptService.Server.Data.Manager)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 
 local SYNC_INTERVAL = 1 -- seconds between remaining-time syncs to clients
-local MULTIPLIER = 2 -- the Shop sells this as "x2 Speed"
+local DEFAULT_MULTIPLIER = 2 -- the Shop sells this as "x2 Speed"
+
+local EXPIRES_AT_KEY = "SpeedBoostExpiresAt"
+local TIER_EXPIRES_AT_KEY = "SpeedBoostTierExpiresAt"
+local REMAINING_KEY = "SpeedBoostRemainingSeconds"
+local MULTIPLIER_KEY = "SpeedBoostMultiplier"
 
 local SpeedBoostService = {}
 
 local lastSyncedRemaining: { [Player]: number } = {}
+local lastSyncedMultiplier: { [Player]: number } = {}
 
 -- DevProducts.SpeedBoost is a plain array, positionally matched to
 -- SpeedBoostConfig (index 1 <-> SpeedBoostConfig[1], etc.) rather than keyed by
@@ -41,19 +51,54 @@ local function findConfigIndexForDuration(durationMinutes: number): number?
 	return nil
 end
 
+-- The highest multiplier still running and the seconds it has left.
+local function getActive(player: Player): (number, number)
+	local now = os.time()
+	local best, remaining = 1, 0
+	local x2ExpiresAt = DataManager.Get(player, EXPIRES_AT_KEY) or 0
+	if x2ExpiresAt > now then
+		best, remaining = DEFAULT_MULTIPLIER, x2ExpiresAt - now
+	end
+	for multiplierKey, expiresAt in DataManager.Get(player, TIER_EXPIRES_AT_KEY) or {} do
+		local multiplier = tonumber(multiplierKey) or 1
+		if expiresAt > now and multiplier > best then
+			best, remaining = multiplier, expiresAt - now
+		end
+	end
+	return best, remaining
+end
+
 function SpeedBoostService.HasActiveBoost(player: Player): boolean
-	local expiresAt = DataManager.Get(player, "SpeedBoostExpiresAt") or 0
-	return os.time() < expiresAt
+	return (getActive(player)) > 1
 end
 
 function SpeedBoostService.GetMultiplierForPlayer(player: Player): number
-	return SpeedBoostService.HasActiveBoost(player) and MULTIPLIER or 1
+	return (getActive(player))
+end
+
+-- Silent, like MoneyBoostService.Grant: the purchase path below and
+-- RewardsService.Grant each send their own toast.
+function SpeedBoostService.Grant(player: Player, durationMinutes: number, multiplier: number?)
+	multiplier = multiplier or DEFAULT_MULTIPLIER
+	if type(durationMinutes) ~= "number" or durationMinutes <= 0 or type(multiplier) ~= "number" or multiplier <= 1 then
+		warn(`SpeedBoostService: refusing a {tostring(durationMinutes)}-minute x{tostring(multiplier)} grant for {player.Name}`)
+		return
+	end
+
+	local now = os.time()
+	if multiplier == DEFAULT_MULTIPLIER then
+		local currentExpiresAt = DataManager.Get(player, EXPIRES_AT_KEY) or 0
+		DataManager.Set(player, EXPIRES_AT_KEY, math.max(currentExpiresAt, now) + durationMinutes * 60)
+	else
+		local tiers = table.clone(DataManager.Get(player, TIER_EXPIRES_AT_KEY) or {})
+		local key = tostring(multiplier)
+		tiers[key] = math.max(tiers[key] or 0, now) + durationMinutes * 60
+		DataManager.Set(player, TIER_EXPIRES_AT_KEY, tiers)
+	end
 end
 
 local function onSpeedBoostPurchased(player: Player, durationMinutes: number)
-	local currentExpiresAt = DataManager.Get(player, "SpeedBoostExpiresAt") or 0
-	local newExpiresAt = math.max(currentExpiresAt, os.time()) + durationMinutes * 60
-	DataManager.Set(player, "SpeedBoostExpiresAt", newExpiresAt)
+	SpeedBoostService.Grant(player, durationMinutes)
 	Notify.Send(player, "success", `2x Speed boost +{durationMinutes} minutes!`)
 end
 
@@ -92,11 +137,18 @@ function SpeedBoostService.Start()
 		while true do
 			task.wait(SYNC_INTERVAL)
 			for _, player in Players:GetPlayers() do
-				local expiresAt = DataManager.Get(player, "SpeedBoostExpiresAt") or 0
-				local remaining = math.max(0, math.floor(expiresAt - os.time()))
+				if not DataManager.GetData(player) then
+					continue
+				end
+				local multiplier, remaining = getActive(player)
+				remaining = math.floor(remaining)
 				if lastSyncedRemaining[player] ~= remaining then
 					lastSyncedRemaining[player] = remaining
-					DataManager.SyncToClient(player, "SpeedBoostRemainingSeconds", remaining)
+					DataManager.SyncToClient(player, REMAINING_KEY, remaining)
+				end
+				if lastSyncedMultiplier[player] ~= multiplier then
+					lastSyncedMultiplier[player] = multiplier
+					DataManager.SyncToClient(player, MULTIPLIER_KEY, multiplier)
 				end
 			end
 		end
@@ -104,6 +156,7 @@ function SpeedBoostService.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastSyncedRemaining[player] = nil
+		lastSyncedMultiplier[player] = nil
 	end)
 end
 

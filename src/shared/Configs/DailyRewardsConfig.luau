@@ -27,20 +27,22 @@ local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 -- and handed to the client as plain Egg / Pet rewards, so a card shows the
 -- exact creature the claim will pay. The Cash and Speed kinds stay scaled and
 -- are resolved client-side every time PlayerProgress moves.
--- MoneyBoost is the odd one out: it pays no stat at all, it starts a timed
--- multiplier on passive pet income (MoneyBoostService). Resolve leaves it alone
--- since its worth is a duration, not an amount.
+-- MoneyBoost and SpeedBoost pay no stat at all, they start a timed multiplier
+-- on passive pet income (MoneyBoostService) or treadmill Speed
+-- (SpeedBoostService). FreezeGuards banks free uses of the FreezeGuards dev
+-- product (FreezeGuardsService). Resolve leaves all three alone since none of
+-- them is worth an amount that scales with progress.
 export type DailyReward = {
-	Type: "Cash" | "Speed" | "Egg" | "Pet" | "CashMinutes" | "SpeedMinutes" | "AreaEgg" | "AreaPet" | "MoneyBoost",
-	Amount: number?, -- Cash / Speed; the minimum for CashMinutes / SpeedMinutes
+	Type: "Cash" | "Speed" | "Egg" | "Pet" | "CashMinutes" | "SpeedMinutes" | "AreaEgg" | "AreaPet" | "MoneyBoost" | "SpeedBoost" | "FreezeGuards",
+	Amount: number?, -- Cash / Speed / FreezeGuards; the minimum for CashMinutes / SpeedMinutes
 	Minutes: number?, -- CashMinutes / SpeedMinutes
-	DurationMinutes: number?, -- MoneyBoost; how long the multiplier runs
-	Multiplier: number?, -- MoneyBoost; label only - MoneyBoostService owns the real factor
+	DurationMinutes: number?, -- MoneyBoost / SpeedBoost; how long the multiplier runs
+	Multiplier: number?, -- MoneyBoost / SpeedBoost; nil = x2
 	RareOdds: number?, -- AreaEgg / AreaPet; nil = normal odds
 	Area: string?, -- AreaEgg / AreaPet, filled in by Resolve
 	Name: string?, -- Egg: key of EggsConfig.Eggs, Pet: key of AnimalsConfig.Pets
 	Scale: number?, -- Egg / Pet; nil rolls one via EggsConfig.RollGlobalScalePercent
-	Image: string?, -- Cash / Speed kinds; the egg and pet kinds use their config Image
+	Image: string?, -- every kind but Egg / Pet, which use their config Image
 }
 
 local DailyRewardsConfig = {}
@@ -100,6 +102,11 @@ function DailyRewardsConfig.GetDisplay(reward: DailyReward): (string, string)
 		return reward.Image or "", `{reward.Minutes} min of Speed`
 	elseif reward.Type == "MoneyBoost" then
 		return reward.Image or "", `x{reward.Multiplier or 2} Money for {reward.DurationMinutes or 0} min`
+	elseif reward.Type == "SpeedBoost" then
+		return reward.Image or "", `x{reward.Multiplier or 2} Speed for {reward.DurationMinutes or 0} min`
+	elseif reward.Type == "FreezeGuards" then
+		local amount = reward.Amount or 1
+		return reward.Image or "", if amount == 1 then "Free Freeze Guards" else `{amount} Free Freeze Guards`
 	elseif reward.Type == "Egg" then
 		local egg = reward.Name and EggsConfig.Eggs[reward.Name]
 		return (egg and egg.Image) or reward.Image or "", reward.Name or "Egg"

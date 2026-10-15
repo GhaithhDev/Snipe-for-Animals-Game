@@ -24,6 +24,12 @@ local SUFFIX_MAP = {
 	Oc = 1e27,
 }
 
+-- ParseNumber accepts "10k" as readily as "10K".
+local SUFFIX_MAP_LOWER = {}
+for suffix, multiplier in SUFFIX_MAP do
+	SUFFIX_MAP_LOWER[suffix:lower()] = multiplier
+end
+
 function NumberFormat.Format(value: number): string
 	if value < 1000 then
 		return tostring(math.floor(value))
@@ -85,7 +91,7 @@ function NumberFormat.ParseNumber(value: number | string | nil): number
 	if not result then return 0 end
 
 	if suffix and suffix ~= "" then
-		local multiplier = SUFFIX_MAP[suffix:lower()]
+		local multiplier = SUFFIX_MAP_LOWER[suffix:lower()]
 		if not multiplier then return 0 end
 		result = result * multiplier
 	end

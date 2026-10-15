@@ -354,7 +354,8 @@ local function wireToggle(frame: Frame, icon: GuiButton, skipHover: boolean?)
 		return
 	end
 
-	if not skipHover then
+	-- HoverButtonController already scales a tagged button, on the same UIScale.
+	if not skipHover and not icon:HasTag("HoverButton") then
 		wireHover(icon)
 	end
 	wireToggleSignal(frame, icon.Activated)

@@ -45,6 +45,20 @@ local function tween(obj: Instance, time: number, props: {[string]: any})
 	return t
 end
 
+-- Children of an optional "Hovered" folder inside the button show only while
+-- it's hovered.
+local function setHoveredVisible(ui: GuiObject, visible: boolean)
+	local hovered = ui:FindFirstChild("Hovered")
+	if not hovered or not hovered:IsA("Folder") then
+		return
+	end
+	for _, child in hovered:GetChildren() do
+		if child:IsA("GuiObject") then
+			child.Visible = visible
+		end
+	end
+end
+
 --// Setup one button
 local function setup(ui: GuiObject)
 	if active[ui] then
@@ -53,6 +67,7 @@ local function setup(ui: GuiObject)
 	active[ui] = true
 
 	local scale = getOrCreateScale(ui)
+	setHoveredVisible(ui, false)
 
 	local originalTransparency = nil
 	if ui:IsA("GuiObject") then
@@ -63,6 +78,7 @@ local function setup(ui: GuiObject)
 	ui.MouseEnter:Connect(function()
 		
 		SoundController.PlayLocalSound(SoundService.SFX.Hover)
+		setHoveredVisible(ui, true)
 		if scale then
 			tween(scale, HOVER_TIME, {
 				Scale = HOVER_SCALE
@@ -77,8 +93,8 @@ local function setup(ui: GuiObject)
 		end
 	end)
 
-	-- Hover leave
-	ui.MouseLeave:Connect(function()
+	local function unhover()
+		setHoveredVisible(ui, false)
 		if scale then
 			tween(scale, NORMAL_TIME, {
 				Scale = 1
@@ -90,7 +106,20 @@ local function setup(ui: GuiObject)
 				BackgroundTransparency = originalTransparency
 			})
 		end
-	end)
+	end
+
+	ui.MouseLeave:Connect(unhover)
+
+	-- MouseLeave never fires when the ScreenGui is disabled under the cursor
+	-- (HUDSlideController does this after clicking a HUD button opens a panel)
+	local screenGui = ui:FindFirstAncestorWhichIsA("LayerCollector")
+	if screenGui then
+		screenGui:GetPropertyChangedSignal("Enabled"):Connect(function()
+			if not screenGui.Enabled then
+				unhover()
+			end
+		end)
+	end
 end
 
 --// Public Start (called by loader)

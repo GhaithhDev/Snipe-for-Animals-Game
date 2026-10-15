@@ -88,6 +88,13 @@ return {
 		RequestUpgrade = { Name = "RequestBaseUpgrade", Type = "Event" }, -- Client to server
 	},
 
+	FreeGifts = {
+		GetStatus = { Name = "FreeGiftsGetStatus", Type = "Function" },
+		-- Function (tierIndex) -> { Entry, Reward, Label }?, nil when refused, so
+		-- the panel can play the spin strip onto the entry the server picked.
+		Spin = { Name = "FreeGiftsSpin", Type = "Function" },
+	},
+
 	Rebirth = {
 		-- Function () -> boolean, so the panel's button can wait out the answer
 		-- instead of letting a double-click send two requests.

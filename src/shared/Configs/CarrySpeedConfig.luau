@@ -27,6 +27,9 @@ CarrySpeedConfig.MODIFIER_PER_AREA = {
 	LavaLands = 1,
 	OceanDepths = 1,
 	AncientLands = 1,
+	CosmicLands = 1,
+	CherryBlossom = 1,
+	["Enchanted Mushroom Forest"] = 1,
 }
 
 CarrySpeedConfig.DEFAULT_MODIFIER = 1

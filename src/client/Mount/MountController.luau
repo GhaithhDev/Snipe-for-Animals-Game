@@ -33,6 +33,7 @@ local characterTrove = Trove.new()
 local heldAnimalTool: Tool? = nil
 local rideButtonFrame: GuiObject? = nil
 local rideButtonLabel: TextLabel? = nil
+local rideButton: GuiButton? = nil
 
 -- With StreamingEnabled, DescendantAdded fires again for the same pet each
 -- time it streams back in.
@@ -68,6 +69,14 @@ local function RefreshRideButton()
 	end
 	local mounted = MountController.IsMounted()
 	rideButtonFrame.Visible = mounted or heldAnimalTool ~= nil
+	-- Raised button: green Ride is its Ready look, red Dismount its NotReady one.
+	local main = rideButton and rideButton:FindFirstChild("Main")
+	if main then
+		main.ReadyColor.Enabled = not mounted
+		main.NotReadyColor.Enabled = mounted
+		rideButton.ReadyShade.Visible = not mounted
+		rideButton.NotReadyShade.Visible = mounted
+	end
 	if rideButtonLabel then
 		rideButtonLabel.Text = if mounted then MountConfig.DISMOUNT_TEXT else MountConfig.RIDE_TEXT
 	end
@@ -167,7 +176,9 @@ function MountController.Start()
 	UIRef.OnReady({ "HUD", "RideButton" }, function(frame)
 		rideButtonFrame = frame :: GuiObject
 		local button = frame:FindFirstChildWhichIsA("GuiButton", true)
-		rideButtonLabel = button and button:FindFirstChildWhichIsA("TextLabel") or nil
+		rideButton = button
+		-- Recursive: the raised button keeps its label inside Main.
+		rideButtonLabel = button and button:FindFirstChildWhichIsA("TextLabel", true) or nil
 		if button then
 			(button :: GuiButton).Activated:Connect(ToggleRide)
 		end

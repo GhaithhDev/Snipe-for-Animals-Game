@@ -35,9 +35,11 @@ FuseConfig.REVEAL_GRANT_LAG = 0.25
 FuseConfig.REVEAL_ROLL_TICK = 0.06
 FuseConfig.REVEAL_CAMERA_TWEEN_TIME = 0.5
 
--- Stage sits above the station's floor; the camera keeps the direction it was
--- already facing and backs off this far from it.
+-- Stage sits above the station's floor, out in front of the machine towards the
+-- player; the camera backs off this far from it, looking at the machine.
 FuseConfig.REVEAL_STAGE_HEIGHT = 5
+-- From the station's centre. Has to clear the machine plus the orbit radius.
+FuseConfig.REVEAL_STAGE_DISTANCE = 20
 FuseConfig.REVEAL_CAMERA_DISTANCE = 16
 FuseConfig.REVEAL_CAMERA_HEIGHT = 3
 

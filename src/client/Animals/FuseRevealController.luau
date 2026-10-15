@@ -7,9 +7,9 @@
 	Once the roll and weight have been shown the egg arcs into the camera,
 	landing as FuseService hands over its Tool.
 
-	The station is the stage because it's open ground by design, wherever the
-	player happens to be facing. The player stands in the middle of it, so their
-	own character is hidden for the reveal.
+	The stage is out in front of the fuse machine, on the side the player is
+	standing, with the camera looking back at the machine. The player stands
+	where the reveal plays out, so their own character is hidden for it.
 
 	Every model here is a local clone, so nobody else sees the reveal and none
 	of it is real game state.
@@ -201,13 +201,25 @@ local function PlayScene(folder: Folder, petNames: { string }, result: FuseResul
 
 	local openFrames = Workspace:FindFirstChild("Functional") and Workspace.Functional:FindFirstChild("OpenFrames")
 	local zone = openFrames and openFrames:FindFirstChild(FuseConfig.STATION_NAME)
-	local floor = if zone and zone:IsA("BasePart")
-		then zone.Position - Vector3.new(0, zone.Size.Y / 2, 0)
-		else rootPart.Position - Vector3.new(0, 3, 0)
-	local center = floor + Vector3.new(0, FuseConfig.REVEAL_STAGE_HEIGHT, 0)
 
 	local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
 	local forward = if look.Magnitude > 0.01 then look.Unit else rootPart.CFrame.LookVector
+
+	local center
+	if zone and zone:IsA("BasePart") then
+		-- The machine sits on the station, so the stage goes out in front of it on
+		-- whichever side the player is standing, and the camera looks back at the
+		-- machine so it frames the reveal.
+		local toPlayer = (rootPart.Position - zone.Position) * Vector3.new(1, 0, 1)
+		local outward = if toPlayer.Magnitude > 0.5 then toPlayer.Unit else -forward
+		forward = -outward
+		center = zone.Position
+			- Vector3.new(0, zone.Size.Y / 2, 0)
+			+ outward * FuseConfig.REVEAL_STAGE_DISTANCE
+			+ Vector3.new(0, FuseConfig.REVEAL_STAGE_HEIGHT, 0)
+	else
+		center = rootPart.Position + Vector3.new(0, FuseConfig.REVEAL_STAGE_HEIGHT - 3, 0)
+	end
 
 	camera.CameraType = Enum.CameraType.Scriptable
 	local cameraPosition = center

@@ -9,13 +9,13 @@
 	Manager.SyncToClient never replicates those). Clicking a card mirrors it
 	into AnimalStatAndRewards' matching rarity panel and shows that animal's
 	own Cash/Speed reward (IndexConfig.GetAnimalReward), claimable once it's
-	discovered; Header.ClaimAll takes every unclaimed reward across all biomes
-	in one press. Completing the whole biome is what unlocks its bat.
+	discovered; PetsPanel.ClaimAll takes every unclaimed reward across all
+	biomes in one press. Completing the whole biome is what unlocks its bat.
 
 	Since the discovered/claimed tables never replicate, IndexService pushes a
 	PlayerData.UnclaimedIndexRewards count instead - that's what drives the
-	LeftIcons Index badge while the panel is closed, whether Header.ClaimAll is
-	shown at all, and what tells this to re-pull status if a hatch or claim
+	LeftIcons Index badge while the panel is closed, whether PetsPanel.ClaimAll
+	looks ready, and what tells this to re-pull status if a hatch or claim
 	lands while it's open.
 
 	Opening/closing the panel itself (ToggleButton/CloseButton) is already
@@ -55,7 +55,7 @@ local rewardFrame: Frame
 local speedRewardLabel: TextLabel
 local moneyRewardLabel: TextLabel
 local claimButton: TextButton
-local claimAllFrame: Frame
+local claimLabel: TextLabel
 local claimAllButton: TextButton
 local noticeImage: ImageLabel
 local unclaimedValue: NumberValue
@@ -102,8 +102,8 @@ local function RefreshReward(animalName: string)
 	local discovered = status.Discovered[animalName] == true
 	local claimed = status.Claimed[animalName] == true
 
-	if claimButton then
-		claimButton.Text = if claimed then "Claimed!" elseif discovered then "Claim!" else "Locked"
+	if claimLabel then
+		claimLabel.Text = if claimed then "Claimed!" elseif discovered then "Claim!" else "Locked"
 	end
 end
 
@@ -288,10 +288,11 @@ local function OnClaimPressed()
 	end
 end
 
--- The server owns the "which ones" decision and sends the success / nothing-
--- to-claim toast itself, so this only has to re-pull status once it's done.
+-- The server owns the "which ones" decision and sends the success toast
+-- itself, so this only has to re-pull status once it's done. Nothing to claim
+-- means the button is already showing it isn't ready, so a press does nothing.
 local function OnClaimAllPressed()
-	if claimingAll then
+	if claimingAll or not unclaimedValue or unclaimedValue.Value <= 0 then
 		return
 	end
 	claimingAll = true
@@ -304,20 +305,28 @@ local function OnClaimAllPressed()
 	end
 end
 
+-- The button carries both looks - a ReadyColor / NotReadyColor gradient on
+-- Main and a matching shade under it - and exactly one of each is on.
+local function SetClaimAllReady(ready: boolean)
+	local main = claimAllButton.Main
+	main.ReadyColor.Enabled = ready
+	main.NotReadyColor.Enabled = not ready
+	claimAllButton.ReadyShade.Visible = ready
+	claimAllButton.NotReadyShade.Visible = not ready
+end
+
 -- Badge follows the server's pushed count so it's right while the panel is
 -- closed; if the panel is open when the count moves (a hatch, a claim), the
 -- cards and claim button are re-pulled too, since Visible won't fire again.
--- Claim All rides the same count: with nothing to take it would only ever earn
--- a "No rewards to claim!" toast, so it isn't shown at all.
+-- Claim All rides the same count, looking ready only while there's something
+-- to take.
 local function OnUnclaimedChanged()
 	local hasUnclaimed = unclaimedValue.Value > 0
 
 	if noticeImage then
 		noticeImage.Visible = hasUnclaimed
 	end
-	if claimAllFrame then
-		claimAllFrame.Visible = hasUnclaimed
-	end
+	SetClaimAllReady(hasUnclaimed)
 	if animalIndexFrame.Visible then
 		RefreshStatus()
 		RefreshCurrentBiome()
@@ -345,14 +354,10 @@ local function BuildUI()
 	local mainFrames = UIRef.Await({ "Main", "Frames" })
 	animalIndexFrame = mainFrames:WaitForChild("AnimalIndex") :: Frame
 
-	-- Held as the frame rather than just the button because hiding it has to take
-	-- the green background and stroke with it. It's absolutely positioned, not
-	-- under a layout, so hiding it reflows nothing else in the header.
-	claimAllFrame = animalIndexFrame:WaitForChild("Header"):WaitForChild("ClaimAll") :: Frame
-	claimAllButton = claimAllFrame:WaitForChild("TextButton") :: TextButton
+	claimAllButton = animalIndexFrame:WaitForChild("PetsPanel"):WaitForChild("ClaimAll"):WaitForChild("TextButton") :: TextButton
 	claimAllButton.Activated:Connect(OnClaimAllPressed)
 
-	noticeImage = UIRef.Await({ "HUD", "LeftIcons", "LeftIconsFrame", "Index", "Notice" }) :: ImageLabel
+	noticeImage = UIRef.Await({ "HUD", "LeftIcons", "Index", "Main", "Notice" }) :: ImageLabel
 
 	biomesList = animalIndexFrame:WaitForChild("Biomes"):WaitForChild("BiomesList"):WaitForChild("ScrollingFrame") :: ScrollingFrame
 	content = animalIndexFrame:WaitForChild("Content") :: ScrollingFrame
@@ -381,6 +386,7 @@ local function BuildUI()
 
 	local claimRewardsFrame = rewardFrame:WaitForChild("ClaimRewards")
 	claimButton = claimRewardsFrame:WaitForChild("TextButton") :: TextButton
+	claimLabel = claimButton:WaitForChild("Main"):WaitForChild("TextLabel") :: TextLabel
 	claimButton.Activated:Connect(OnClaimPressed)
 
 	tabProgressFrame = animalIndexFrame:WaitForChild("TabProgressFrame") :: Frame
@@ -389,7 +395,7 @@ local function BuildUI()
 
 	equipBatFrame = animalIndexFrame:WaitForChild("EquipBat") :: Frame
 	equipBatButton = equipBatFrame:WaitForChild("TextButton") :: TextButton
-	equipBatLabel = equipBatButton:WaitForChild("TextLabel") :: TextLabel
+	equipBatLabel = equipBatButton:WaitForChild("Main"):WaitForChild("TextLabel") :: TextLabel
 	equipBatButton.Activated:Connect(OnEquipBatPressed)
 
 	-- The server is the only writer, so the label follows PlayerData rather than
