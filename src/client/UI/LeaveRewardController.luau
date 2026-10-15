@@ -156,6 +156,11 @@ end
 -- with the X is PopupController's, not ours - we would never hear about it.
 local function setModal(active: boolean)
 	if backdrop then
+		-- The two are siblings, so the backdrop has to stay under the popup or it
+		-- swallows the X and CLAIM too and nothing on screen can be pressed.
+		if frame then
+			backdrop.ZIndex = math.min(backdrop.ZIndex, frame.ZIndex - 1)
+		end
 		backdrop.Visible = active
 	end
 	if mainGui then
