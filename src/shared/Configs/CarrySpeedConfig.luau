@@ -30,6 +30,7 @@ CarrySpeedConfig.MODIFIER_PER_AREA = {
 	CosmicLands = 1,
 	CherryBlossom = 1,
 	["Enchanted Mushroom Forest"] = 1,
+	["Stormpeak Highlands"] = 1,
 }
 
 CarrySpeedConfig.DEFAULT_MODIFIER = 1

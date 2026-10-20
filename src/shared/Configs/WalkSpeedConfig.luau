@@ -13,6 +13,7 @@ WalkSpeedConfig.WALKSPEED_FROM_SPEED = {
 	[225] = 1_000_000_000,
 	[300] = 5_000_000_000,
 	[400] = 20_000_000_000,
+	[500] = 50_000_000_000,
 }
 
 local sortedBreakpoints = {}

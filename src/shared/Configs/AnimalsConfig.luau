@@ -360,6 +360,38 @@ AnimalsConfig.Pets = {
 		HatchesFrom = "Mushroom Golem Egg",
 		Image = "rbxassetid://115834256925878",
 	},
+
+	--Stormpeak Highlands
+	["Storm Eagle"] = {
+		MoneyPerSecond = 150_000,
+		HatchesFrom = "Storm Eagle Egg",
+		Image = "rbxassetid://78946495152929",
+	},
+	["Thunder Deer"] = {
+		MoneyPerSecond = 185_000,
+		HatchesFrom = "Thunder Deer Egg",
+		Image = "rbxassetid://134314426695534",
+	},
+	["Lightining Lizard"] = {
+		MoneyPerSecond = 220_000,
+		HatchesFrom = "Lightining Lizard Egg",
+		Image = "rbxassetid://84594785891966",
+	},
+	["Thunder Bear"] = {
+		MoneyPerSecond = 270_000,
+		HatchesFrom = "Thunder Bear Egg",
+		Image = "rbxassetid://118803615806822",
+	},
+	["Cloud Lynx"] = {
+		MoneyPerSecond = 380_000,
+		HatchesFrom = "Cloud Lynx Egg",
+		Image = "rbxassetid://91138023737514",
+	},
+	["Storm Griffin"] = {
+		MoneyPerSecond = 750_000,
+		HatchesFrom = "Storm Griffin Egg",
+		Image = "rbxassetid://136588677789766",
+	},
 }
 
 -- Reverse lookup built once: which pet a given egg name hatches into.

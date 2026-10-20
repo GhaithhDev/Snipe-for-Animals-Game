@@ -137,6 +137,17 @@ return {
 	["Mushroom GolemSleep"] = "rbxassetid://91263396762194",
 	["Mushroom GolemWakeup"] = "rbxassetid://105760955293046",
 
+	--Stormpeak Highlands
+	["Storm EagleWalk"] = "rbxassetid://88311499496956",
+	["Thunder DeerWalk"] = "rbxassetid://83832986806757",
+	["Lightining LizardWalk"] = "rbxassetid://108710425808070",
+	["Thunder BearWalk"] = "rbxassetid://74590337774638",
+	["Cloud LynxWalk"] = "rbxassetid://73056357642567",
+	["Storm GriffinWalk"] = "rbxassetid://117915435210016",
+	["Storm GriffinRun"] = "rbxassetid://72429748509615",
+	["Storm GriffinSleep"] = "rbxassetid://97225805861191",
+	["Storm GriffinWakeup"] = "rbxassetid://81814448936663",
+
 	--Other animations
 	PlayerTreadmillRun = "rbxassetid://913376220",
 	Carry = "rbxassetid://140504368597624",
