@@ -2,16 +2,11 @@ return {
 	Notifications = {
 		Notify = { Name = "Notify", Type = "Event" },
 		Confetti = { Name = "Conffeti", Type = "Event"},
-		SecretEggSpawned = { Name = "SecretEggSpawned", Type = "Event" }, -- Server to all clients (eggName, areaName) - Secret or Eternal egg
+		ClaimShowcase = { Name = "ClaimShowcase", Type = "Event" }, -- Server to client (kind: ClaimShowcaseConfig.Kinds, value: amount or animal name)
 	},
 
 	Monetization = {
 		ShowPurchaseLoading = { Name = "ShowPurchaseLoading", Type = "Event" },
-		-- Server to one client (packIndex, amount): a guard caught them, so show
-		-- the Speed pack offer as HUD.PurchaseSpeedPopup instead of a Robux
-		-- dialog mid-chase. Tapping it fires Shop.RequestPackPurchase like any
-		-- Shop tile, so nothing here fulfils a purchase.
-		ShowSpeedOffer = { Name = "ShowSpeedOffer", Type = "Event" },
 	},
 
 	GroupRewards = {
@@ -30,6 +25,7 @@ return {
 
 	UIEffects = {
 		FlashScreen = { Name = "FlashScreen", Type = "Event" }, -- Server to client (mode: "White" | "Green" | "Red", overrideFadeTime: number?)
+		CircleTransition = { Name = "CircleTransition", Type = "Event" }, -- Server to client (duration: number, hold: number)
 	},
 
 	Sounds = {
@@ -47,17 +43,8 @@ return {
 		RequestRobuxPurchase = { Name = "RequestRobuxPurchase", Type = "Event" },
 		EquipItem = { Name = "EquipItem", Type = "Function" },
 
-		SellHoldingTool = { Name = "SellHoldingTool", Type = "Event"  },
-		SellAll = {Name = "SellAll", Type = "Event"}
-	},
-
-	Eggs = {
-		CarryEgg = { Name = "CarryEgg", Type = "Event" }, -- Client to server
-		DropEgg = { Name = "DropEgg", Type = "Event" }, -- Client to server
-		PlaceEgg = { Name = "PlaceEgg", Type = "Event" }, -- Client to server
-		HatchEgg = { Name = "HatchEgg", Type = "Event" }, -- Client to server (eggId)
-		RequestSkipEggGrowth = { Name = "RequestSkipEggGrowth", Type = "Event" }, -- Client to server (eggId) - prompts the GrowOneEgg dev product
-		RequestGrowAllEggs = { Name = "RequestGrowAllEggs", Type = "Event" }, -- Client to server - prompts the GrowAllEggs dev product
+		-- A Function so the panel only plays the sell sound for a sale that went through.
+		SellSelected = { Name = "SellSelected", Type = "Function" }, -- (itemIds: {string}) -> boolean
 	},
 
 	Animals = {
@@ -69,7 +56,7 @@ return {
 	},
 
 	Fuse = {
-		-- Function ({ animalId }) -> { EggName, WeightKg, Roll }?, nil when the
+		-- Function ({ animalId }) -> { AnimalName, WeightKg, Roll }?, nil when the
 		-- server refused (and toasted why), so the panel can play the reveal.
 		FusePets = { Name = "FusePets", Type = "Function" },
 	},
@@ -79,13 +66,41 @@ return {
 		Dismount = { Name = "DismountAnimal", Type = "Event" }, -- Client to server
 	},
 
-	Treadmill = {
-		RequestUpgrade = { Name = "RequestTreadmillUpgrade", Type = "Event" }, -- Client to server
-		RequestX2Boost = { Name = "RequestTreadmillX2Boost", Type = "Event" }, -- Client to server; answered via PlayerData.TreadmillX2Active
+	Training = {
+		RequestUpgrade = { Name = "RequestTrainingUpgrade", Type = "Event" }, -- Client to server
+		RequestX2Boost = { Name = "RequestTrainingX2Boost", Type = "Event" }, -- Client to server; answered via PlayerData.TrainingX2Active
+		RequestLeave = { Name = "RequestTrainingLeave", Type = "Event" }, -- Client to server; the Leave button, answered via PlayerData.OnTraining
 	},
 
 	Base = {
 		RequestUpgrade = { Name = "RequestBaseUpgrade", Type = "Event" }, -- Client to server
+	},
+
+	ShopGift = {
+		-- Client to server (giftId, targetUserId): buy a shop item for another
+		-- player in the server (ShopGiftConfig.Items).
+		Send = { Name = "ShopGiftSend", Type = "Event" },
+		-- Server to client (giftId, targetUserId): the gift went through, so the
+		-- picker closes.
+		Sent = { Name = "ShopGiftSent", Type = "Event" },
+	},
+
+	Offers = {
+		-- Client to server, no args: the daily deal's Buy button. The server
+		-- checks the offer and prompts its product.
+		BuyDailyDeal = { Name = "OffersBuyDailyDeal", Type = "Event" },
+	},
+
+	Affordability = {
+		-- Server to client (key, id): a Cash gain made something pricier affordable
+		-- (AffordabilityService -> NewItemPopupController).
+		NewAffordable = { Name = "NewAffordable", Type = "Event" },
+	},
+
+	MiniGames = {
+		StartFlappyRun = { Name = "StartFlappyRun", Type = "Event" }, -- Client to server, on a run's first flap
+		-- Function (pipes) -> { Reward, Best }?, nil when there was no run to finish.
+		FinishFlappyRun = { Name = "FinishFlappyRun", Type = "Function" },
 	},
 
 	FreeGifts = {
@@ -104,19 +119,15 @@ return {
 	Shop = {
 		RequestGamePassPurchase = { Name = "RequestGamePassPurchase", Type = "Event" },
 		-- Function (not Event) so the client can await the answer before
-		-- marking Treadmill tiles owned - same reasoning as Inventory's
+		-- marking Training tiles owned - same reasoning as Inventory's
 		-- GetInventoryStatus.
 		GetShopStatus = { Name = "GetShopStatus", Type = "Function" },
-		RequestSpeedBoost = { Name = "RequestSpeedBoost", Type = "Event" },
+		RequestRangeBoost = { Name = "RequestRangeBoost", Type = "Event" },
 		RequestServerBoost = { Name = "RequestServerBoost", Type = "Event" },
-		-- Client to server (packType "Money"|"Speed", index) - one remote for
+		-- Client to server (packType "Money"|"Range", index) - one remote for
 		-- both pack sections, the way RequestGamePassPurchase is generic over
 		-- GamePasses categories.
 		RequestPackPurchase = { Name = "RequestPackPurchase", Type = "Event" },
-		-- Client to server (no args) - prompts the FreezeGuards dev product. An
-		-- Event, not a Function: the server answers with the purchase prompt or
-		-- a Notify toast, and the freeze itself is visible to everyone anyway.
-		RequestFreezeGuards = { Name = "RequestFreezeGuards", Type = "Event" },
 	},
 
 	Admin = {
@@ -127,14 +138,9 @@ return {
 		RunCommand = { Name = "AdminRunCommand", Type = "Function" }, -- (command, args) -> ok, message
 		ResolveTarget = { Name = "AdminResolveTarget", Type = "Function" }, -- (name) -> resolution
 		GetStatus = { Name = "AdminGetStatus", Type = "Function" }, -- () -> isAdmin
+		-- Inspect / Server Info: (command, args) -> { Title, Lines } or nil, error
+		GetInfo = { Name = "AdminGetInfo", Type = "Function" },
 		AdminAnnouncement = { Name = "AdminAnnouncement", Type = "Event" },
-	},
-
-	Bats = {
-		-- Function (not Event) so the index panel can await the outcome before
-		-- relabelling its button - same reasoning as Inventory.EquipItem.
-		-- (batId, "" for the default bat) -> boolean
-		EquipBat = { Name = "EquipBat", Type = "Function" },
 	},
 
 	AnimalIndex = {
@@ -186,11 +192,47 @@ return {
 	},
 
 	OfflineEarnings = {
-		-- Function () -> { Cash, Seconds }?, nil when there's nothing to claim.
+		-- Function () -> { Cash, Seconds, Boosted }?, nil when there's nothing to
+		-- claim. Boosted: a saved boost will already multiply this claim.
 		GetStatus = { Name = "GetOfflineEarningsStatus", Type = "Function" },
 		-- Function () -> boolean success, so the popup can wait for the payout
 		-- before closing.
 		Claim = { Name = "ClaimOfflineEarnings", Type = "Function" },
+		-- Client to server (no args): buy the boosted claim (a Robux prompt).
+		Boost = { Name = "BoostOfflineEarnings", Type = "Event" },
+		-- Server to client (no args): the boosted claim was paid, close the popup.
+		Boosted = { Name = "OfflineEarningsBoosted", Type = "Event" },
+	},
+
+	Guns = {
+		-- Function (gunName) -> boolean: buy a gun not owned yet with Cash. It's
+		-- equipped on success. False when refused (owned, unknown, can't afford).
+		Buy = { Name = "BuyGun", Type = "Function" },
+		-- Function (gunName) -> boolean: switch to an owned gun.
+		Equip = { Name = "EquipGun", Type = "Function" },
+		-- Server to client ({ string }): the names of the guns owned, on join and
+		-- after every purchase. The one in hand is the EquippedGun attribute.
+		Owned = { Name = "OwnedGuns", Type = "Event" },
+	},
+
+	Hunt = {
+		-- Function () -> { HuntConfig.WildAnimal }: every wild animal this player
+		-- can shoot right now (empty until their data loads). Asked for, not
+		-- pushed, so a client that loads late can't miss it.
+		Roster = { Name = "HuntRoster", Type = "Function" },
+		-- Server to client (HuntConfig.WildAnimal): one more, after a kill.
+		Spawned = { Name = "HuntAnimalSpawned", Type = "Event" },
+		-- Function (animalId: string) -> HuntConfig.Result?: shoot that animal.
+		-- The server rolls everything (luck dice, size, the animal's income) and
+		-- saves the animal; nil when refused (off the line, out of range, mid-hunt).
+		Shoot = { Name = "HuntShoot", Type = "Function" },
+		-- Function () -> boolean: the reveal was dismissed - send the hunter home
+		-- holding what they won. Answers once they've been moved (true) or
+		-- couldn't be (false), so the client can open its transition on the base.
+		Finish = { Name = "HuntFinish", Type = "Function" },
+		-- Client to server (animalId: string): clicked an animal past their range,
+		-- so the server can offer a Range pack (PainPointOffersService).
+		TooFar = { Name = "HuntTooFar", Type = "Event" },
 	},
 
 	Gifting = {

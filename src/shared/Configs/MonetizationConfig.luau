@@ -10,7 +10,8 @@
 -- entry still at 0.
 return {
 	GamePasses = {
-		SpeedPass = {
+		-- Was the Speed pass tiers - rename them "Range" on the Creator Dashboard.
+		RangePass = {
 			Tier2 = 3712827501,
 			Tier4 = 3712827520,
 			Tier8 = 3712827542,
@@ -21,7 +22,8 @@ return {
 		-- Keys must stay in sync with BoostPassesConfig.
 		Boosts = {
 			Money2x = 3711171394,
-			HatchSpeed2x = 3711171430,
+			-- Was the 2x Speed pass - rename it "2x Range" on the Creator Dashboard.
+			Range2x = 3711171430,
 		},
 		
 		Trails = {
@@ -41,6 +43,8 @@ return {
 	},
 
 	DevProducts = {
+		-- The offline earnings popup's x5 claim (OfflineEarningsConfig.BOOST).
+		OfflineEarningsBoost = 3745009948,
 
 		ServerBoost = {
 			3712826906, --2x
@@ -50,7 +54,8 @@ return {
 			3712826998, --10x
 		},
 
-		SpeedBoost = {
+		-- Were the Speed boosts - rename them "Range Boost" on the Creator Dashboard.
+		RangeBoost = {
 			3712826652, -- 10 minutes
 			3712826674, -- 30 minutes
 			3712826690, -- 60 minutes
@@ -64,13 +69,40 @@ return {
 			3712826445,
 		},
 
-		SpeedPack = { 3711171220, 3711171252, 3711171274, 3711171298, 3711171324 },
+		-- Were the Speed packs - rename them "Range Pack" on the Creator Dashboard.
+		RangePack = { 3711171220, 3711171252, 3711171274, 3711171298, 3711171324 },
 
-		GrowAllEggs = 3710092607,
-		GrowOneEgg = 3710092651,
+		-- The Robux daily deal (OffersConfig, DailyDealService). Created through
+		-- Open Cloud on 2026-11-27, thumbnails from tools/product_thumbnails.py.
+		DailyDeal = 3736968630,
 
-		-- Freezes every egg guard server-wide for EggGuardsConfig.FREEZE_DURATION
-		-- (FreezeGuardsService). PLACEHOLDER - create in the Creator Dashboard.
-		FreezeGuards = 3715332837,
+		-- Gifting a shop item to another player (ShopGiftService), one product
+		-- per ShopGiftConfig.Items gift id. Created through Open Cloud on
+		-- 2026-11-27. A gift id left at 0 is free in Studio and hides its Gift
+		-- button live. The Range ones were the Speed gifts - rename them too.
+		Gifts = {
+			Money2x = 3736968878,
+			Range2x = 3736968900,
+			MoneyPack1 = 3736968922,
+			MoneyPack2 = 3736968944,
+			MoneyPack3 = 3736968968,
+			MoneyPack4 = 3736968989,
+			MoneyPack5 = 3736969013,
+			RangePack1 = 3736969031,
+			RangePack2 = 3736969046,
+			RangePack3 = 3736969065,
+			RangePack4 = 3736969092,
+			RangePack5 = 3736969114,
+		},
+	},
+
+	-- A one-off offer (the daily deal, the starter pack) refuses a second
+	-- prompt while one is still on its way (MonetizationService.
+	-- IsPurchasePending): while Roblox's prompt is open, at most PROMPT_TIMEOUT
+	-- seconds, and after a purchase until its receipt is paid, at most
+	-- RECEIPT_WAIT seconds. Without it a quick second press could charge twice.
+	PendingPurchase = {
+		PROMPT_TIMEOUT = 120,
+		RECEIPT_WAIT = 20,
 	},
 }

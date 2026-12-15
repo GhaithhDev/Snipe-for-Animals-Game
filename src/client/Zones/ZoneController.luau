@@ -11,9 +11,8 @@
 	PlaytimeRewardsController only auto-opens in Bases) without a round trip.
 
 	ZoneChanged fires (newZone, oldZone) on every crossing after the first
-	resolution. The first tick only records where the player already is, the
-	way WalkInAreaController resolves its initial area, so joining the game in
-	Bases doesn't count as "walking into" it. A character that respawns on the
+	resolution. The first tick only records where the player already is, so
+	joining the game in Bases doesn't count as "walking into" it. A character that respawns on the
 	other side does fire - dying in Animals and spawning at base is a crossing.
 ]]
 

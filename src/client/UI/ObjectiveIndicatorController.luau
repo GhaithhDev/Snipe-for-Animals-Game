@@ -40,6 +40,11 @@ local TweenService = game:GetService("TweenService")
 
 --//Configs
 local IndicatorConfig = require(ReplicatedStorage.Shared.Configs.UIEffects.ObjectiveIndicator)
+
+--//Packages
+local ScreenBounds = require(ReplicatedStorage.Shared.Packages.ScreenBounds)
+
+--//Controllers
 local UIRef = require(script.Parent.UIRef)
 
 
@@ -95,10 +100,8 @@ local focusTarget: Target? = nil -- the indicator the overlay follows
 local focusShown = false
 local focusTweens: { Tween } = {}
 
-local CORNER_SIGNS = {
-	Vector3.new(-1, -1, -1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, -1), Vector3.new(1, 1, -1),
-	Vector3.new(-1, -1, 1), Vector3.new(1, -1, 1), Vector3.new(-1, 1, 1), Vector3.new(1, 1, 1),
-}
+-- SetHidden's state, applied to the ScreenGui whenever it's there.
+local hidden = false
 
 ------------------------------------------------------------------------
 -- Helpers
@@ -122,29 +125,6 @@ local function Resolve(target: Target): (Vector3?, CFrame?, Vector3?)
 		return target.WorldPosition, nil, nil
 	end
 	return nil, nil, nil
-end
-
--- Screen-space min/max of an oriented box's 8 corners, in gui pixels. Corners behind the
--- camera project mirrored, so they're skipped; `fallback` (the target's centre) is used
--- if none are in front.
-local function ProjectBounds(camera: Camera, origin: Vector2, cf: CFrame, size: Vector3, fallback: Vector2): (number, number, number, number)
-	local half = size / 2
-	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
-	local any = false
-	for _, sign in CORNER_SIGNS do
-		local p = camera:WorldToViewportPoint(cf * (half * sign))
-		if p.Z <= 0 then
-			continue
-		end
-		any = true
-		local x, y = p.X - origin.X, p.Y - origin.Y
-		minX, maxX = math.min(minX, x), math.max(maxX, x)
-		minY, maxY = math.min(minY, y), math.max(maxY, y)
-	end
-	if not any then
-		return fallback.X, fallback.Y, fallback.X, fallback.Y
-	end
-	return minX, minY, maxX, maxY
 end
 
 local function ApplyOptions(indicator: Indicator, options: Options?)
@@ -261,7 +241,7 @@ local function StepIndicator(camera: Camera, origin: Vector2, size: Vector2, now
 	if onScreen then
 		local minX, minY, maxX, maxY
 		if cf and bounds then
-			minX, minY, maxX, maxY = ProjectBounds(camera, origin, cf, bounds, pos)
+			minX, minY, maxX, maxY = ScreenBounds.Project(camera, origin, cf, bounds, pos)
 		else
 			minX, minY, maxX, maxY = pos.X, pos.Y, pos.X, pos.Y
 		end
@@ -486,6 +466,16 @@ function ObjectiveIndicatorController.IsPointing(target: Target): boolean
 	return false
 end
 
+-- Takes every indicator (and the focus dim) off screen without stopping them -
+-- for a full-screen panel like the Flappy Bird mini game. They carry on
+-- tracking underneath and come straight back on SetHidden(false).
+function ObjectiveIndicatorController.SetHidden(value: boolean)
+	hidden = value
+	if gui then
+		gui.Enabled = not value
+	end
+end
+
 local function Resolve()
 	-- Waits as long as it takes rather than timing out. The 10s bound this used to
 	-- carry turned a slow join into "the gui is missing, run the generator tool",
@@ -503,6 +493,9 @@ local function Resolve()
 	end
 	gui = found
 	template = foundTemplate
+	if hidden then
+		found.Enabled = false
+	end
 
 	-- Focus is optional: an older generated gui without it just loses Options.Focus.
 	local focusFrame = found:FindFirstChild("Focus")

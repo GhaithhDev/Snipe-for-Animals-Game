@@ -12,7 +12,7 @@
 	The wiring is deliberately event-driven rather than a single pass: PlayerGui
 	replicates in pieces, so a frame, its ObjectValues, and the HUD button a
 	ToggleButton points at can each arrive at any time. Reading them once used to
-	leave the Index / Shop / egg / pet icons dead for the whole session whenever
+	leave the Index / Shop / pet icons dead for the whole session whenever
 	HUD landed after Main (see whenLinkResolves).
 ]]
 
@@ -43,7 +43,7 @@ local HOVER_TIME = 0.15
 
 -- Workspace.Functional.OpenFrames.<Name> parts trigger Main.<Name> open on
 -- approach - default radius, overridable per-part via an optional "Radius"
--- attribute (same attribute-driven convention as ObstaclePaths/TreadmillService).
+-- attribute (same attribute-driven convention as ObstaclePaths/TrainingService).
 local PROXIMITY_CHECK_INTERVAL = 0.1
 
 -- The whole HUD ScreenGui goes away while a panel is open, so a panel is never

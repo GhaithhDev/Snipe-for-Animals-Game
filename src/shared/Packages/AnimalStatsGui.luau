@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 
 --//Packages
+local MutationLabel = require(ReplicatedStorage.Shared.Packages.MutationLabel)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 
@@ -25,6 +26,8 @@ local AnimalStatsGui = {}
 -- unrecognised is obviously the gui's - inside a Tool it is one anonymous part
 -- among the animal's own, and InventoryService's teardown reads by name.
 local ROOT_NAME = "StatsGuiRoot"
+-- Exposed for HappyBubbleGui, which stacks its bubble on this same root.
+AnimalStatsGui.ROOT_NAME = ROOT_NAME
 
 -- Call this BEFORE scaling the model: Model:ScaleTo scales a BillboardGui's
 -- Size and StudsOffset along with the parts, which is how a big animal comes
@@ -45,7 +48,7 @@ local ROOT_NAME = "StatsGuiRoot"
 -- the weld can't come out with a nil Part0 and let the billboard drift off.
 function AnimalStatsGui.Attach(model: Model, animalName: string, rateSource: Instance, anchorPart: BasePart?): Part
 	local newStatsGui = ReplicatedStorage.Shared.Assets.BillBoards.StatsGui:Clone()
-	newStatsGui.Frame.AnimalName.Text = animalName
+	MutationLabel.Apply(newStatsGui.Frame.AnimalName, animalName, rateSource:GetAttribute("Mutation"))
 	local rarity = AnimalsConfig.GetRarity(animalName)
 	newStatsGui.Frame.Rarity.Text = rarity
 	ReplicatedStorage.Shared.Assets.Gradients[rarity]:Clone().Parent = newStatsGui.Frame.Rarity

@@ -28,6 +28,7 @@ local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
+local MutationLabel = require(ReplicatedStorage.Shared.Packages.MutationLabel)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local UIRef = require(script.Parent.UIRef)
@@ -140,10 +141,8 @@ local function CreateCard(animalId: string, animalName: string, model: Instance)
 
 	local animalNameLabel = card:FindFirstChild("AnimalName") :: TextLabel?
 	if animalNameLabel then
-		animalNameLabel.Text = animalName
+		MutationLabel.Apply(animalNameLabel, animalName, model:GetAttribute("Mutation"))
 	end
-
-	local petConfig = AnimalsConfig.Pets[animalName]
 
 	BindMoneyLabel(animalId, card, model)
 
@@ -166,7 +165,7 @@ local function CreateCard(animalId: string, animalName: string, model: Instance)
 
 	local animalPicture = card:FindFirstChild("AnimalPicture") :: ImageLabel?
 	if animalPicture then
-		animalPicture.Image = if petConfig then petConfig.Image else ""
+		animalPicture.Image = AnimalsConfig.GetAnimalImage(animalName, model:GetAttribute("Mutation"))
 	end
 
 	local actionFrame = card:FindFirstChild("UnEquip")

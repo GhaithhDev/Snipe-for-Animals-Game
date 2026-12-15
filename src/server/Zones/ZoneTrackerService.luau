@@ -1,31 +1,27 @@
 --This service tracks which side of the map (Animals area or Bases area) each
---player is on, and notifies the inventory service when a player crosses from
---Animals into Bases while carrying an egg, so that egg gets claimed.
+--player is on: Animals past the shooting line's border, Bases before it.
+--Falling off the map (ZoneConfig.FALL_OUT_DEPTH under the ground) sends a
+--player home rather than leaving them to die at FallenPartsDestroyHeight.
 
 --//Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerScriptService = game:GetService("ServerScriptService")
 
 --//Configs
-local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local WorldConfig = require(ReplicatedStorage.Shared.Configs.WorldConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Configs.ZoneConfig)
 
---//Packages
-local Net = require(ReplicatedStorage.Shared.Packages.Net)
-
---//Modules
-local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
-
 --//Services
-local FunnelAnalytics = require(ServerScriptService.Server.Analytics.FunnelAnalytics)
-local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
-local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
-local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
+-- Injected in Start() from Services rather than require()d, so this module
+-- stays free of PlayerTeleportService's require graph.
+local PlayerTeleportService
 
 local ZoneTrackerService = {}
 
 local playerZones: { [Player]: string } = {}
+-- Players being sent home after a fall: the teleport yields while their base
+-- streams in, and the poll mustn't start a second one meanwhile.
+local rescuing: { [Player]: true } = {}
 
 -- Bound in Start; also read by GetPlayerZone so a caller asking about a player
 -- the poll hasn't reached yet still gets a real answer instead of nil.
@@ -38,39 +34,7 @@ local function GetZone(rootPart: BasePart, borderZ: number): string
 	return ZoneConfig.Zones.Bases
 end
 
--- claims whatever eggs the rig is carrying (if any) into the player's
--- inventory instead of them staying carried/dropped. A full load is one run,
--- so it gets one toast, one flash and one confetti rather than five of each.
-local function ClaimCarriedEggIfAny(player: Player, rig: Model)
-	local eggs = CarryEggsService.ClaimCarriedEggs(rig)
-	if #eggs == 0 then
-		return
-	end
-
-	local firstName
-	for _, egg in eggs do
-		local eggName = egg:GetAttribute("EggName") or egg.Name
-		local eggScale = egg:GetAttribute("EggScale") or 1
-		FunnelAnalytics.LogEggStolen(player, egg:GetAttribute("Area"))
-		egg:Destroy()
-
-		firstName = firstName or eggName
-		InventoryService.GrantEgg(player, eggName, eggScale)
-	end
-
-	-- The world models vanish the instant they cross the border, so without
-	-- this the reward for a whole run is a few Tools quietly appearing in the
-	-- backpack.
-	local message = if #eggs == 1 then `Secured a {firstName}!` else `Secured {#eggs} eggs!`
-	Notify.Send(player, "success", message)
-	Net:RemoteEvent(RemoteConfig.UIEffects.FlashScreen.Name):FireClient(player, "Green")
-	Net:RemoteEvent(RemoteConfig.Notifications.Confetti.Name):FireClient(player)
-	TutorialService.CompleteSection(player, "Escape")
-end
-
--- Snapshot of every player currently tracked as being in `zoneName` - used by
--- NestResetService to find who needs pulling back across the border when a
--- night event starts.
+-- Snapshot of every player currently tracked as being in `zoneName`.
 function ZoneTrackerService.GetPlayersInZone(zoneName: string): { Player }
 	local players = {}
 	for player, zone in playerZones do
@@ -100,11 +64,14 @@ function ZoneTrackerService.GetPlayerZone(player: Player): string?
 end
 
 function ZoneTrackerService.Start(Services)
+	PlayerTeleportService = Services.PlayerTeleportService
+
 	local border = workspace.Functional.ZoneBorders:WaitForChild("AnimalsBasesAreas") :: BasePart
 	borderPart = border
 
 	Players.PlayerRemoving:Connect(function(player)
 		playerZones[player] = nil
+		rescuing[player] = nil
 	end)
 
 	task.spawn(function()
@@ -119,13 +86,22 @@ function ZoneTrackerService.Start(Services)
 					continue
 				end
 
-				local newZone = GetZone(rootPart, borderZ)
-				local oldZone = playerZones[player]
-				playerZones[player] = newZone
-
-				if oldZone == ZoneConfig.Zones.Animals and newZone == ZoneConfig.Zones.Bases then
-					ClaimCarriedEggIfAny(player, rig)
+				-- Fell off the map: send them home instead of waiting for the
+				-- void to kill them. TeleportToBase yields (it streams the base in),
+				-- so it runs on its own thread and this loop keeps polling everyone.
+				if rootPart.Position.Y < WorldConfig.GroundHeight - ZoneConfig.FALL_OUT_DEPTH then
+					local humanoid = rig:FindFirstChildOfClass("Humanoid")
+					if humanoid and humanoid.Health > 0 and not rescuing[player] then
+						rescuing[player] = true
+						task.spawn(function()
+							PlayerTeleportService.TeleportToBase(player)
+							rescuing[player] = nil
+						end)
+					end
+					continue
 				end
+
+				playerZones[player] = GetZone(rootPart, borderZ)
 			end
 		end
 	end)

@@ -191,9 +191,8 @@ end
 
 -- Floaty rewrites Position every Heartbeat, so it and a slide tween would fight
 -- over the same property. Taken off for the transition and given back once the
--- element is home, the same bracket PurchaseSpeedPopupController puts around its
--- own slide. Removing the tag runs Floaty's cleanup, which puts the element back
--- on its base position - which is why resting is read after this, not before.
+-- element is home. Removing the tag runs Floaty's cleanup, which puts the
+-- element back on its base position - which is why resting is read after this, not before.
 local function holdFloaty(entry: Entry)
 	if entry.floatyHeld or not CollectionService:HasTag(entry.element, Tags.Floaty) then
 		return

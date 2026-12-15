@@ -3,8 +3,8 @@
 
 	The 3D payoff after a fuse, played locally once the server has rolled: the
 	three pets pop in above the fuse station, spiral into the middle until a
-	flash, and the egg bursts out of it, spinning while the roll ticks above it.
-	Once the roll and weight have been shown the egg arcs into the camera,
+	flash, and the fused pet bursts out of it, spinning while the roll ticks above it.
+	Once the roll and weight have been shown the fused pet arcs into the camera,
 	landing as FuseService hands over its Tool.
 
 	The stage is out in front of the fuse machine, on the side the player is
@@ -25,8 +25,10 @@ local Workspace = game:GetService("Workspace")
 
 --//Configs
 local FuseConfig = require(ReplicatedStorage.Shared.Configs.FuseConfig)
+local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 
 --//Packages
+local MutationModels = require(ReplicatedStorage.Shared.Packages.MutationModels)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local ConfettiController = require(script.Parent.Parent.Confetti.ConfettiController)
 local FlashScreen = require(script.Parent.Parent.UIEffects.FlashScreen)
@@ -35,16 +37,15 @@ local SoundController = require(script.Parent.Parent.Sound.SoundController)
 
 local localPlayer = Players.LocalPlayer
 
-local AnimalModels = ReplicatedStorage.Shared.Assets.Animals
-local EggModels = ReplicatedStorage.Shared.Assets.Eggs
-
 local HUD_HOLD = "FuseReveal"
 local HIDE_CHARACTER_STEP = "FuseRevealHideCharacter"
 local FONT = Font.new("rbxasset://fonts/families/DenkOne.json", Enum.FontWeight.Bold)
 local GAIN_COLOR = Color3.fromRGB(85, 255, 0)
 local LOSS_COLOR = Color3.fromRGB(255, 70, 70)
 
-export type FuseResult = { EggName: string, WeightKg: number, Roll: number }
+-- One of the pets put in.
+export type FusedPet = { Name: string, Mutation: string? }
+export type FuseResult = { AnimalName: string, WeightKg: number, Roll: number, Mutation: string? }
 
 type Prop = { Model: Model, FullScale: number }
 
@@ -130,7 +131,7 @@ end
 local function CreateRollBoard(adornee: BasePart): (BillboardGui, TextLabel, TextLabel)
 	local board = Instance.new("BillboardGui")
 	board.Size = UDim2.fromScale(12, 4.5)
-	board.StudsOffsetWorldSpace = Vector3.new(0, FuseConfig.REVEAL_EGG_SIZE * 0.85, 0)
+	board.StudsOffsetWorldSpace = Vector3.new(0, FuseConfig.REVEAL_RESULT_SIZE * 0.85, 0)
 	board.AlwaysOnTop = true
 	board.LightInfluence = 0
 	board.Adornee = adornee
@@ -190,7 +191,7 @@ local function SetCharacterHidden(hidden: boolean)
 	end
 end
 
-local function PlayScene(folder: Folder, petNames: { string }, result: FuseResult)
+local function PlayScene(folder: Folder, fusedPets: { FusedPet }, result: FuseResult)
 	local character = localPlayer.Character
 	local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local camera = Workspace.CurrentCamera
@@ -231,7 +232,7 @@ local function PlayScene(folder: Folder, petNames: { string }, result: FuseResul
 		{ CFrame = CFrame.lookAt(cameraPosition, center) }
 	):Play()
 
-	-- Holds the light the orbit builds up and the billboard over the egg.
+	-- Holds the light the orbit builds up and the billboard over the new pet.
 	local stage = Instance.new("Part")
 	stage.Name = "Stage"
 	stage.Anchored = true
@@ -251,8 +252,8 @@ local function PlayScene(folder: Folder, petNames: { string }, result: FuseResul
 
 	local pets: { Prop } = {}
 	local glows: { Highlight } = {}
-	for _, petName in petNames do
-		local prop = CreateProp(AnimalModels:FindFirstChild(petName), FuseConfig.REVEAL_PET_SIZE, folder)
+	for _, pet in fusedPets do
+		local prop = CreateProp(MutationModels.GetAnimal(pet.Name, pet.Mutation), FuseConfig.REVEAL_PET_SIZE, folder)
 		if prop then
 			table.insert(pets, prop)
 			table.insert(glows, AddGlow(prop.Model))
@@ -300,21 +301,21 @@ local function PlayScene(folder: Folder, petNames: { string }, result: FuseResul
 	task.spawn(FlashScreen.Flash, "Burst")
 	PlaySfx("sparkles")
 
-	local egg = CreateProp(EggModels:FindFirstChild(result.EggName), FuseConfig.REVEAL_EGG_SIZE, folder)
-	local eggGlow = egg and AddGlow(egg.Model)
-	if eggGlow then
-		eggGlow.FillTransparency = 0
-		TweenService:Create(eggGlow, TweenInfo.new(0.8), { FillTransparency = 1 }):Play()
+	local fused = CreateProp(MutationModels.GetAnimal(result.AnimalName, result.Mutation), FuseConfig.REVEAL_RESULT_SIZE, folder)
+	local fusedGlow = fused and AddGlow(fused.Model)
+	if fusedGlow then
+		fusedGlow.FillTransparency = 0
+		TweenService:Create(fusedGlow, TweenInfo.new(0.8), { FillTransparency = 1 }):Play()
 	end
 	TweenService:Create(light, TweenInfo.new(1), { Brightness = 1.5, Range = 10 }):Play()
 
 	local spin = 0
-	local function PlaceEgg(position: Vector3, deltaTime: number)
-		if not egg then
+	local function PlaceFused(position: Vector3, deltaTime: number)
+		if not fused then
 			return
 		end
-		spin += math.rad(FuseConfig.REVEAL_EGG_SPIN_SPEED) * deltaTime
-		egg.Model:PivotTo(CFrame.new(position) * CFrame.Angles(0, spin, 0))
+		spin += math.rad(FuseConfig.REVEAL_RESULT_SPIN_SPEED) * deltaTime
+		fused.Model:PivotTo(CFrame.new(position) * CFrame.Angles(0, spin, 0))
 	end
 
 	local board, rollLabel, rewardLabel = CreateRollBoard(stage)
@@ -326,10 +327,10 @@ local function PlayScene(folder: Folder, petNames: { string }, result: FuseResul
 	local nextRollTick = 0
 	Animate(FuseConfig.REVEAL_ROLL_TIME, function(alpha)
 		local now = os.clock()
-		if egg then
-			SetPropScale(egg, EaseOutBack(math.min(alpha * 4, 1)))
+		if fused then
+			SetPropScale(fused, EaseOutBack(math.min(alpha * 4, 1)))
 		end
-		PlaceEgg(center, now - lastFrame)
+		PlaceFused(center, now - lastFrame)
 		lastFrame = now
 
 		if alpha >= nextRollTick and alpha < 1 then
@@ -342,7 +343,7 @@ local function PlayScene(folder: Folder, petNames: { string }, result: FuseResul
 	local isGain = result.Roll >= 0
 	rollLabel.Text = FormatRoll(result.Roll)
 	rollLabel.TextColor3 = if isGain then GAIN_COLOR else LOSS_COLOR
-	rewardLabel.Text = `{NumberFormat.Format(result.WeightKg)} Kg {result.EggName}!`
+	rewardLabel.Text = `{NumberFormat.Format(result.WeightKg)} Kg {MutationsConfig.DisplayName(result.AnimalName, result.Mutation)}!`
 	PlaySfx(if isGain then "Success" else "Error")
 	if result.Roll >= FuseConfig.REVEAL_CONFETTI_ROLL then
 		ConfettiController.Play()
@@ -350,27 +351,27 @@ local function PlayScene(folder: Folder, petNames: { string }, result: FuseResul
 
 	Animate(FuseConfig.REVEAL_HOLD_TIME, function()
 		local now = os.clock()
-		PlaceEgg(center, now - lastFrame)
+		PlaceFused(center, now - lastFrame)
 		lastFrame = now
 	end)
 
 	board.Enabled = false
 	local target = camera.CFrame.Position + camera.CFrame.LookVector * 2 - Vector3.new(0, 1, 0)
-	local peak = (center + target) / 2 + Vector3.new(0, FuseConfig.REVEAL_EGG_SIZE, 0)
+	local peak = (center + target) / 2 + Vector3.new(0, FuseConfig.REVEAL_RESULT_SIZE, 0)
 	Animate(FuseConfig.REVEAL_FLY_TIME, function(alpha)
 		local now = os.clock()
 		local position = center:Lerp(peak, alpha):Lerp(peak:Lerp(target, alpha), alpha)
-		if egg then
-			SetPropScale(egg, 1 - 0.8 * alpha)
+		if fused then
+			SetPropScale(fused, 1 - 0.8 * alpha)
 		end
-		PlaceEgg(position, (now - lastFrame) * 3)
+		PlaceFused(position, (now - lastFrame) * 3)
 		lastFrame = now
 	end)
 	PlaySfx("PopupClose")
 end
 
 -- Yields until the reveal has finished and the camera, controls and HUD are back.
-function FuseRevealController.Play(petNames: { string }, result: FuseResult)
+function FuseRevealController.Play(fusedPets: { FusedPet }, result: FuseResult)
 	local camera = Workspace.CurrentCamera
 	local previousCameraType = camera.CameraType
 
@@ -384,7 +385,7 @@ function FuseRevealController.Play(petNames: { string }, result: FuseResult)
 		SetCharacterHidden(true)
 	end)
 
-	local ok, err = pcall(PlayScene, folder, petNames, result)
+	local ok, err = pcall(PlayScene, folder, fusedPets, result)
 	if not ok then
 		warn(`FuseRevealController: {err}`)
 	end

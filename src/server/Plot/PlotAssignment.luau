@@ -1,3 +1,4 @@
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -5,8 +6,8 @@ local Workspace = game:GetService("Workspace")
 
 local AnimalsService = require(ServerScriptService.Server.NPCs.AnimalsService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
-local GrowingEggsService = require(ServerScriptService.Server.Eggs.GrowingEggsService)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
+local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
 local PlotBaseSpawner = require(script.Parent.PlotBaseSpawner)
 
 local plotSpawns = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):WaitForChild("Plots")
@@ -97,15 +98,19 @@ local function SetupPlayerSign(base: Model, player: Player)
 	end
 end
 
-local function DestroyPenDoor(base: Model)
-	local penDoor = base:FindFirstChild("PenDoor")
-	if penDoor then
-		penDoor:Destroy()
-	end
-end
-
 local function SpawnPlotNPCs(plotFolder: Instance, player: Player)
 	-- TODO: spawn plot NPCs (out of scope for now)
+end
+
+-- A PenDoor tagged Tags.PenDoor (Left/Right leaves on hinges) stays and is
+-- swung open/shut client-side by PenDoorController. An untagged one is the
+-- older solid door with no way to open, so it's removed rather than left
+-- blocking the pen.
+local function DestroyUntaggedPenDoor(base: Model)
+	local penDoor = base:FindFirstChild("PenDoor")
+	if penDoor and not CollectionService:HasTag(penDoor, Tags.PenDoor) then
+		penDoor:Destroy()
+	end
 end
 
 -- Every freshly-cloned base model comes with its own PlayerSign/PenDoor -
@@ -113,12 +118,12 @@ end
 -- either way the old base (and its sign/pen-door) was just destroyed.
 local function SetupNewBaseCosmetics(base: Model, player: Player)
 	SetupPlayerSign(base, player)
-	DestroyPenDoor(base)
+	DestroyUntaggedPenDoor(base)
 end
 
 -- Only used for a fresh assignment (join/rejoin), where the plot folder is
 -- genuinely empty (PlotBaseSpawner.SpawnBase cleared it, or ReleasePlot did
--- on the previous owner's way out) - BaseAnimals/GrowingEggs have nothing to
+-- on the previous owner's way out) - BaseAnimals has nothing to
 -- restore from until this runs once.
 local function SetupOwnedBase(plotFolder: Instance, player: Player, upgradeLevel: string)
 	local base = UpdatePlotBase(plotFolder, upgradeLevel)
@@ -127,7 +132,6 @@ local function SetupOwnedBase(plotFolder: Instance, player: Player, upgradeLevel
 	end
 
 	SpawnPlotNPCs(plotFolder, player)
-	GrowingEggsService.RestoreGrowingEggs(plotFolder, player)
 	AnimalsService.RestoreBaseAnimals(plotFolder, player)
 end
 
@@ -153,7 +157,7 @@ end
 -- Called by PlotUpgradeService after a successful base-level upgrade, so the
 -- new level's model reflects PlayerData.BaseLevel immediately, without
 -- requiring a rejoin. Only the base Model itself is swapped (SwapPlotBaseModel) -
--- BaseAnimals/GrowingEggs/HatchShowcase are siblings of the base, not children
+-- BaseAnimals is a sibling of the base, not a child
 -- of it, and an upgrade doesn't move or despawn anything placed there, so
 -- there's nothing to restore.
 function PlotAssignment.RefreshPlotBase(player: Player)

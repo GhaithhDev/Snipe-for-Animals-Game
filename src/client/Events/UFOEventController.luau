@@ -107,9 +107,9 @@ end
 -- EventsController lifecycle
 ------------------------------------------------------------------------
 
--- Whether this client is mid-abduction (lifted, held or being lowered). The Speed
+-- Whether this client is mid-abduction (lifted, held or being lowered). The Range
 -- reward lands while this is true, which is how SpeedCollect tells it apart from
--- other Speed gains.
+-- other Range gains.
 function UFOEventController.IsAbducting(): boolean
 	return currentSession ~= nil
 end
@@ -121,6 +121,13 @@ function UFOEventController.UpdateEvent(_secondsLeft: number) end
 -- An in-flight abduction is left to finish on its own - the lift already
 -- has its target and the server's reward doesn't depend on the event.
 function UFOEventController.StopEvent() end
+
+-- Whether this client is mid-abduction (lifted, held or being lowered). The Range
+-- reward lands while this is true, which is how RangeCollect tells it apart from
+-- other Range gains.
+function UFOEventController.IsAbducting(): boolean
+	return currentSession ~= nil
+end
 
 function UFOEventController.Start()
 	Net:Connect(RemoteConfig.Events.AbductionStarted.Name, function(targetPosition: Vector3)

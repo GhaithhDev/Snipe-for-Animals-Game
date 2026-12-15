@@ -7,11 +7,12 @@
 	(published by the server's AffordabilityService) is set, and popped in
 	again whenever one of them changes to a new target.
 
-	Attach(anchor, keys, side) is the reusable piece - TreadmillController and
-	PlotUpgradeController call it on their client-cloned plot signs, Start()
-	calls it on the two Hub shop signs. Sizing follows GuardAlertController's
-	findings: BillboardGui Size.Scale is plain studs whatever it's adorned to,
-	so each caller passes the side length that suits its anchor, and the mark
+	Attach(anchor, keys, side, title?) is the reusable piece - TrainingController
+	and PlotUpgradeController call it on their client-cloned plot signs, Start()
+	calls it on the Hub's Gun Shop and Aura & Trail Shop signs, stacked above
+	each shop's title billboard (Workspace.Map.Hub.<shop>.<shop>.BillboardGui,
+	whose NoticeTitleSize attribute is its size in studs). BillboardGui
+	Size.Scale is plain studs whatever it's adorned to, so each caller passes the side length that suits its anchor, and the mark
 	is lifted by the anchor's world-space half-height (its axis-aligned extent,
 	not Size.Y - the plot signs are rotated) plus a gap plus half the mark.
 
@@ -19,8 +20,7 @@
 	so it goes away with the sign clone (ClearSetup) or with the anchor
 	streaming out, and the Trove attached to it drops the attribute listeners
 	at the same time. The Hub anchors are re-attached whenever they stream
-	back in - the same rebuild-on-appear pattern GuardAlertController uses for
-	guard roots.
+	back in.
 ]]
 
 --//Services
@@ -63,10 +63,18 @@ local function GetWorldHalfHeight(part: BasePart): number
 end
 
 -- Clones the "!" onto `anchor` and keeps it in step with the given keys'
--- Affordable* attributes until the billboard is destroyed.
-function AffordNoticeController.Attach(anchor: BasePart, keys: { string }, side: number)
-	local notice = NoticeTemplate():Clone()
-	notice.Size = UDim2.fromScale(side, side) -- Scale = studs
+-- Affordable* attributes until the billboard is destroyed. With `title`, a
+-- billboard already on the anchor, the "!" sits above that instead. Does
+-- nothing if the anchor already has one.
+function AffordNoticeController.Attach(anchor: BasePart, keys: { string }, side: number, title: BillboardGui?)
+	local template = NoticeTemplate()
+	-- Checked after the template, which can yield while it replicates.
+	if anchor:FindFirstChild(template.Name) then
+		return
+	end
+	local notice = template:Clone()
+	local canvas = side * AffordabilityConfig.NOTICE_CANVAS_SCALE
+	notice.Size = UDim2.fromScale(canvas, canvas) -- Scale = studs
 	-- The template's authored StudsOffset was for whatever it was last adorned
 	-- to; the placement is recomputed from this anchor's own bounds.
 	notice.StudsOffset = Vector3.zero
@@ -91,6 +99,28 @@ function AffordNoticeController.Attach(anchor: BasePart, keys: { string }, side:
 
 	local trove = Trove.new()
 	trove:AttachToInstance(notice)
+
+	if title then
+		-- Stack both billboards in camera space so tilting the view keeps the
+		-- gap: the "!" shares the title's placement and sits NOTICE_GAP studs
+		-- above its top edge. The title's size in studs is its NoticeTitleSize
+		-- attribute (Studio), or its Size.Scale without one.
+		local function AlignWithTitle()
+			notice.Adornee = title.Adornee or anchor
+			notice.StudsOffset = title.StudsOffset
+			notice.StudsOffsetWorldSpace = title.StudsOffsetWorldSpace
+			notice.ExtentsOffset = title.ExtentsOffset
+			notice.ExtentsOffsetWorldSpace = title.ExtentsOffsetWorldSpace
+			local titleSize = title:GetAttribute("NoticeTitleSize") or Vector2.new(title.Size.X.Scale, title.Size.Y.Scale)
+			local gap = AffordabilityConfig.NOTICE_GAP
+			notice.SizeOffset = Vector2.new(
+				title.SizeOffset.X * titleSize.X / canvas,
+				(title.SizeOffset.Y + 0.5) * titleSize.Y / canvas + (side / 2 + gap) / canvas
+			)
+		end
+		AlignWithTitle()
+		trove:Connect(title:GetPropertyChangedSignal("Adornee"), AlignWithTitle)
+	end
 
 	local function Pop()
 		popScale.Scale = 0
@@ -138,9 +168,18 @@ local function WatchShop(hub: Instance, shopName: string, keys: { string })
 	InstanceUtils.ObserveChild(hub, shopName, function(folder)
 		InstanceUtils.ObserveChildPersistent(folder, shopName, function(model)
 			InstanceUtils.ObserveChildPersistent(model, "Anchor", function(anchor)
-				if anchor:IsA("BasePart") then
-					AffordNoticeController.Attach(anchor, keys, AffordabilityConfig.NOTICE_SIZE_SHOP)
+				if not anchor:IsA("BasePart") then
+					return
 				end
+				-- Spawned: the title can stream in after the Anchor, and waiting
+				-- for it here would hold up the next shop's watch.
+				task.spawn(function()
+					local title = model:WaitForChild("BillboardGui", AffordabilityConfig.NOTICE_TITLE_TIMEOUT)
+					if anchor.Parent == model then
+						local billboard = if title and title:IsA("BillboardGui") then title else nil
+						AffordNoticeController.Attach(anchor, keys, AffordabilityConfig.NOTICE_SIZE_SHOP, billboard)
+					end
+				end)
 			end)
 		end)
 	end)
@@ -148,6 +187,7 @@ end
 
 function AffordNoticeController.Start()
 	local hub = workspace:WaitForChild("Map"):WaitForChild("Hub")
+	WatchShop(hub, "Gun Shop", { "Gun" })
 	WatchShop(hub, "Aura & Trail Shop", { "Trail", "Aura" })
 end
 

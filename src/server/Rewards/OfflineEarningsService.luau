@@ -8,19 +8,30 @@
 
 	Pending earnings are saved, so a player who leaves without claiming keeps
 	them - but they never add up past MAX_OFFLINE_SECONDS of income.
+
+	The popup's boosted claim (OfflineEarnings.Boost) is a developer product
+	(MonetizationConfig.DevProducts.OfflineEarningsBoost, save-confirmed): its
+	receipt pays the waiting cash times OfflineEarningsConfig.BOOST.MULTIPLIER.
+	If the popup was closed meanwhile (a plain claim), it tops that claim up
+	instead; with nothing to boost at all, it saves a credit
+	(OfflineBoostCredits) that boosts the next offline claim for free.
 ]]
 
+--//Services
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 --//Configs
+local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local OfflineEarningsConfig = require(ReplicatedStorage.Shared.Configs.OfflineEarningsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+local TextTemplate = require(ReplicatedStorage.Shared.Packages.TextTemplate)
 
 --//Modules
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
@@ -28,6 +39,9 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 --//Services
 local CurrencyService = require(ServerScriptService.Server.Currency.CurrencyService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
+local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
+
+local BOOST = OfflineEarningsConfig.BOOST
 
 local OfflineEarningsService = {}
 
@@ -35,6 +49,10 @@ local OfflineEarningsService = {}
 -- session. Both the join setup and the client's first GetStatus call
 -- SettleAbsence, and whichever runs first does the work.
 local settled: { [Player]: boolean } = {}
+-- The cash each player last claimed plainly this session, which a boost
+-- bought after that claim tops up.
+local lastPlainClaim: { [Player]: number } = {}
+local lastBoostRequestAt: { [Player]: number } = {}
 
 local function StampOnline(player: Player)
 	if DataManager.GetData(player) then
@@ -86,23 +104,97 @@ local function OnGetStatus(player: Player)
 	if cash <= 0 then
 		return nil
 	end
-	return { Cash = cash, Seconds = DataManager.Get(player, "PendingOfflineSeconds") or 0 }
+	-- Boosted: a saved credit will make this claim pay BOOST.MULTIPLIER times.
+	return {
+		Cash = cash,
+		Seconds = DataManager.Get(player, "PendingOfflineSeconds") or 0,
+		Boosted = (DataManager.Get(player, "OfflineBoostCredits") or 0) > 0,
+	}
+end
+
+-- Takes the waiting cash out of the profile, so two claims racing in can't
+-- both pay it.
+local function takePending(player: Player): number
+	local cash = DataManager.Get(player, "PendingOfflineCash") or 0
+	if cash <= 0 then
+		return 0
+	end
+	DataManager.Set(player, "PendingOfflineCash", 0)
+	DataManager.Set(player, "PendingOfflineSeconds", 0)
+	return cash
+end
+
+-- Pays `cash` (already multiplied) and closes the popup.
+local function payBoosted(player: Player, cash: number)
+	CurrencyService.Add(player, cash)
+	Notify.Send(player, "success", TextTemplate.Fill(BOOST.CLAIMED_TEXT, {
+		cash = NumberFormat.Format(cash),
+		multiplier = BOOST.MULTIPLIER,
+	}))
+	Net:RemoteEvent(RemoteConfig.Notifications.Confetti.Name):FireClient(player)
+	Net:RemoteEvent(RemoteConfig.OfflineEarnings.Boosted.Name):FireClient(player)
 end
 
 local function OnClaim(player: Player): boolean
-	local cash = DataManager.Get(player, "PendingOfflineCash") or 0
+	local cash = takePending(player)
 	if cash <= 0 then
 		return false
 	end
 
-	-- Cleared before paying, so two claims racing in can't both pay.
-	DataManager.Set(player, "PendingOfflineCash", 0)
-	DataManager.Set(player, "PendingOfflineSeconds", 0)
-	CurrencyService.Add(player, cash)
+	-- A saved boost (bought with nothing to boost) is spent here.
+	if (DataManager.Get(player, "OfflineBoostCredits") or 0) > 0 then
+		DataManager.Add(player, "OfflineBoostCredits", -1)
+		payBoosted(player, cash * BOOST.MULTIPLIER)
+		return true
+	end
 
+	CurrencyService.Add(player, cash)
+	lastPlainClaim[player] = cash
 	Notify.Send(player, "success", `Claimed {NumberFormat.Format(cash)} offline earnings!`)
 	Net:RemoteEvent(RemoteConfig.Notifications.Confetti.Name):FireClient(player)
 	return true
+end
+
+-- A boosted claim, bought (the receipt) or free in Studio.
+local function fulfilBoost(player: Player)
+	local cash = takePending(player)
+	if cash > 0 then
+		payBoosted(player, cash * BOOST.MULTIPLIER)
+		return
+	end
+	-- The popup closed while the purchase prompt was up, paying it plainly.
+	local plain = lastPlainClaim[player]
+	if plain and plain > 0 then
+		lastPlainClaim[player] = nil
+		payBoosted(player, plain * (BOOST.MULTIPLIER - 1))
+		return
+	end
+	DataManager.Add(player, "OfflineBoostCredits", 1)
+	Notify.Send(player, "success", TextTemplate.Fill(BOOST.CREDIT_TEXT, { multiplier = BOOST.MULTIPLIER }))
+end
+
+-- The popup's boost button: opens the purchase prompt, if there's cash to boost.
+local function OnBoost(player: Player)
+	local now = os.clock()
+	if now - (lastBoostRequestAt[player] or -math.huge) < BOOST.REQUEST_GAP then
+		return
+	end
+	lastBoostRequestAt[player] = now
+	local cash = DataManager.Get(player, "PendingOfflineCash") or 0
+	if cash <= 0 then
+		return
+	end
+	local productId = MonetizationConfig.DevProducts.OfflineEarningsBoost
+	if productId > 0 then
+		-- A prompt still open, or bought with its receipt on the way: a second
+		-- one would charge twice for the same cash.
+		if not MonetizationService.IsPurchasePending(player, productId) then
+			MonetizationService.PromptPurchaseById(player, productId)
+		end
+	elseif RunService:IsStudio() then
+		-- Free in Studio until the product exists, so the flow can be tested.
+		fulfilBoost(player)
+	end
 end
 
 function OfflineEarningsService.Start()
@@ -117,6 +209,8 @@ function OfflineEarningsService.Start()
 			StampOnline(player)
 		end
 		settled[player] = nil
+		lastPlainClaim[player] = nil
+		lastBoostRequestAt[player] = nil
 	end)
 
 	-- Only stamps settled players: stamping first would overwrite the
@@ -132,6 +226,12 @@ function OfflineEarningsService.Start()
 
 	Net:Handle(RemoteConfig.OfflineEarnings.GetStatus.Name, OnGetStatus)
 	Net:Handle(RemoteConfig.OfflineEarnings.Claim.Name, OnClaim)
+	Net:Connect(RemoteConfig.OfflineEarnings.Boost.Name, OnBoost)
+	local boostProduct = MonetizationConfig.DevProducts.OfflineEarningsBoost
+	if boostProduct > 0 then
+		-- Save-confirmed: a credit it leaves must survive.
+		MonetizationService.RegisterConsumable(boostProduct, fulfilBoost, true)
+	end
 end
 
 return OfflineEarningsService

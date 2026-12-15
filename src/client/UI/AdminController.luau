@@ -7,13 +7,21 @@
 	hiding a frame proves nothing.
 
 	Layout it expects (built from the donor rows in the place):
-		Header / TargetBar / Tabs / Player / Give / Server / Events / Picker
+		Header / TargetBar / Tabs / Player / Give / Mod / Me / Server / Events /
+		Picker / InfoCard
 
-	Rows are self-describing: a row with a "Picker" attribute names the config
-	list its primary box chooses from, and a row carrying a DurationInput has a
-	second value. So the wiring below is generic over all 15 rows - adding one
-	is a Studio change plus a PLAYER_COMMANDS entry on the server, not an edit
-	here.
+	Rows are self-describing, so the wiring below is generic over every row:
+	  - the row's Name is the command;
+	  - a "Picker" attribute names the list its primary box chooses from;
+	  - an InputFrame is its first value and a DurationInput its second
+	    (a row may have neither);
+	  - a "Kind" attribute says where a press goes:
+	      (none)   RunCommand on the server, which toasts the outcome
+	      "Local"  Admin/AdminSelfActions (Fly, Noclip, Freecam, Invisible,
+	               Spectate); its button shows ON / OFF
+	      "Info"   GetInfo on the server, shown in the InfoCard.
+	Adding a row is a Studio change plus a command on the server (or in
+	AdminSelfActions), not an edit here.
 ]]
 
 --//Services
@@ -23,9 +31,10 @@ local UserInputService = game:GetService("UserInputService")
 --//Configs
 local AdminConfig = require(ReplicatedStorage.Shared.Configs.AdminConfig)
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
+local AreasConfig = require(ReplicatedStorage.Shared.Configs.AreasConfig)
 local AurasConfig = require(ReplicatedStorage.Shared.Configs.AurasConfig)
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local EventsConfig = require(ReplicatedStorage.Shared.Configs.Events.EventsConfig)
+local GunsConfig = require(ReplicatedStorage.Shared.Configs.GunsConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TrailsConfig = require(ReplicatedStorage.Shared.Configs.TrailsConfig)
@@ -34,20 +43,23 @@ local TrailsConfig = require(ReplicatedStorage.Shared.Configs.TrailsConfig)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local UIRef = require(script.Parent.UIRef)
 
+--//Modules
+local AdminInfoCard = require(script.Parent.Parent.Admin.AdminInfoCard)
+local AdminSelfActions = require(script.Parent.Parent.Admin.AdminSelfActions)
 
 local AdminController = {}
 
-local TAB_NAMES = { "Player", "Give", "Server", "Events" }
+local TAB_NAMES = { "Player", "Give", "Mod", "Me", "Server", "Events" }
 -- Server-wide tabs ignore the target, so the bar is hidden rather than greyed:
 -- a visible target next to a global action reads as if it were scoped.
-local TARGETED_TABS = { Player = true, Give = true }
+local TARGETED_TABS = { Player = true, Give = true, Mod = true }
 
 local ACTIVE_TAB_COLOR = Color3.fromRGB(206, 21, 46)
 local INACTIVE_TAB_COLOR = Color3.fromRGB(74, 74, 78)
 local DISABLED_TRANSPARENCY = 0.6
 
 -- Irreversible or all-server actions take two presses.
-local CONFIRM_COMMANDS = { SetCash = true, InstantNight = true, GrowAllEggs = true }
+local CONFIRM_COMMANDS = { SetCash = true, ClearInventory = true, ResetData = true, Ban = true, Shutdown = true }
 local CONFIRM_WINDOW = 3
 
 -- Rows whose server handler doesn't exist yet stay inert instead of firing a
@@ -74,13 +86,6 @@ end
 -- Every picker list is a shared config the client can read directly, so
 -- choosing an item needs no remote at all.
 local PICKER_SOURCES: { [string]: () -> { { Id: string, Title: string, Hint: string } } } = {
-	Eggs = function()
-		local list = {}
-		for name, egg in EggsConfig.Eggs do
-			table.insert(list, { Id = name, Title = name, Hint = egg.Rarity or "" })
-		end
-		return sortedByTitle(list)
-	end,
 	Animals = function()
 		local list = {}
 		for name, pet in AnimalsConfig.Pets do
@@ -100,17 +105,26 @@ local PICKER_SOURCES: { [string]: () -> { { Id: string, Title: string, Hint: str
 		end
 		return sortedByTitle(list)
 	end,
+	-- Cheapest first, the shop's order.
+	Guns = function()
+		local list = {}
+		for _, gunName in GunsConfig.Ordered do
+			local gun = GunsConfig.Guns[gunName]
+			table.insert(list, { Id = gunName, Title = gunName, Hint = `x{GunsConfig.MaxLuck(gun)} Luck` })
+		end
+		return list
+	end,
 	Trails = function()
 		local list = {}
 		for id, item in TrailsConfig.Items do
-			table.insert(list, { Id = id, Title = item.Name, Hint = `x{item.Multiplier} Speed` })
+			table.insert(list, { Id = id, Title = item.Name, Hint = `x{item.Multiplier} Range` })
 		end
 		return sortedByTitle(list)
 	end,
 	Auras = function()
 		local list = {}
 		for id, item in AurasConfig.Items do
-			table.insert(list, { Id = id, Title = item.Name, Hint = `x{item.Multiplier} Speed` })
+			table.insert(list, { Id = id, Title = item.Name, Hint = `x{item.Multiplier} Range` })
 		end
 		return sortedByTitle(list)
 	end,
@@ -120,6 +134,17 @@ local PICKER_SOURCES: { [string]: () -> { { Id: string, Title: string, Hint: str
 			table.insert(list, { Id = id, Title = event.Name or id, Hint = event.Description or "" })
 		end
 		return sortedByTitle(list)
+	end,
+	-- Teleport to Area: the ids server AdminTeleportSpots accepts, in area
+	-- order rather than alphabetical, so the list reads nearest first.
+	Destinations = function()
+		local list = {
+			{ Id = "Base", Title = "Your Base", Hint = "home" },
+		}
+		for index, area in AreasConfig.AreaOrder do
+			table.insert(list, { Id = area, Title = area, Hint = `area {index}` })
+		end
+		return list
 	end,
 }
 
@@ -304,14 +329,51 @@ function AdminController.Start(Controllers)
 	-- Rows
 	------------------------------------------------------------------
 
+	-- Toggle rows' button labels, so AdminSelfActions can flip them to OFF
+	-- itself (a respawn switches everything off).
+	local toggleLabels: { [string]: TextLabel } = {}
+	AdminSelfActions.OnChanged(function(name, on)
+		local label = toggleLabels[name]
+		if label then
+			label.Text = if on then AdminConfig.TOGGLE_ON_TEXT else AdminConfig.TOGGLE_OFF_TEXT
+		end
+	end)
+
+	-- Where a press goes once the target and confirm checks have passed
+	-- (see the header for the three kinds).
+	local function sendRow(commandName: string, kind: string?, args: { [string]: any })
+		if kind == "Local" then
+			local ok, message = AdminSelfActions.Run(commandName, currentTarget)
+			if not ok and message then
+				notificationController.Show("error", message)
+			end
+		elseif kind == "Info" then
+			local card, err = Net:Invoke(RemoteConfig.Admin.GetInfo.Name, commandName, args)
+			if card then
+				AdminInfoCard.Show(card)
+			elseif err then
+				notificationController.Show("error", err)
+			end
+		else
+			Net:Invoke(RemoteConfig.Admin.RunCommand.Name, commandName, args)
+		end
+	end
+
 	local function wireRow(row: Frame, needsTarget: boolean)
 		local commandName = row.Name
+		local kind = row:GetAttribute("Kind")
 		local button = row.SpawnFrame.Toggle
 		local buttonLabel = button.TextLabel
 		local defaultText = buttonLabel.Text
-		local primaryBox = row.InputFrame.TextBox
+		local primaryFrame = row:FindFirstChild("InputFrame")
+		local primaryBox = primaryFrame and primaryFrame:FindFirstChild("TextBox") :: TextBox?
 		local secondaryFrame = row:FindFirstChild("DurationInput")
-		local secondaryBox = secondaryFrame and secondaryFrame.TextBox
+		local secondaryBox = secondaryFrame and secondaryFrame:FindFirstChild("TextBox") :: TextBox?
+
+		if kind == "Local" and commandName ~= "Spectate" then
+			toggleLabels[commandName] = buttonLabel
+			buttonLabel.Text = if AdminSelfActions.IsOn(commandName) then AdminConfig.TOGGLE_ON_TEXT else AdminConfig.TOGGLE_OFF_TEXT
+		end
 
 		if UNWIRED_COMMANDS[commandName] then
 			button.Interactable = false
@@ -321,7 +383,7 @@ function AdminController.Start(Controllers)
 		end
 
 		local pickerName = row:GetAttribute("Picker")
-		if pickerName then
+		if pickerName and primaryBox then
 			-- The box is TextEditable = false, so a click just focuses it;
 			-- hand that off to the picker and release focus immediately.
 			primaryBox.Focused:Connect(function()
@@ -371,11 +433,14 @@ function AdminController.Start(Controllers)
 				end)
 				return
 			end
-			resetConfirm()
+			if awaitingConfirm then
+				resetConfirm()
+			end
 
-			Net:Invoke(RemoteConfig.Admin.RunCommand.Name, commandName, {
+			sendRow(commandName, kind, {
 				UserId = currentTarget and currentTarget.UserId,
-				A = row:GetAttribute("PickedId") or primaryBox.Text,
+				Name = currentTarget and currentTarget.Name,
+				A = row:GetAttribute("PickedId") or (primaryBox and primaryBox.Text),
 				B = secondaryBox and secondaryBox.Text or nil,
 			})
 		end)
@@ -398,6 +463,7 @@ function AdminController.Start(Controllers)
 
 	local function showTab(activeName: string)
 		closePicker()
+		AdminInfoCard.Hide()
 		for _, tabName in TAB_NAMES do
 			panel[tabName].Visible = (tabName == activeName)
 			panel.Tabs[tabName].Toggle.BackgroundColor3 =
