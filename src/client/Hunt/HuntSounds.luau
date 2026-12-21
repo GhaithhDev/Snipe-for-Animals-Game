@@ -18,11 +18,12 @@ local SoundController = require(script.Parent.Parent.Sound.SoundController)
 
 local HuntSounds = {}
 
--- `pitch` multiplies the sound's own PlaybackSpeed and `volume` its Volume.
--- Returns the playing copy, or nil if SFX has no such sound.
-function HuntSounds.Play(name: string, pitch: number?, volume: number?): Sound?
+-- `pitch` multiplies the sound's own PlaybackSpeed and `volume` its Volume;
+-- `group` is a SoundController group to play it into. Returns the playing
+-- copy, or nil if SFX has no such sound.
+function HuntSounds.Play(name: string, pitch: number?, volume: number?, group: string?): Sound?
 	local sfx = SoundService:FindFirstChild("SFX")
-	local sound = SoundController.PlayLocalSound(sfx and sfx:FindFirstChild(name) :: Sound?)
+	local sound = SoundController.PlayLocalSound(sfx and sfx:FindFirstChild(name) :: Sound?, group)
 	if sound then
 		sound.PlaybackSpeed *= pitch or 1
 		sound.Volume *= volume or 1

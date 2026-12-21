@@ -69,6 +69,12 @@ local function RunAcceptCountdown(sessionId: number)
 end
 
 local function OnGiftReceived(sendingPlayer: Player, itemName: string)
+	-- Panels are blocked (mid-hunt): the prompt can't show and the server's
+	-- ACCEPT_WINDOW would lapse unseen, so decline now and the sender hears.
+	if PopupController.IsBlocked() then
+		Net:RemoteEvent(RemoteConfig.Gifting.DeclineGiftRequest.Name):FireServer()
+		return
+	end
 	acceptGiftFrame.TextLabel.Text = `@{sendingPlayer.DisplayName} is sending you {itemName}`
 	PopupController.Open(acceptGiftFrame)
 	SoundController.PlayLocalSound(SoundService.SFX.Info)

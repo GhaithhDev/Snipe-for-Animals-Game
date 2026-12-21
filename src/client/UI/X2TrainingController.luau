@@ -36,6 +36,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Controllers
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local MiniGames = require(script.Parent.Parent.MiniGames.MiniGamesController)
 local UIRef = require(script.Parent.UIRef)
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
@@ -142,7 +143,7 @@ local function ScheduleShow(delay: number)
 	showToken += 1
 	local token = showToken
 	task.delay(delay, function()
-		if token ~= showToken then
+		if token ~= showToken or MiniGames.IsOpen() then
 			return
 		end
 		if not onTraining.Value or x2Active.Value then
@@ -153,12 +154,12 @@ local function ScheduleShow(delay: number)
 end
 
 local function OnPressed()
-	if not button.Visible or x2Active.Value then
+	if MiniGames.IsOpen() or not button.Visible or x2Active.Value then
 		return
 	end
 	SoundController.PlayLocalSound(SoundService.SFX.Click)
 	task.delay(0.1, function()
-		SoundController.PlayLocalSound(SoundService.SFX.RangeBoost)
+		SoundController.PlayLocalSound(SoundService.SFX.RangeBoost, TrainingConfig.SOUND_GROUP)
 	end)
 
 	Net:RemoteEvent(RemoteConfig.Training.RequestX2Boost.Name):FireServer()
@@ -232,6 +233,17 @@ function X2TrainingController.Start()
 	onTraining = PlayerDataClient.Await(X2Boost.ON_TRAINING_VALUE) :: BoolValue
 	x2Active = PlayerDataClient.Await(X2Boost.X2_ACTIVE_VALUE) :: BoolValue
 
+	MiniGames.VisibilityChanged:Connect(function(open: boolean)
+		if open then
+			showToken += 1
+			cancelTweens()
+			button.Visible = false
+			uiScale.Scale = 0
+			button.Rotation = 0
+		elseif onTraining.Value and not x2Active.Value then
+			ScheduleShow(X2Boost.FIRST_APPEAR_DELAY)
+		end
+	end)
 	button.Activated:Connect(OnPressed)
 	onTraining.Changed:Connect(OnTrainingChanged)
 	x2Active.Changed:Connect(OnX2ActiveChanged)

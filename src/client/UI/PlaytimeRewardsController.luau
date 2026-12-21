@@ -238,7 +238,7 @@ end
 -- Same gates as the daily rewards auto-open: never during the tutorial, and
 -- never over another open panel. Also only in the Bases area.
 local function tryAutoOpen()
-	if not autoOpenPending or not popupController then
+	if not autoOpenPending or not popupController or popupController.IsBlocked() then
 		return
 	end
 	if frame.Visible then

@@ -8,13 +8,16 @@
 	PullUpRangeRing. Cloned from the Studio-built
 	ReplicatedStorage.Shared.Assets.BaseModels.<TrainingConfig.RANGE_RING_MODEL>
 	(pivot at its centre); only the dashes' distance from the centre is
-	changed, so restyle the ring in Studio. TrainingController spawns it with
-	the owner's dummy, so nobody else sees it.
+	changed, so restyle the ring in Studio (its dashes carry PointLights,
+	also authored there). TrainingController spawns it with the owner's
+	dummy, so nobody else sees it. It turns slowly with its lights pulsing,
+	and hides while the player is training.
 ]]
 
 --//Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 --//Configs
@@ -58,11 +61,59 @@ local function FloorY(marker: Vector3, ignore: Instance, fallback: number): numb
 	return if hit then hit.Position.Y else fallback
 end
 
+-- Hides the ring (dashes and their Studio-authored PointLights) while
+-- training, and otherwise turns it slowly with its lights pulsing - only
+-- while the camera is within RANGE_RING_ANIMATE_DISTANCE, so a player off
+-- hunting down the valley doesn't pay for it every frame.
+local function Animate(ring: Model, onTraining: BoolValue)
+	local pivot = ring:GetPivot()
+	local dashes: { BasePart } = {}
+	local lights: { PointLight } = {}
+	for _, item in ring:GetDescendants() do
+		if item:IsA("BasePart") then
+			table.insert(dashes, item)
+		elseif item:IsA("PointLight") then
+			table.insert(lights, item)
+		end
+	end
+	local function updateVisibility()
+		for _, dash in dashes do
+			dash.LocalTransparencyModifier = if onTraining.Value then 1 else 0
+		end
+		for _, light in lights do
+			light.Enabled = not onTraining.Value
+		end
+	end
+	local pulse = TrainingConfig.RANGE_RING_PULSE
+	local elapsed = 0
+	local visibility = onTraining.Changed:Connect(updateVisibility)
+	local spin = RunService.Heartbeat:Connect(function(deltaTime)
+		local camera = Workspace.CurrentCamera
+		if onTraining.Value or not camera then
+			return
+		end
+		if (camera.CFrame.Position - pivot.Position).Magnitude > TrainingConfig.RANGE_RING_ANIMATE_DISTANCE then
+			return
+		end
+		elapsed += deltaTime
+		ring:PivotTo(pivot * CFrame.Angles(0, elapsed * math.rad(TrainingConfig.RANGE_RING_SPIN_SPEED), 0))
+		local brightness = pulse.Brightness + pulse.Swing * math.sin(elapsed * pulse.Speed)
+		for _, light in lights do
+			light.Brightness = brightness
+		end
+	end)
+	ring.Destroying:Once(function()
+		spin:Disconnect()
+		visibility:Disconnect()
+	end)
+	updateVisibility()
+end
+
 -- Puts a ring round the dummy standing at `marker` (the plot's
 -- TrainingCFrame), on the floor under it, under `parent`. `fallbackY` is
 -- used while that floor can't be found. Returns nil, with a warning, while
 -- the template is missing from the place.
-function TrainingRangeRing.Spawn(parent: Instance, marker: CFrame, fallbackY: number): Model?
+function TrainingRangeRing.Spawn(parent: Instance, marker: CFrame, fallbackY: number, onTraining: BoolValue): Model?
 	local template = ReplicatedStorage.Shared.Assets.BaseModels:FindFirstChild(TrainingConfig.RANGE_RING_MODEL)
 	if not (template and template:IsA("Model")) then
 		warn(`[TrainingRangeRing] no Shared.Assets.BaseModels.{TrainingConfig.RANGE_RING_MODEL} model`)
@@ -74,6 +125,7 @@ function TrainingRangeRing.Spawn(parent: Instance, marker: CFrame, fallbackY: nu
 	ring:PivotTo(CFrame.new(center.X, floorY + TrainingConfig.RANGE_RING_LIFT, center.Z))
 	LayOut(ring, TrainingConfig.TRIGGER_RADIUS)
 	ring.Parent = parent
+	Animate(ring, onTraining)
 	return ring
 end
 

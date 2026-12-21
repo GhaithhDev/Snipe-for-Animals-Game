@@ -60,6 +60,8 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Controllers
+local PopupController = require(script.Parent.Parent.UI.PopupController)
+local InventoryController = require(script.Parent.Parent.Inventory.InventoryController)
 local HideHUDController = require(script.Parent.Parent.UI.HideHUDController)
 local UIRef = require(script.Parent.Parent.UI.UIRef)
 local BlackBars = require(script.Parent.Parent.UIEffects.BlackBars)
@@ -140,15 +142,20 @@ local function Cleanup()
 	HuntAreaBanner.Hide()
 	HuntDice.Hide()
 	HuntSpeedLines.Hide()
+	-- The holds lift first: if anything below throws on a half-destroyed rig,
+	-- the player still gets their popups, HUD and backpack back.
+	PopupController.SetBlocked(HUD_HOLD, false)
+	InventoryController.SetBackpackHold("Hunt", false)
+	HideHUDController.SetHold(HUD_HOLD, false)
 	BlackBars.Hide()
 	Unfreeze()
 	WildAnimalsController.KeepClear(nil)
+	WildAnimalsController.FocusShot(nil)
 	HuntState.DestroyTracked()
 
 	local _, humanoid, root = HuntPlayer.GetRig()
 	HuntCamera.Restore(humanoid)
 	HuntPlayer.Unlock(root)
-	HideHUDController.SetHold(HUD_HOLD, false)
 	HuntState.Phase = "Idle"
 end
 
@@ -163,7 +170,22 @@ local function BehindTransition(transition: { Time: number, Hold: number }, whil
 end
 
 local function Leave()
-	BehindTransition(HuntConfig.LEAVE_TRANSITION, Cleanup)
+	BehindTransition(HuntConfig.LEAVE_TRANSITION, function()
+		local line = ShootingLine.Get()
+		local character, _, root = HuntPlayer.GetRig()
+		if line and character and root and ShootingLine.IsOn(line, root.Position) then
+			-- Back off the line, behind it (against the valley direction), far
+			-- enough that the line check doesn't start another hunt.
+			-- Local +Z is world -LookVector, so the side away from the valley is
+			-- +Z when the valley runs along LookVector, -Z otherwise.
+			local localRoot = line.CFrame:PointToObjectSpace(root.Position)
+			local side = if line.CFrame.LookVector:Dot(ShootingLine.Direction(line)) >= 0 then 1 else -1
+			local goal = line.CFrame:PointToWorldSpace(Vector3.new(localRoot.X, localRoot.Y, side * (line.Size.Z / 2 + HuntConfig.LEAVE_PUSH)))
+			character:PivotTo(character:GetPivot() + Vector3.new(goal.X - root.Position.X, 0, goal.Z - root.Position.Z))
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
+		Cleanup()
+	end)
 end
 
 local function GoHome()
@@ -196,6 +218,7 @@ local function PlayHunt(line: BasePart, character: Model, root: BasePart, wildId
 	end
 	frozenId = wildId
 	WildAnimalsController.Freeze(wildId, true)
+	WildAnimalsController.FocusShot(wildId)
 	BlackBars.Show()
 	local target = model:GetBoundingBox().Position
 
@@ -206,6 +229,7 @@ local function PlayHunt(line: BasePart, character: Model, root: BasePart, wildId
 		-- Refused (out of reach by the server's count, or too soon): back to aiming.
 		BlackBars.Hide()
 		Unfreeze()
+		WildAnimalsController.FocusShot(nil)
 		HuntState.Phase = "Aiming"
 		HuntAimController.ShowRefused()
 		return
@@ -265,13 +289,15 @@ end
 -- Behind a circle transition, locks the player into the stance and plays
 -- the gun-toss cutscene (letterboxed); behind a second one, starts aiming.
 -- Each snap happens while the circle has the screen covered.
-local function StartBehindTransition(line: BasePart, character: Model, humanoid: Humanoid, root: BasePart)
+local function StartBehindTransition(line: BasePart, character: Model, humanoid: Humanoid, root: BasePart, entryPoint: Vector3)
+	InventoryController.SetBackpackHold("Hunt", true)
+	HideHUDController.SetHold(HUD_HOLD, true)
+	PopupController.Dismiss()
 	CircleTransition.Play(HuntConfig.STANCE_TRANSITION.Time, HuntConfig.STANCE_TRANSITION.Hold)
 	if not HuntState.Is("Entering") then
 		return
 	end
-	HideHUDController.SetHold(HUD_HOLD, true)
-	HuntPlayer.Lock(line, character, humanoid, root)
+	HuntPlayer.Lock(line, character, humanoid, root, entryPoint)
 	BlackBars.Show()
 	if not HuntEntryController.Play(character, root) then
 		return
@@ -287,8 +313,8 @@ local function StartBehindTransition(line: BasePart, character: Model, humanoid:
 end
 
 -- The whole sequence, with any error in it cleaned up the way a death is.
-local function RunGuarded(line: BasePart, character: Model, humanoid: Humanoid, root: BasePart)
-	local ok, err = xpcall(StartBehindTransition, debug.traceback, line, character, humanoid, root)
+local function RunGuarded(line: BasePart, character: Model, humanoid: Humanoid, root: BasePart, entryPoint: Vector3)
+	local ok, err = xpcall(StartBehindTransition, debug.traceback, line, character, humanoid, root, entryPoint)
 	if ok then
 		return
 	end
@@ -310,8 +336,9 @@ local function EnterStance(line: BasePart)
 	end
 	-- Claimed now, so the line check doesn't start a second one meanwhile.
 	HuntState.Phase = "Entering"
+	PopupController.SetBlocked(HUD_HOLD, true)
 	leftLineSinceHunt = false
-	task.spawn(RunGuarded, line, character, humanoid, root)
+	task.spawn(RunGuarded, line, character, humanoid, root, root.Position)
 end
 
 local function Update()

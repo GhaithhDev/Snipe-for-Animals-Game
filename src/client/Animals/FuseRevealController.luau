@@ -118,6 +118,8 @@ local function SetPropScale(prop: Prop, fraction: number)
 end
 
 local function AddGlow(model: Model): Highlight
+	local baseOutline = model:FindFirstChild("AnimalOutline")
+	if baseOutline and baseOutline:IsA("Highlight") then baseOutline.Enabled = false end
 	local highlight = Instance.new("Highlight")
 	highlight.FillColor = Color3.new(1, 1, 1)
 	highlight.OutlineColor = Color3.new(1, 1, 1)

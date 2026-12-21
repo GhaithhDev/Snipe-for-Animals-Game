@@ -87,6 +87,7 @@ function WildAnimalModel.Build(animalName: string, mutation: string?): Body?
 		return nil
 	end
 	local model = template:Clone()
+	model:SetAttribute("WorldOutline", nil) -- The reward is cloned separately.
 	MakeInert(model)
 	-- Some source rigs have a Humanoid without an Animator.
 	local rig = model:FindFirstChildOfClass("Humanoid") or model:FindFirstChildOfClass("AnimationController")

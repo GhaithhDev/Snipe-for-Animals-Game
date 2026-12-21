@@ -262,6 +262,9 @@ HuntConfig.TOO_FAR_REPORT_INTERVAL = 2
 --           MaxWait seconds at most, then holds Hold more
 HuntConfig.STANCE_TRANSITION = { Time = 0.35, Hold = 0.2 }
 HuntConfig.LEAVE_TRANSITION = { Time = 0.3, Hold = 0.15 }
+-- Leaving puts the player this many studs behind the line's back edge (the
+-- side away from the valley), so standing still doesn't start another hunt.
+HuntConfig.LEAVE_PUSH = 7
 HuntConfig.HOME_TRANSITION = { Time = 0.35, Hold = 0.35, MaxWait = 4 }
 
 -- Aiming camera: it rides a rail down the valley above the player's spot on
@@ -277,6 +280,21 @@ HuntConfig.AIM_CAMERA_PITCH = 16
 HuntConfig.AIM_RAIL_SPEED = 220
 HuntConfig.AIM_RAIL_SHORT_OF_WALL = 60
 HuntConfig.AIM_RAIL_SMOOTHING = 8
+-- A fresh aim glides the camera all the way out on its own once the entry
+-- wipe has opened, over its rail length / (AIM_RAIL_SPEED * TRAVEL_SPEEDUP)
+-- seconds, clamped to MIN_TIME..MAX_TIME. Pressing back or the wheel stops it.
+HuntConfig.AIM_AUTO_ADVANCE = { TRAVEL_SPEEDUP = 4, MIN_TIME = 0.7, MAX_TIME = 1.5 }
+-- The ZoomIn / ZoomOut buttons' Keycap: its size and centre Y (scales) and
+-- its Main face's height and colour in each look, and the tween times. It
+-- shows pressed for keys, the stick and the auto-advance too, not only taps.
+HuntConfig.AIM_KEYCAP = {
+	Up = { Size = 1, Y = 0.5, FaceHeight = 0.93, Color = Color3.fromRGB(255, 255, 255) },
+	Over = { Size = 1.075, Y = 0.465, FaceHeight = 0.93, Color = Color3.fromRGB(219, 244, 255) },
+	Down = { Size = 0.9, Y = 0.575, FaceHeight = 0.985, Color = Color3.fromRGB(255, 157, 132) },
+	PRESS_TIME = 0.065, -- seconds into the pressed look
+	RELEASE_TIME = 0.14, -- seconds back to up / over
+	HOVER_SOUND = "Hover", -- SoundService.SFX sound on mouse-over
+}
 -- Studs the rail slides per notch of the mouse wheel (forward = further down
 -- the valley); with the mouse locked as the crosshair, the wheel stands in for
 -- the on-screen zoom buttons.
@@ -323,8 +341,9 @@ HuntConfig.AIM_CURSOR_IMAGE = "rbxassetid://9102463858"
 -- that the nearest one whose middle is within AIM_PICK_RADIUS pixels of it on
 -- screen - a light aim assist for animals far down the valley that are only
 -- a few pixels across. The hovered one gets a Highlight in its rarity's
--- colour (AIM_HIGHLIGHT_FILL / _OUTLINE transparency) and the tag
--- Shared.Assets.Hunt.HoverTag (a BillboardGui: AnimalName, Rarity) over it.
+-- colour (AIM_HIGHLIGHT_FILL / _OUTLINE transparency) and its rarity floats
+-- above it: StarterGui.<HOVER_TAG_GUI>.Rarity, a Studio-built TextLabel
+-- (its HeightPerWidth attribute keeps its shape as it's resized).
 HuntConfig.AIM_PICK_RADIUS = 14
 -- The same assist for a touch tap, in pixels: wider, since a fingertip covers
 -- far more of the screen than a crosshair's point.
@@ -337,8 +356,14 @@ HuntConfig.HOVER_TAG_WIDTH = 2.2
 HuntConfig.HOVER_TAG_MIN_WIDTH = 60
 HuntConfig.HOVER_TAG_MAX_WIDTH = 320
 HuntConfig.AIM_HIGHLIGHT_FILL = 0.6
-HuntConfig.AIM_HIGHLIGHT_OUTLINE = 0
-HuntConfig.HOVER_TAG = "HoverTag"
+HuntConfig.AIM_HIGHLIGHT_OUTLINE = 1 -- 1 = no outline: the black world outline already traces it
+-- The rarity tag is at least this many pixels wide and tall, and floats this
+-- share of its height (but at least TAG_GAP_MIN pixels) above the animal.
+HuntConfig.HOVER_TAG_LABEL_MIN_WIDTH = 160
+HuntConfig.HOVER_TAG_MIN_HEIGHT = 20
+HuntConfig.HOVER_TAG_GAP = 0.2
+HuntConfig.HOVER_TAG_GAP_MIN = 6
+HuntConfig.HOVER_TAG_GUI = "WildHoverRarity"
 HuntConfig.HOVER_SOUND = "UI_Tick"
 
 -- The Max Range wall: Shared.Assets.Hunt.MaxRangeWall (a Model, its pivot at
@@ -354,6 +379,9 @@ HuntConfig.TOO_FAR_HOLD_TIME = 1.2
 HuntConfig.TOO_FAR_SOUND = "Error"
 HuntConfig.TOO_FAR_SHAKE = "ThrowPress"
 HuntConfig.TOO_FAR_TEXT = "Too Far! Need {range} Range"
+-- Shown instead when the animal is within the player's full Range but past the
+-- shorter range they picked with the range adjuster (RangeChoice).
+HuntConfig.TOO_FAR_SELECTED_TEXT = "Increase your selected Range with the gear"
 
 -- Clicking an animal with the inventory full (InventoryConfig.MAX_ANIMALS)
 -- shows this in the same label, with the same sound and shake, instead of

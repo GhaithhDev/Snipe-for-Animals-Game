@@ -265,7 +265,7 @@ local function autoOpenIfReady(popupController)
 			end
 			return false
 		end
-		while anotherPopupIsOpen() do
+		while popupController.IsBlocked() or anotherPopupIsOpen() do
 			if frame.Visible then
 				return -- opened by hand in the meantime
 			end

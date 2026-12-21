@@ -7,11 +7,14 @@
 	within HuntConfig.AIM_PICK_RADIUS pixels (AIM_TAP_PICK_RADIUS for a
 	touch tap) - a light aim assist, since small animals far down the valley
 	are only a few pixels across. With a crosshair (mouse or gamepad), the
-	one under it is outlined in its rarity's colour with
-	Shared.Assets.Hunt.<HOVER_TAG> over it (a BillboardGui: AnimalName and
-	Rarity TextLabels), ticking HOVER_SOUND as it changes. The tag is resized
-	every frame to how big the animal looks on screen (HOVER_TAG_WIDTH and its
-	bounds), so a far animal gets a small tag and a near one a big one.
+	one under it is tinted in its rarity's colour with its rarity floating
+	above it, ticking HOVER_SOUND as it changes. Only animals within the
+	aim's max range are hovered. The tag is resized every frame to how big
+	the animal looks on screen (HOVER_TAG_WIDTH and its bounds), so a far
+	animal gets a small tag and a near one a big one.
+
+	Reads from StarterGui.<HuntConfig.HOVER_TAG_GUI>.Rarity (a TextLabel with
+	a HeightPerWidth attribute).
 ]]
 
 --//Services
@@ -25,7 +28,6 @@ local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local HuntConfig = require(ReplicatedStorage.Shared.Configs.HuntConfig)
 
 --//Packages
-local MutationLabel = require(ReplicatedStorage.Shared.Packages.MutationLabel)
 local RarityGradient = require(ReplicatedStorage.Shared.Packages.RarityGradient)
 local ScreenBounds = require(ReplicatedStorage.Shared.Packages.ScreenBounds)
 
@@ -33,7 +35,9 @@ local ScreenBounds = require(ReplicatedStorage.Shared.Packages.ScreenBounds)
 local WildAnimalsController = require(script.Parent.Parent.WildAnimals.WildAnimalsController)
 
 --//Modules
+local ShootingLine = require(ReplicatedStorage.Shared.Modules.ShootingLine)
 local HuntSounds = require(script.Parent.HuntSounds)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 
 local HuntAimPicker = {}
@@ -41,8 +45,8 @@ local HuntAimPicker = {}
 local hoveredId: string? = nil
 local hoveredModel: Model? = nil
 local highlight: Highlight? = nil
-local tag: BillboardGui? = nil
--- The template's height over its width, kept as the tag is resized.
+local tag: TextLabel? = nil
+-- The tag's height over its width, kept as it's resized.
 local tagAspect = 0
 local hoverConnection: RBXScriptConnection? = nil
 
@@ -89,32 +93,31 @@ local function ClearHover()
 		highlight = nil
 	end
 	if tag then
-		tag:Destroy()
+		tag.Visible = false
 		tag = nil
 	end
 end
 
-local function BuildTag(model: Model, animalName: string, mutation: string?, rarity: string?): BillboardGui?
-	local hunt = ReplicatedStorage.Shared.Assets:FindFirstChild("Hunt")
-	local template = hunt and hunt:FindFirstChild(HuntConfig.HOVER_TAG)
-	if not (template and template:IsA("BillboardGui")) then
-		return nil
+-- The Studio-built rarity label (StarterGui.WildHoverRarity.Rarity), nil
+-- until PlayerGui has it. Its HeightPerWidth attribute keeps its shape as
+-- it's resized.
+local function TagLabel(): TextLabel?
+	local gui = UIRef.PlayerGui():FindFirstChild(HuntConfig.HOVER_TAG_GUI)
+	local label = gui and gui:FindFirstChild("Rarity")
+	return if label and label:IsA("TextLabel") then label else nil
+end
+
+local function ShowTag(rarity: string?)
+	local label = TagLabel()
+	if not label then
+		return
 	end
-	local billboard = template:Clone()
-	local width = template.Size.X.Offset
-	tagAspect = if width > 0 then template.Size.Y.Offset / width else 0
-	local nameLabel = billboard:FindFirstChild("AnimalName", true)
-	if nameLabel and nameLabel:IsA("TextLabel") then
-		MutationLabel.Apply(nameLabel, animalName, mutation)
-	end
-	local rarityLabel = billboard:FindFirstChild("Rarity", true)
-	if rarityLabel and rarityLabel:IsA("TextLabel") then
-		rarityLabel.Text = rarity or ""
-		RarityGradient.Apply(rarityLabel, rarity)
-	end
-	billboard.Adornee = model
-	billboard.Parent = model
-	return billboard
+	label.Text = rarity or ""
+	RarityGradient.Apply(label, rarity)
+	tag = label
+	tagAspect = label:GetAttribute("HeightPerWidth") or 0
+	-- Shown by FitTag once it's placed over the animal.
+	label.Visible = false
 end
 
 local function Hover(id: string?)
@@ -139,37 +142,47 @@ local function Hover(id: string?)
 	outline.OutlineTransparency = HuntConfig.AIM_HIGHLIGHT_OUTLINE
 	outline.Parent = model
 	highlight = outline
-	tag = BuildTag(model, wild.AnimalName, wild.Mutation, rarity)
+	ShowTag(rarity)
 	HuntSounds.Play(HuntConfig.HOVER_SOUND)
 end
 
 -- Sizes the tag to the hovered animal's width on screen.
 local function FitTag()
-	local billboard, model = tag, hoveredModel
-	if not (billboard and model and tagAspect > 0) then
+	local label, model = tag, hoveredModel
+	if not (label and model and tagAspect > 0) then
 		return
 	end
 	local camera = Workspace.CurrentCamera
 	local box, size = model:GetBoundingBox()
 	local center = camera:WorldToViewportPoint(box.Position)
-	local minX, _, maxX = ScreenBounds.Project(camera, Vector2.zero, box, size, Vector2.new(center.X, center.Y))
+	local minX, minY, maxX = ScreenBounds.Project(camera, Vector2.zero, box, size, Vector2.new(center.X, center.Y))
 	local width = math.clamp(
 		(maxX - minX) * HuntConfig.HOVER_TAG_WIDTH,
 		HuntConfig.HOVER_TAG_MIN_WIDTH,
 		HuntConfig.HOVER_TAG_MAX_WIDTH
 	)
-	billboard.Size = UDim2.fromOffset(width, width * tagAspect)
+	local height = math.max(HuntConfig.HOVER_TAG_MIN_HEIGHT, width * tagAspect)
+	label.Size = UDim2.fromOffset(math.max(width, HuntConfig.HOVER_TAG_LABEL_MIN_WIDTH), height)
+	label.Position = UDim2.fromOffset((minX + maxX) / 2, minY - math.max(HuntConfig.HOVER_TAG_GAP_MIN, height * HuntConfig.HOVER_TAG_GAP))
+	label.Visible = center.Z > 0
 end
 
 -- Follows `getPoint` (the crosshair) every frame until Stop. Touch alone
 -- has no crosshair, so no hover; a mouse or a gamepad does.
-function HuntAimPicker.Begin(getPoint: () -> Vector2)
+function HuntAimPicker.Begin(getPoint: () -> Vector2, line: BasePart, maxDistance: number)
 	HuntAimPicker.Stop()
 	if not (UserInputService.MouseEnabled or UserInputService.GamepadEnabled) then
 		return
 	end
 	hoverConnection = RunService.RenderStepped:Connect(function()
-		Hover(HuntAimPicker.Pick(getPoint()))
+		local id = HuntAimPicker.Pick(getPoint())
+		if id then
+			local _, model = WildAnimalsController.Get(id)
+			if not model or ShootingLine.Distance(line, model:GetPivot().Position) > maxDistance then
+				id = nil
+			end
+		end
+		Hover(id)
 		FitTag()
 	end)
 end

@@ -14,6 +14,10 @@
 	ToggleButton points at can each arrive at any time. Reading them once used to
 	leave the Index / Shop / pet icons dead for the whole session whenever
 	HUD landed after Main (see whenLinkResolves).
+
+	Other systems can block panels (SetBlocked, by key - the hunt does from
+	stepping onto the line until it's over) and snap away the open one
+	(Dismiss); the auto-opening rewards wait on IsBlocked.
 ]]
 
 local Players = game:GetService("Players")
@@ -146,8 +150,44 @@ local function restingOf(frame: Frame): UDim2
 	return resting
 end
 
+-- Reasons no panel may open right now, by key (the hunt holds "Hunt" from
+-- stepping onto the line until it's over). Open refuses while any is up, and
+-- the auto-opening rewards wait for IsBlocked to clear.
+local blocks: { [string]: true } = {}
+
+function PopupController.SetBlocked(key: string, blocked: boolean)
+	blocks[key] = if blocked then true else nil
+end
+
+function PopupController.IsBlocked(): boolean
+	return next(blocks) ~= nil
+end
+
+-- Snaps away whatever panel is up, with no close animation (a cutscene is
+-- about to cover the screen).
+function PopupController.Dismiss()
+	local frame = currentOpenFrame
+	if frame then
+		cancelTweens(frame)
+		openedByProximity[frame] = nil
+		frame.Visible = false
+		currentOpenFrame = nil
+		refreshHudHold()
+	end
+	if blur then
+		blur.Size = 0
+	end
+end
+
 function PopupController.Open(frame: Frame)
+	if PopupController.IsBlocked() then
+		return
+	end
 	ensureBlur()
+	-- ensureBlur can yield; a block may have gone up meanwhile.
+	if PopupController.IsBlocked() then
+		return
+	end
 	if currentOpenFrame and currentOpenFrame ~= frame then
 		PopupController.Close(currentOpenFrame)
 	end

@@ -33,6 +33,9 @@ local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local AffordNoticeController = require(script.Parent.Parent.UI.AffordNoticeController)
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
+--//Modules
+local HideWhileTraining = require(script.Parent.HideWhileTraining)
+
 local BaseModels = ReplicatedStorage.Shared.Assets.BaseModels
 
 local localPlayer = Players.LocalPlayer
@@ -98,7 +101,8 @@ local function SpawnUpgradeSignSetup(plotFolder: Instance)
 	end)
 	-- Goes away with the sign (it's parented under the Anchor), so ClearSetup
 	-- needs nothing extra.
-	AffordNoticeController.Attach(signAnchor, { "BaseUpgrade" }, AffordabilityConfig.NOTICE_SIZE_PLOT_SIGN)
+	local suppressNotice = AffordNoticeController.Attach(signAnchor, { "BaseUpgrade" }, AffordabilityConfig.NOTICE_SIZE_PLOT_SIGN)
+	HideWhileTraining.Bind(upgradeSign, suppressNotice)
 
 	RefreshSignText(localPlayer.PlayerData.BaseLevel.Value)
 end

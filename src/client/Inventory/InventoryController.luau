@@ -2,7 +2,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local InventoryConfig = require(ReplicatedStorage.Shared.Configs.InventoryConfig)
+local TrainingConfig = require(ReplicatedStorage.Shared.Configs.TrainingConfig)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 local TAB_ICONS = {
 	[InventoryConfig.Categories.Pets] = "rbxassetid://4871217186",
@@ -214,8 +216,38 @@ local function SetupGridCategoryFilter(inventoryFrame: Frame)
 	end)
 end
 
+-- The backpack (hotbar and inventory) is hidden while any hold is up - the
+-- hunt ("Hunt") and training ("Training") each hold it - and comes back as
+-- it was once the last one lifts.
+local backpackHolds: { [string]: true } = {}
+local satchel: any = nil
+local restoreEnabled: boolean? = nil
+
+local function RefreshBackpack()
+	if not satchel then
+		return
+	end
+	local held = next(backpackHolds) ~= nil
+	if held and restoreEnabled == nil then
+		restoreEnabled = satchel:GetBackpackEnabled()
+		satchel:SetBackpackEnabled(false)
+	elseif not held and restoreEnabled ~= nil then
+		satchel:SetBackpackEnabled(restoreEnabled)
+		restoreEnabled = nil
+	end
+end
+
+function InventoryController.SetBackpackHold(key: string, held: boolean)
+	backpackHolds[key] = if held then true else nil
+	RefreshBackpack()
+end
+
 function InventoryController.Start()
-	require(ReplicatedStorage.Shared.Packages.Satchel.SatchelInit)
+	satchel = require(ReplicatedStorage.Shared.Packages.Satchel.SatchelInit)
+	PlayerDataClient.Observe(TrainingConfig.X2Boost.ON_TRAINING_VALUE, function(active)
+		InventoryController.SetBackpackHold("Training", active == true)
+	end)
+	RefreshBackpack()
 
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	local inventoryFrame = playerGui

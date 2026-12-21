@@ -39,7 +39,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 
 --//Controllers
 local CameraShakeController = require(script.Parent.Parent.Camera.CameraShakeController)
-local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
+local RangeChoice = require(script.Parent.RangeChoice)
 local WildAnimalsController = require(script.Parent.Parent.WildAnimals.WildAnimalsController)
 
 --//Modules
@@ -96,6 +96,11 @@ end
 
 local function TooFar(wildId: string, distance: number)
 	HuntMaxRangeWall.Flash()
+	-- In reach of their full Range: it's the adjuster's choice holding them back.
+	if distance <= HuntConfig.GetMaxDistance(RangeChoice.GetMax()) then
+		ShowRefusal(HuntConfig.TOO_FAR_SELECTED_TEXT)
+		return
+	end
 	local needed = NumberFormat.Format(HuntConfig.GetRangeForDistance(distance))
 	ShowRefusal((HuntConfig.TOO_FAR_TEXT:gsub("{range}", needed)))
 	Net:RemoteEvent(RemoteConfig.Hunt.TooFar.Name):FireServer(wildId)
@@ -180,12 +185,12 @@ end
 -- or leave; `resume` (after a refused shot) keeps the camera where it was
 -- along the valley. Yields; returns nil if Stop ended it first.
 function HuntAimController.Play(line: BasePart, origin: Vector3, resume: boolean?): Choice?
-	local range = PlayerDataClient.Get("Range") or 0
+	local range = RangeChoice.Get()
 	local maxDistance = HuntConfig.GetMaxDistance(range)
 	aimFrame.Visible = true
 	HuntMaxRangeWall.Show(line, maxDistance)
 	HuntAimRail.Begin(line, origin, maxDistance, resume)
-	HuntAimPicker.Begin(HuntAimLook.AimPoint)
+	HuntAimPicker.Begin(HuntAimLook.AimPoint, line, maxDistance)
 	ListenForInput(line, maxDistance, resume)
 
 	Decide(nil)

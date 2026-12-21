@@ -11,7 +11,11 @@
 	through AffordNoticeController, and swaps the training dummy model (with
 	pop-out/pop-in juice) whenever PlayerData.TrainingLevel changes. The
 	dashed ring round the dummy showing where it triggers (TrainingRangeRing)
-	goes with the same setup.
+	goes with the same setup: the dummy rests on the ring's far edge
+	(TrainingConfig.DummyCFrame), shows "+<Range per shot>" on its
+	ShotReward billboard while the player isn't training, and both signs
+	hide while they are (HideWhileTraining). GetDummyRest is where the
+	dummy rests; TrainingShotsController runs it out from there.
 ]]
 
 --//Services
@@ -36,12 +40,44 @@ local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 --//Modules
 local TrainingRangeRing = require(script.Parent.TrainingRangeRing)
+local TrainingDummyRun = require(script.Parent.Parent.Training.TrainingDummyRun)
+local HideWhileTraining = require(script.Parent.HideWhileTraining)
 
 local BaseModels = ReplicatedStorage.Shared.Assets.BaseModels
 
 local localPlayer = Players.LocalPlayer
 
 local TrainingController = {}
+
+local onTraining: BoolValue
+
+-- Shows "+<Range per shot>" over the dummy while the player isn't training
+-- (the server keeps the TrainingRangePerShot attribute current).
+local function BindShotReward(model: Model)
+	local board = model:FindFirstChild("ShotReward")
+	local amount = board and board:FindFirstChild("Amount")
+	if not (board and board:IsA("BillboardGui") and amount and amount:IsA("TextLabel")) then
+		warn(`[TrainingController] dummy "{model.Name}" has no ShotReward.Amount`)
+		return
+	end
+	local shift = TrainingConfig.SHOT_REWARD
+	local function refresh()
+		local gain = localPlayer:GetAttribute("TrainingRangePerShot")
+		board.Enabled = not onTraining.Value and typeof(gain) == "number"
+		if typeof(gain) == "number" then
+			amount.Text = "+" .. (if gain >= 1000 then NumberFormat.Format(gain) else NumberFormat.FormatDecimal(gain))
+			-- Balance the right-aligned amount against the fixed width unit.
+			board.SizeOffset = Vector2.new(-math.clamp((shift.FULL_CHARS - #amount.Text) * shift.SHIFT_PER_CHAR, 0, shift.MAX_SHIFT), 0)
+		end
+	end
+	local connection = localPlayer:GetAttributeChangedSignal("TrainingRangePerShot"):Connect(refresh)
+	local trainingConnection = onTraining.Changed:Connect(refresh)
+	model.Destroying:Once(function()
+		connection:Disconnect()
+		trainingConnection:Disconnect()
+	end)
+	refresh()
+end
 
 -- The dummy model for `level`, nil if the folder or level is missing.
 local function TrainingTemplate(level: number): Model?
@@ -107,7 +143,13 @@ local function SwapTrainingModel(restCFrame: CFrame, level: number)
 
 	local function placeNew()
 		local model = newTemplate:Clone()
+		BindShotReward(model)
 		model.Parent = setupContainer
+		if PlayerDataClient.Get(TrainingConfig.X2Boost.ON_TRAINING_VALUE) then
+			model:PivotTo(TrainingDummyRun.RunEnd(restCFrame))
+			trainingModel = model
+			return
+		end
 		model:PivotTo(restCFrame - Vector3.new(0, TrainingConfig.MODEL_POP_OUT_HEIGHT, 0))
 
 		ModelUtils.TweenPivot(
@@ -122,6 +164,8 @@ local function SwapTrainingModel(restCFrame: CFrame, level: number)
 	end
 
 	if outgoing then
+		local outline = outgoing:FindFirstChild("DummyOutline")
+		if outline then outline:Destroy() end
 		local highlight = Instance.new("Highlight")
 		highlight.FillColor = Color3.new(1, 1, 1)
 		highlight.OutlineColor = Color3.new(1, 1, 1)
@@ -178,22 +222,35 @@ local function SpawnTrainingSetup(plotFolder: Instance)
 	end)
 	-- Goes away with the sign (it's parented under the Anchor), so ClearSetup
 	-- needs nothing extra.
-	AffordNoticeController.Attach(signAnchor, { "TrainingUpgrade" }, AffordabilityConfig.NOTICE_SIZE_PLOT_SIGN)
+	local suppressNotice = AffordNoticeController.Attach(signAnchor, { "TrainingUpgrade" }, AffordabilityConfig.NOTICE_SIZE_PLOT_SIGN)
+	HideWhileTraining.Bind(trainingSign, suppressNotice)
 
 	-- Training model, initial placement (no pop animation on first spawn).
-	trainingRestCFrame = (markers:WaitForChild("TrainingCFrame") :: BasePart).CFrame
+	local ringCenter = (markers:WaitForChild("TrainingCFrame") :: BasePart).CFrame
+	trainingRestCFrame = TrainingConfig.DummyCFrame(ringCenter)
 
 	local level = localPlayer.PlayerData.TrainingLevel.Value
 	local template = TrainingTemplate(level)
+	local feet = FeetY(trainingRestCFrame, template)
+	local ring = TrainingRangeRing.Spawn(container, ringCenter, feet, onTraining)
+	if ring and template then
+		local floorY = ring:GetPivot().Position.Y - TrainingConfig.RANGE_RING_LIFT
+		trainingRestCFrame = trainingRestCFrame + Vector3.yAxis * (floorY - feet)
+	end
 	if template then
 		local model = template:Clone()
+		BindShotReward(model)
 		model:PivotTo(trainingRestCFrame)
 		model.Parent = container
 		trainingModel = model
 	end
-	TrainingRangeRing.Spawn(container, trainingRestCFrame, FeetY(trainingRestCFrame, template))
 
 	RefreshSignText(level)
+end
+
+-- Where the dummy rests before training (nil before the setup spawns).
+function TrainingController.GetDummyRest(): CFrame?
+	return trainingRestCFrame
 end
 
 -- The local player's training dummy model as currently spawned (nil while none is placed or
@@ -218,6 +275,7 @@ local function SetupPlot(plotFolder: Instance)
 end
 
 function TrainingController.Start()
+	onTraining = PlayerDataClient.Await(TrainingConfig.X2Boost.ON_TRAINING_VALUE) :: BoolValue
 	local trainingLevelValue = PlayerDataClient.Await("TrainingLevel") :: NumberValue
 
 	trainingLevelValue:GetPropertyChangedSignal("Value"):Connect(function()

@@ -123,7 +123,7 @@ local function showIfEarned()
 	fillStatus(status)
 	pending = true
 
-	while anotherPopupIsOpen() do
+	while popupController.IsBlocked() or anotherPopupIsOpen() do
 		task.wait(OfflineEarningsConfig.POPUP_RETRY_INTERVAL)
 	end
 	popupController.Open(frame)

@@ -3,7 +3,8 @@
 
 	Shows a copy of a model in a ViewportFrame, framed from a three-quarter
 	view sized to the model: the new-item popup's picture (a treadmill level).
-	Spin turns it in place.
+	Spin turns it in place. ShowSide instead lays a long model (a gun) flat
+	across the frame, seen from the side and tilted, fitted to the frame.
 ]]
 
 --//Services
@@ -46,6 +47,40 @@ function ViewportPreview.Show(viewport: ViewportFrame, template: Model): Model
 	model.Parent = viewport
 	task.spawn(RedrawWhenLoaded, model, viewport)
 	FrameCamera(model, viewport)
+	return model
+end
+
+export type SideView = {
+	FieldOfView: number, -- degrees, vertical
+	Tilt: number, -- degrees the model's long axis is raised from horizontal
+	-- The camera backs off until Fill * max(size.Y * HeightFromWidth,
+	-- size.Z + size.Y * DepthPadding) studs (size in the model's own axes:
+	-- Y the long one) spans half the frame's height (centre to top edge).
+	HeightFromWidth: number,
+	DepthPadding: number,
+	Fill: number,
+	Ambient: Color3,
+	LightDirection: Vector3,
+}
+
+-- Puts a clone of `template` in `viewport`, its local Y (the long axis)
+-- across the frame and its local Z towards the top, framed by `view`.
+function ViewportPreview.ShowSide(viewport: ViewportFrame, template: Model, view: SideView): Model
+	local model = template:Clone()
+	local bounds, size = model:GetBoundingBox()
+	local pose = CFrame.Angles(0, 0, math.rad(view.Tilt)) * CFrame.fromMatrix(Vector3.zero, Vector3.zAxis, Vector3.xAxis, Vector3.yAxis)
+	model:PivotTo(pose * bounds:ToObjectSpace(model:GetPivot()))
+	model.Parent = viewport
+	task.spawn(RedrawWhenLoaded, model, viewport)
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = view.FieldOfView
+	local height = math.max(size.Y * view.HeightFromWidth, size.Z + size.Y * view.DepthPadding) * view.Fill
+	local halfAngle = math.rad(view.FieldOfView / 2)
+	camera.CFrame = CFrame.new(0, 0, height / math.tan(halfAngle) + size.X / 2)
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+	viewport.Ambient = view.Ambient
+	viewport.LightDirection = view.LightDirection
 	return model
 end
 

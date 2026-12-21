@@ -42,11 +42,13 @@ local hidden = false -- SetHidden: no new popups while true
 
 local RangeIncreaseOverHeadController = {}
 
--- Stops new "+X Range" popups while a full-screen panel (the Flappy Bird mini
--- game) is up; ones already floating just finish. Gains made meanwhile aren't
+-- Stops new "+X Range" popups while any key holds them hidden (a minigame
+-- is up); ones already floating just finish. Gains made meanwhile aren't
 -- replayed afterwards.
-function RangeIncreaseOverHeadController.SetHidden(value: boolean)
-    hidden = value
+local hideKeys: { [string]: true } = {}
+function RangeIncreaseOverHeadController.SetHidden(key: string, value: boolean)
+    hideKeys[key] = if value then true else nil
+    hidden = next(hideKeys) ~= nil
 end
 
 -- While locked on the training dummy the popup hangs off the training dummy model rather

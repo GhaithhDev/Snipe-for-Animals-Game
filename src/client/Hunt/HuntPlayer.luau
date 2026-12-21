@@ -45,10 +45,19 @@ local function SetControlsEnabled(enabled: boolean)
 	end)
 end
 
--- Stands the character at the center of the line, facing down the valley,
+-- Stands the character where they stepped on along the line (clamped to it),
+-- at the line's center depth, facing down the valley,
 -- empty-handed (an animal Tool would hide the gun), controls off and root
 -- anchored - disabled controls alone don't hold it still.
-function HuntPlayer.Lock(line: BasePart, character: Model, humanoid: Humanoid, root: BasePart)
+-- The point on the line's centre depth closest to `entryPoint`, measured in
+-- the line's own space so a rotated line still works.
+function HuntPlayer.StancePoint(line: BasePart, entryPoint: Vector3): Vector3
+	local localPoint = line.CFrame:PointToObjectSpace(entryPoint)
+	local halfWidth = line.Size.X / 2
+	return line.CFrame:PointToWorldSpace(Vector3.new(math.clamp(localPoint.X, -halfWidth, halfWidth), 0, 0))
+end
+
+function HuntPlayer.Lock(line: BasePart, character: Model, humanoid: Humanoid, root: BasePart, entryPoint: Vector3)
 	SetControlsEnabled(false)
 	humanoid:UnequipTools()
 	local direction = ShootingLine.Direction(line)
@@ -57,7 +66,7 @@ function HuntPlayer.Lock(line: BasePart, character: Model, humanoid: Humanoid, r
 		local leg = character:FindFirstChild("Left Leg")
 		if leg and leg:IsA("BasePart") then height += leg.Size.Y end
 	end
-	local position = line.Position + Vector3.yAxis * (line.Size.Y / 2 + height)
+	local position = HuntPlayer.StancePoint(line, entryPoint) + Vector3.yAxis * (line.Size.Y / 2 + height)
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
 	character:PivotTo(CFrame.lookAt(position, position + direction) * root.CFrame:ToObjectSpace(character:GetPivot()))

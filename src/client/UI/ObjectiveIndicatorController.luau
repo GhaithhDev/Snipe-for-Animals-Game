@@ -467,12 +467,15 @@ function ObjectiveIndicatorController.IsPointing(target: Target): boolean
 end
 
 -- Takes every indicator (and the focus dim) off screen without stopping them -
--- for a full-screen panel like the Flappy Bird mini game. They carry on
--- tracking underneath and come straight back on SetHidden(false).
-function ObjectiveIndicatorController.SetHidden(value: boolean)
-	hidden = value
+-- for a full-screen panel like the minigames - while any key holds them
+-- hidden. They carry on tracking underneath and come straight back once the
+-- last key lifts.
+local hideKeys: { [string]: true } = {}
+function ObjectiveIndicatorController.SetHidden(key: string, value: boolean)
+	hideKeys[key] = if value then true else nil
+	hidden = next(hideKeys) ~= nil
 	if gui then
-		gui.Enabled = not value
+		gui.Enabled = not hidden
 	end
 end
 

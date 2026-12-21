@@ -21,9 +21,23 @@ GunShopConfig.CARD = {
 	LOCKED_TEXT = "LOCKED",
 	EQUIP_TEXT = "EQUIP",
 	BUYING_TEXT = "...",
-	-- The gun in each card's ViewportFrame spins this many degrees a second
-	-- while the shop is open.
-	SPIN_SPEED = 60,
+	-- The gun in each card's ViewportFrame, side on (ViewportPreview.ShowSide).
+	PREVIEW = {
+		FieldOfView = 24,
+		Tilt = 18, -- degrees, barrel raised
+		HeightFromWidth = 1 / 1.32,
+		DepthPadding = 0.27,
+		Fill = 0.51, -- share of the fitted size that spans half the frame; lower = bigger gun
+		Ambient = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(-0.4, -0.8, -1),
+	},
+	-- How many cards fill the strip's width at once, and their height as a
+	-- share of the strip's.
+	CARDS_VISIBLE = 3,
+	CARD_HEIGHT = 0.94,
+	-- Opening scrolls so the card to show sits this many cards in from the
+	-- strip's left end (1 = second slot, centred of three).
+	SCROLL_LEAD = 1,
 	-- Gap between cards and at the strip's ends, as a share of the strip's
 	-- visible width.
 	CARD_GAP = 0.017,

@@ -15,8 +15,7 @@
 	A card is a clone of the hidden List.GunCard template. What it shows sits
 	in its Content frame (the List's UIListLayout owns the card's own layout):
 	  GunName          TextLabel
-	  Preview          ViewportFrame: Shared.Assets.Guns.<gun>, spinning while
-	                   the shop is open (hidden when the gun has an Image)
+	  Preview          ViewportFrame: Shared.Assets.Guns.<gun> in side view (hidden when the gun has an Image)
 	  Icon             ImageLabel: the gun's Image (GunsConfig), if it has one
 	  LuckPill.Luck    the best luck its dice can roll
 	  Dice             Frame with a UIListLayout holding Die (hidden template:
@@ -60,9 +59,6 @@ local GunShopController = {}
 local frame: Frame? = nil
 local list: ScrollingFrame
 local cards: { [string]: GuiObject } = {}
--- The cards' gun models, and the stops for their spins while the shop is open.
-local previewModels: { Model } = {}
-local stopSpins: { () -> () } = {}
 -- The gun ShowGun asked the next opening to scroll to.
 local focusGun: string? = nil
 
@@ -155,21 +151,11 @@ end
 local function ScrollToShown()
 	local card = cards[GunToShow()]
 	if card then
-		GuiScrollUtils.ScrollTo(list, card)
-	end
-end
-
--- Only while the shop is open: a hidden viewport still re-renders every model
--- that moves.
-local function SetSpinning(spinning: boolean)
-	for _, stop in stopSpins do
-		stop()
-	end
-	table.clear(stopSpins)
-	if spinning then
-		for _, model in previewModels do
-			table.insert(stopSpins, ViewportPreview.Spin(model, CARD.SPIN_SPEED))
-		end
+		-- Measured from the card's actual place in the strip, not its
+		-- LayoutOrder, so gaps in the ordering don't throw it off.
+		local step = card.AbsoluteSize.X + math.floor(list.AbsoluteWindowSize.X * CARD.CARD_GAP)
+		local offset = card.AbsolutePosition.X - list.AbsolutePosition.X + list.CanvasPosition.X
+		list.CanvasPosition = Vector2.new(math.max(0, offset - CARD.SCROLL_LEAD * step - math.floor(list.AbsoluteWindowSize.X * CARD.STRIP_EDGE)), 0)
 	end
 end
 
@@ -223,7 +209,8 @@ local function FillPicture(card: GuiObject, gunName: string, gun: GunsConfig.Gun
 		local guns = ReplicatedStorage.Shared.Assets:FindFirstChild("Guns")
 		local template = guns and guns:FindFirstChild(gunName)
 		if not hasImage and template and template:IsA("Model") then
-			table.insert(previewModels, ViewportPreview.Show(preview, template))
+			-- Gun models run along local Y with Z towards the sights.
+			ViewportPreview.ShowSide(preview, template, CARD.PREVIEW)
 		end
 	end
 end
@@ -290,16 +277,27 @@ function GunShopController.Start()
 		local layout = list:WaitForChild("UIListLayout") :: UIListLayout
 		local padding = list:WaitForChild("UIPadding") :: UIPadding
 		BuildCards()
+		-- CARDS_VISIBLE cards (and the gaps between them) fill the strip.
+		local function fitCards()
+			local width = list.AbsoluteWindowSize.X
+			local gap = math.floor(width * CARD.CARD_GAP)
+			local edge = math.floor(width * CARD.STRIP_EDGE)
+			local visible = CARD.CARDS_VISIBLE
+			local cardWidth = math.floor((width - 2 * edge - (visible - 1) * gap) / visible)
+			for _, card in cards do
+				card.Size = UDim2.new(0, cardWidth, CARD.CARD_HEIGHT, 0)
+			end
+		end
+		list:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(fitCards)
+		fitCards()
 		GuiScrollUtils.FitSidewaysStrip(list, layout, padding, CARD.CARD_GAP, CARD.STRIP_EDGE)
 
 		shopFrame:GetPropertyChangedSignal("Visible"):Connect(function()
-			SetSpinning(shopFrame.Visible)
 			if shopFrame.Visible then
 				Refresh()
 				ScrollToShown()
 			end
 		end)
-		SetSpinning(shopFrame.Visible)
 		Refresh()
 	end)
 

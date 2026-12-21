@@ -50,12 +50,6 @@ local function ClearPlotIcon()
 		plotIcon:Destroy()
 		plotIcon = nil
 	end
-	if plotBase then
-		local highlight = plotBase:FindFirstChild("PlotHighlight")
-		if highlight then
-			highlight:Destroy()
-		end
-	end
 	if baseDescendantConnection then
 		baseDescendantConnection:Disconnect()
 		baseDescendantConnection = nil
@@ -71,15 +65,6 @@ local function ShowIcon()
 		return
 	end
 	TweenService:Create(plotIcon, PlotConfig.ICON_TWEEN_INFO, { Size = PlotConfig.ICON_SIZE }):Play()
-
-	if plotBase and not plotBase:FindFirstChild("PlotHighlight") then
-		local highlight = Instance.new("Highlight")
-		highlight.Name = "PlotHighlight"
-		highlight.FillTransparency = 1
-		highlight.OutlineTransparency = 0.3
-		highlight.OutlineColor = Color3.new(1, 1, 1)
-		highlight.Parent = plotBase
-	end
 end
 
 local function HideIcon()
@@ -87,13 +72,6 @@ local function HideIcon()
 		return
 	end
 	TweenService:Create(plotIcon, PlotConfig.ICON_TWEEN_INFO, { Size = PlotConfig.ICON_HIDDEN_SIZE }):Play()
-
-	if plotBase then
-		local highlight = plotBase:FindFirstChild("PlotHighlight")
-		if highlight then
-			highlight:Destroy()
-		end
-	end
 end
 
 local function SetupPlot(plotFolder: Instance)

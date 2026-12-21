@@ -101,7 +101,9 @@ function HuntProps.BuildEgg(animalName: string, size: number, mutation: string?)
 		warn(`[HuntProps] Shared.Assets.Eggs has no "{AnimalsConfig.GetEggName(animalName)}"`)
 		return nil
 	end
-	return HuntProps.BuildProp(template, size)
+	local egg = HuntProps.BuildProp(template, size)
+	if egg then egg:SetAttribute("WorldOutline", "AnimalOutline") end
+	return egg
 end
 
 -- `animalName` at its rolled `scale` (its Model:ScaleTo factor).

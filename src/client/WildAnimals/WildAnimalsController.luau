@@ -15,8 +15,10 @@
 
 	The hunt reads them through here: which animal a part belongs to, where
 	each one is, Freeze (stop the target in its tracks for the shot), Remove
-	(it's been shot - the hunt plays its fall and takes the model) and KeepClear
-	(fade out the ones that would walk through a close-up).
+	(it's been shot - the hunt plays its fall and takes the model), KeepClear
+	(fade out the ones that would walk through a close-up) and FocusShot
+	(during a shot only the target is on screen: the others are taken out of
+	the Workspace, effects and all, and no new ones are drawn until it ends).
 
 	The models live in a client-made Workspace.<HuntConfig.WILD_FOLDER_NAME>
 	folder.
@@ -48,6 +50,8 @@ local byModel: { [Model]: string } = {}
 -- On the roster but not drawn: not set off yet, or too far away.
 local waiting: { [string]: HuntConfig.WildAnimal } = {}
 local folder: Folder
+-- The animal being shot (FocusShot): every other one is hidden meanwhile.
+local shotTarget: string? = nil
 -- The spot being kept clear for a close-up (KeepClear), nil for none.
 local clearCenter: Vector3? = nil
 -- The furthest the camera has been from that spot: how far around it is clear.
@@ -115,7 +119,7 @@ local function DrawNearest(cameraPosition: Vector3, now: number)
 	for id, wild in waiting do
 		if now >= wild.EndsAt then
 			waiting[id] = nil
-		elseif now >= wild.StartsAt then
+		elseif not shotTarget and now >= wild.StartsAt then
 			local distance = DistanceFrom(wild, cameraPosition)
 			if distance <= HuntConfig.WILD_ACTIVE_DISTANCE then
 				table.insert(ready, { Wild = wild, Distance = distance })
@@ -164,11 +168,34 @@ local function Update(deltaTime: number)
 		elseif DistanceFrom(wild, cameraPosition) > releaseDistance then
 			Erase(id, animal)
 			waiting[id] = wild
+		elseif shotTarget and id ~= shotTarget then
+			continue
 		else
 			local ground, facing, jumping = WildCrossing.Sample(wild, now)
 			WildAnimalModel.Place(body, ground, facing)
+			if not body.Model.Parent then body.Model.Parent = folder end
 			WildAnimalModel.SetWalking(body, not jumping)
 			StepFade(body, ground, cameraPosition, deltaTime)
+		end
+	end
+end
+
+-- Hide whole models, including mutation effects. The shot keeps its model
+-- after Remove hands it to the impact sequence. Queue new arrivals until reset.
+function WildAnimalsController.FocusShot(target: string?)
+	if shotTarget == target then return end
+	shotTarget = target
+	if not target then
+		Update(0)
+		return
+	end
+	for id, animal in animals do
+		local body = animal.Body
+		if id == target then
+			WildAnimalModel.SetFade(body, 0)
+		else
+			WildAnimalModel.SetWalking(body, false)
+			body.Model.Parent = nil
 		end
 	end
 end
@@ -212,7 +239,9 @@ end
 function WildAnimalsController.All(): { [string]: Model }
 	local list = {}
 	for id, animal in animals do
-		list[id] = animal.Body.Model
+		if not shotTarget or id == shotTarget then
+			list[id] = animal.Body.Model
+		end
 	end
 	return list
 end

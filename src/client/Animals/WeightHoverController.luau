@@ -56,6 +56,9 @@ local function EndHover()
 	end
 	hoveredModel = nil
 	if hoverHighlight then
+		local owner = hoverHighlight.Parent
+		local baseOutline = owner and owner:FindFirstChild("AnimalOutline")
+		if baseOutline and baseOutline:IsA("Highlight") then baseOutline.Enabled = true end
 		hoverHighlight:Destroy()
 		hoverHighlight = nil
 	end
@@ -86,6 +89,8 @@ local function BeginHover(model: Model)
 	hoveredModel = model
 	weightLabel.Text = `{NumberFormat.Format(model:GetAttribute("WeightKg") or 0)} Kg`
 
+	local baseOutline = model:FindFirstChild("AnimalOutline")
+	if baseOutline and baseOutline:IsA("Highlight") then baseOutline.Enabled = false end
 	local highlight = Instance.new("Highlight")
 	highlight.FillColor = Color3.new(1, 1, 1)
 	highlight.OutlineColor = Color3.new(1, 1, 1)

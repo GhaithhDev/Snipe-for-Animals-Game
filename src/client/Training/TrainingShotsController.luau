@@ -10,8 +10,15 @@
 	(Levels[level].ShotsPerSecond) and the x2 boost doubles it. The Range
 	itself comes from the server (TrainingService); this is only the look.
 
-	The Leave button (Main.Frames.TrainingLeave) shows while training and
-	steps off (Training.RequestLeave); jumping does too.
+	Before the first shot the dummy runs out to its spot (TrainingDummyRun),
+	and the server holds the first Range gain back for as long. While
+	training the camera goes over the shoulder (TrainingCamera), the HUD
+	clears down (TrainingHUD) and the progress panel shows
+	(TrainingProgressPanel). Shots play into TrainingConfig.SOUND_GROUP,
+	which the minigames mute while they're open.
+
+	The Leave button (Main.Frames.TrainingLeave) shows with the progress
+	panel and steps off (Training.RequestLeave); jumping does too.
 
 	Reads PlayerData.OnTraining, TrainingX2Active and TrainingLevel, and the
 	dummy model from TrainingController.
@@ -39,6 +46,10 @@ local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 --//Modules
 local HuntSounds = require(script.Parent.Parent.Hunt.HuntSounds)
+local TrainingCamera = require(script.Parent.TrainingCamera)
+local TrainingDummyRun = require(script.Parent.TrainingDummyRun)
+local TrainingHUD = require(script.Parent.TrainingHUD)
+local TrainingProgressPanel = require(script.Parent.TrainingProgressPanel)
 
 local localPlayer = Players.LocalPlayer
 local X2Boost = TrainingConfig.X2Boost
@@ -109,27 +120,60 @@ local function Shoot()
 		return
 	end
 	HeldGunController.Fire(character)
-	HuntSounds.Play(TrainingConfig.SHOT_SOUND, nil, TrainingConfig.SHOT_VOLUME)
+	HuntSounds.Play(TrainingConfig.SHOT_SOUND, nil, TrainingConfig.SHOT_VOLUME, TrainingConfig.SOUND_GROUP)
 	local dummy = TrainingController.GetTrainingModel()
 	if dummy then
 		HitDummy(dummy)
 	end
 end
 
-local function ShootWhileTraining(mySession: number)
-	while session == mySession and onTraining.Value do
-		Shoot()
-		task.wait(SecondsPerShot())
+local function ResetDummy()
+	SettleDummy()
+	local model = TrainingController.GetTrainingModel()
+	local rest = TrainingController.GetDummyRest()
+	if model and rest then
+		model:PivotTo(rest)
 	end
 end
 
-local function OnTrainingChanged(leaveButton: GuiObject)
+-- The dummy runs out first (TrainingDummyRun), then the shots start; a
+-- dummy swapped mid-session (an upgrade) is put at the run's end spot.
+local function ShootWhileTraining(mySession: number)
+	local start = os.clock()
+	local placed: Model? = nil
+	while session == mySession and onTraining.Value do
+		local dummy = TrainingController.GetTrainingModel()
+		local rest = TrainingController.GetDummyRest()
+		local elapsed = os.clock() - start
+		if not dummy or not rest then
+			RunService.RenderStepped:Wait()
+		elseif elapsed < TrainingConfig.DUMMY_RUN_TIME then
+			dummy:PivotTo(TrainingDummyRun.Pose(rest, elapsed))
+			RunService.RenderStepped:Wait()
+		else
+			if dummy ~= placed then
+				dummy:PivotTo(TrainingDummyRun.RunEnd(rest))
+				placed = dummy
+			end
+			Shoot()
+			task.wait(SecondsPerShot())
+		end
+	end
+end
+
+local function StopSession()
 	session += 1
-	leaveButton.Visible = onTraining.Value
+	TrainingCamera.Stop()
+	ResetDummy()
+end
+
+local function OnTrainingChanged()
 	if onTraining.Value then
+		session += 1
+		TrainingCamera.Begin(TrainingController.GetDummyRest)
 		task.spawn(ShootWhileTraining, session)
 	else
-		SettleDummy()
+		StopSession()
 	end
 end
 
@@ -143,12 +187,13 @@ function TrainingShotsController.Start()
 		Net:RemoteEvent(RemoteConfig.Training.RequestLeave.Name):FireServer()
 	end)
 
-	onTraining.Changed:Connect(function()
-		OnTrainingChanged(leaveButton)
-	end)
+	task.spawn(TrainingProgressPanel.Bind, onTraining, leaveButton)
+	task.spawn(TrainingHUD.Bind, onTraining)
+	localPlayer.CharacterRemoving:Connect(StopSession)
+	onTraining.Changed:Connect(OnTrainingChanged)
 	RunService.RenderStepped:Connect(UpdateSquash)
 	if onTraining.Value then
-		OnTrainingChanged(leaveButton)
+		OnTrainingChanged()
 	end
 end
 

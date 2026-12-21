@@ -9,7 +9,7 @@
 
 local TrainingConfig = {}
 
-TrainingConfig.MAX_LEVEL = 7
+TrainingConfig.MAX_LEVEL = 15
 
 -- The folder in ReplicatedStorage.Shared.Assets.BaseModels holding one training
 -- dummy model per level, each named after its level ("1", "2", ...).
@@ -28,15 +28,28 @@ TrainingConfig.Levels = {
 	[5] = { UpgradeCost = 6_000_000, RangePerSecond = 200, ShotsPerSecond = 3.5 },
 	[6] = { UpgradeCost = 100_000_000, RangePerSecond = 700, ShotsPerSecond = 4 },
 	[7] = { UpgradeCost = 1_600_000_000, RangePerSecond = 2500, ShotsPerSecond = 5 },
+	[8] = { UpgradeCost = 6_000_000_000, RangePerSecond = 5000, ShotsPerSecond = 5 },
+	[9] = { UpgradeCost = 20_000_000_000, RangePerSecond = 9900, ShotsPerSecond = 5.5 },
+	[10] = { UpgradeCost = 65_000_000_000, RangePerSecond = 16500, ShotsPerSecond = 5.5 },
+	[11] = { UpgradeCost = 200_000_000_000, RangePerSecond = 27000, ShotsPerSecond = 6 },
+	[12] = { UpgradeCost = 600_000_000_000, RangePerSecond = 42000, ShotsPerSecond = 6 },
+	[13] = { UpgradeCost = 2000_000_000_000, RangePerSecond = 65000, ShotsPerSecond = 6.5 },
+	[14] = { UpgradeCost = 6000_000_000_000, RangePerSecond = 98000, ShotsPerSecond = 7 },
+	[15] = { UpgradeCost = 18000_000_000_000, RangePerSecond = 150000, ShotsPerSecond = 7.5 },
 }
 
 TrainingConfig.RANGE_TICK_INTERVAL = 1 -- seconds between Range-stat gains while training
 
+-- Training's own sounds (shots, the Range collect, the x2 boost) play into
+-- this Studio-built SoundService.Groups SoundGroup, which the minigames mute
+-- while they're open (SoundController.SetGroupMuted).
+TrainingConfig.SOUND_GROUP = "Training"
+
 -- Where a training player stands, relative to the plot's TrainingCFrame
--- marker (the dummy's pivot): this offset in the marker's own space, turned
+-- marker (the ring center): this offset in the marker's own space, turned
 -- to face the dummy. The marker's -Z (its LookVector) is the dummy's front.
 -- The Y lets gravity settle them on the floor (the lock only pins X/Z).
-TrainingConfig.STAND_OFFSET = Vector3.new(0, -3.5, -10)
+TrainingConfig.STAND_OFFSET = Vector3.new(0, -3.5, -4.5)
 
 -- Each shot at the dummy (TrainingShotsController, client side): the gun
 -- fires (HeldGunController.Fire: shoot animation and muzzle flash), SHOT_SOUND at
@@ -59,8 +72,7 @@ TrainingConfig.LEAVE_SOUND = "UI_click"
 
 -- The trigger zone: a player whose root comes within TRIGGER_RADIUS studs of
 -- their plot's TrainingCFrame marker (measured flat, height ignored) is put
--- on the dummy. Keep it under STAND_OFFSET's distance, or a player stood
--- there after leaving would be put straight back on. The owner sees this
+-- into training until released. Walk outside to rearm. The owner sees this
 -- circle on the floor as a dashed ring (TrainingRangeRing, client): the
 -- Studio-built ReplicatedStorage.Shared.Assets.BaseModels.<RANGE_RING_MODEL>
 -- (pivot at its centre), its dashes laid out at exactly this radius, its
@@ -68,9 +80,105 @@ TrainingConfig.LEAVE_SOUND = "UI_click"
 -- marker (looked for up to RANGE_RING_FLOOR_RAY studs down), so the dashes
 -- sit half-sunk into it.
 TrainingConfig.TRIGGER_RADIUS = 6.5
+
+-- Where the dummy rests before training, in the TrainingCFrame marker's own
+-- space: on the ring's edge (Z = TRIGGER_RADIUS, behind the marker), Y down
+-- from the marker to the dummy's pivot. The Y is only a fallback while the
+-- floor streams in - TrainingController re-measures it from the ring.
+TrainingConfig.DUMMY_OFFSET = Vector3.new(0, -1.2869, 6.5)
+
+-- When training starts the dummy turns its back, hops Distance studs away
+-- and turns to face the player again before the first shot
+-- (TrainingDummyRun.Pose).
+TrainingConfig.DUMMY_RUN = {
+	Distance = 12, -- studs it hops away from its rest spot
+	Turn = 0.25, -- seconds for each half-turn (away, then back)
+	TurnLift = 0.55, -- studs it bobs up mid-turn away
+	TurnBackLift = 0.6, -- studs it bobs up mid-turn back
+	Hops = 3, -- hops to cover Distance
+	HopTime = 0.32, -- seconds per hop
+	Height = 1.45, -- studs each hop rises at its peak
+	HopRoll = 8, -- degrees it rocks side to side per hop
+	Settle = 0.12, -- seconds of stillness after the turn back, before shots
+}
+local run = TrainingConfig.DUMMY_RUN
+-- The whole run-out, in seconds. The server grants no Range until it's over
+-- (TrainingService, readyAt), so the first gain lands with the first shot.
+TrainingConfig.DUMMY_RUN_TIME = 2 * run.Turn + run.Hops * run.HopTime + run.Settle
+
+-- The dummy's rest CFrame for a ring centred on `center` (the marker's CFrame).
+function TrainingConfig.DummyCFrame(center: CFrame): CFrame
+	return center * CFrame.new(TrainingConfig.DUMMY_OFFSET)
+end
+
+-- The ShotReward board on each dummy ("+<range per shot>"): its amount is
+-- right-aligned against a fixed-width unit, so short amounts shift the board
+-- left by SHIFT_PER_CHAR (board widths) per character under FULL_CHARS, up to
+-- MAX_SHIFT, to keep the pair centred over the dummy.
+TrainingConfig.SHOT_REWARD = { FULL_CHARS = 5, SHIFT_PER_CHAR = 0.033, MAX_SHIFT = 0.1 }
+
+-- The over-the-shoulder camera while training (TrainingCamera). Distances
+-- are studs from the dummy's rest spot; the *_PER_LEVEL values add per
+-- level above 1, up to LEVEL_CAP, since bigger dummies need a wider view.
+TrainingConfig.CAMERA = {
+	FIELD_OF_VIEW = 64, -- degrees
+	DEPTH = 17.5, -- studs out in front of the dummy (towards the player)
+	DEPTH_PER_LEVEL = 0.58,
+	SIDE = 5.3, -- studs to the right, on a WIDE_ASPECT screen
+	SIDE_PER_LEVEL = 0.45,
+	HEIGHT = 0.35, -- studs above the dummy's pivot
+	HEIGHT_PER_LEVEL = 0.18,
+	TILT_DOWN = 0.035, -- how far the look dips below level (direction Y)
+	TILT_DOWN_PER_LEVEL = 0.014, -- less dip per level (it's higher up already)
+	LEVEL_CAP = 7, -- levels past this frame like this one
+	-- The side shift scales with the screen's aspect against WIDE_ASPECT,
+	-- clamped to these, so portrait phones don't push the dummy off screen.
+	WIDE_ASPECT = 1.35,
+	SIDE_SCALE_MIN = 0.35,
+	SIDE_SCALE_MAX = 1.15,
+	-- The look aims this share of the way towards the run-out's end spot
+	-- (RUN_END_INSET studs short of it), the rest towards the rest spot.
+	AIM_AT_RUN_END = 0.56,
+	RUN_END_INSET = 1,
+}
+
+-- The training progress panel (TrainingProgressPanel). It's laid out at
+-- DESIGN_SIZE pixels and scaled to fill SCREEN_WIDTH / SCREEN_HEIGHT of the
+-- screen, whichever is smaller.
+TrainingConfig.PROGRESS = {
+	DESIGN_SIZE = Vector2.new(540, 165),
+	SCREEN_WIDTH = 0.87,
+	SCREEN_HEIGHT = 0.205,
+	-- The header's text size: HEADER_TEXT_WIDTH / its length in characters
+	-- (HEADER_FIXED_CHARS for "RANGE: " plus the amount), at most the max.
+	HEADER_MAX_TEXT_SIZE = 46,
+	HEADER_TEXT_WIDTH = 735,
+	HEADER_FIXED_CHARS = 7,
+	RANGE_TEXT = "RANGE: ",
+	NEXT_TEXT = "NEXT: ",
+	ALL_UNLOCKED_TEXT = "ALL AREAS UNLOCKED",
+	ALL_UNLOCKED_RATIO_TEXT = "100%", -- the bar's text past the last area
+	-- The bar's Cutoff gradient Offset.X when full: just past 0.5, so no
+	-- unfilled sliver shows.
+	FULL_CUTOFF = 0.51,
+	AMOUNT_COLOR = "#FF5543", -- the Range amount
+	AREA_COLOR = "#FFCA64", -- the next area's name
+}
+
+-- While training, every HUD child and LeftIcons button is hidden except
+-- these (TrainingHUD), and so is the Hide GUI button.
+TrainingConfig.HUD_KEEP = { "Stats", "MiniGames", "X2Range", "LeftIcons" }
+TrainingConfig.HUD_KEEP_LEFT_ICONS = { "Store" }
 TrainingConfig.RANGE_RING_MODEL = "TrainingRangeRing"
 TrainingConfig.RANGE_RING_LIFT = 0.05
 TrainingConfig.RANGE_RING_FLOOR_RAY = 30
+-- The ring turns RANGE_RING_SPIN_SPEED degrees a second and its dashes'
+-- PointLights pulse between Brightness - Swing and Brightness + Swing,
+-- Speed radians a second - only while the camera is within
+-- RANGE_RING_ANIMATE_DISTANCE studs of it.
+TrainingConfig.RANGE_RING_SPIN_SPEED = 18
+TrainingConfig.RANGE_RING_PULSE = { Brightness = 0.75, Swing = 0.2, Speed = 2.6 }
+TrainingConfig.RANGE_RING_ANIMATE_DISTANCE = 150
 
 -- Whether `position` is inside the trigger zone of the dummy at `marker`
 -- (the plot's TrainingCFrame), so the server's check and the ring agree.

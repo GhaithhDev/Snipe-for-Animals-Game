@@ -219,7 +219,7 @@ local function fill(offer)
 end
 
 local function tryOffer()
-	if shown or not frame or not popupController then
+	if shown or not frame or not popupController or popupController.IsBlocked() then
 		return
 	end
 	-- Don't burn the session's one shot on a popup nobody would see, and don't
@@ -238,6 +238,11 @@ local function tryOffer()
 		return
 	end
 
+	-- Blocked (stepped onto the shooting line) while the request was out: drop it rather
+	-- than wait, so a second tryOffer can't queue a duplicate popup.
+	if popupController.IsBlocked() then
+		return
+	end
 	shown = true
 	fill(offer)
 	popupController.Open(frame)

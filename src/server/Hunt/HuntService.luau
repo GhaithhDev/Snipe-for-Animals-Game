@@ -103,9 +103,13 @@ local function DistanceTo(wild: HuntConfig.WildAnimal): number?
 	return ShootingLine.Distance(line, (WildCrossing.Sample(wild, now)))
 end
 
-local function IsInRange(player: Player, wild: HuntConfig.WildAnimal): boolean
+local function IsInRange(player: Player, wild: HuntConfig.WildAnimal, selected: unknown?): boolean
 	local distance = DistanceTo(wild)
 	local range = DataManager.Get(player, "Range") or 0
+	if selected ~= nil then
+		if typeof(selected) ~= "number" or selected ~= selected then return false end
+		range = math.clamp(selected, 0, range)
+	end
 	return distance ~= nil and distance <= HuntConfig.GetMaxDistance(range) + HuntConfig.RANGE_SLACK
 end
 
@@ -182,12 +186,12 @@ local function Roll(player: Player, wild: HuntConfig.WildAnimal): HuntConfig.Res
 	}
 end
 
-local function OnShoot(player: Player, wildId: unknown): HuntConfig.Result?
+local function OnShoot(player: Player, wildId: unknown, selected: unknown?): HuntConfig.Result?
 	if typeof(wildId) ~= "string" or #wildId > 32 or not CanShoot(player) then
 		return nil
 	end
 	local wild = WildAnimalsService.Get(player, wildId)
-	if not (wild and IsInRange(player, wild)) then
+	if not (wild and IsInRange(player, wild, selected)) then
 		return nil
 	end
 

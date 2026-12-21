@@ -81,10 +81,12 @@ function RangeCollect.InFlightValue(): number
 	return if effect then effect:InFlightValue() else 0
 end
 
--- Stops new bursts while a full-screen panel (the Flappy Bird mini game) is up;
+-- Stops new bursts while any key holds them hidden (a minigame is up);
 -- frames already flying just finish.
-function RangeCollect.SetHidden(value: boolean)
-	hidden = value
+local hideKeys: { [string]: true } = {}
+function RangeCollect.SetHidden(key: string, value: boolean)
+	hideKeys[key] = if value then true else nil
+	hidden = next(hideKeys) ~= nil
 end
 
 function RangeCollect.Start()
@@ -109,7 +111,8 @@ function RangeCollect.Start()
 		LandSound = SfxSound(RangeCollectConfig.Sounds.Land),
 		-- through SoundController so the Settings SFX slider still scales them
 		PlaySound = function(sound: Sound)
-			SoundController.PlayLocalSound(sound)
+			-- Into the training group, which the minigames mute.
+			SoundController.PlayLocalSound(sound, TrainingConfig.SOUND_GROUP)
 		end,
 	})
 	effect.Changed:Connect(function()

@@ -65,10 +65,22 @@ local SLOT_CORNER_RADIUS: UDim = targetScript:GetAttribute("CornerRadius") or UD
 
 -- Tooltips (border color, padding, and other static look is authored on the SlotTemplate)
 local TOOLTIP_CORNER_RADIUS: UDim = SLOT_CORNER_RADIUS - UDim.new(0, 5) or UDim.new(0, 3)
-local TOOLTIP_BACKGROUND_COLOR: Color3 = targetScript:GetAttribute("BackgroundColor3")
-	or Color3.new(25 / 255, 27 / 255, 29 / 255)
-local TOOLTIP_HEIGHT: number = 16
-local TOOLTIP_OFFSET: number = -5 -- From to
+-- The hover tooltip's look (a dark card with the tool's name, and its rarity
+-- for animals): background, text limit, outline, padding and size. Sizes are
+-- pixels at the hotbar's base scale (ScaledPx), clamped to the MIN/MAX.
+local TOOLTIP_STYLE = {
+	BackgroundColor = Color3.fromRGB(25, 28, 39),
+	BackgroundTransparency = 0.08,
+	TextColor = Color3.new(1, 1, 1),
+	Font = Font.fromEnum(Enum.Font.FredokaOne),
+	MaxTextSize = 18,
+	StrokeThickness = 2,
+	PaddingY = 5,
+	Width = 230, MinWidth = 150, MaxWidth = 260,
+	Height = 64, MinHeight = 48, MaxHeight = 76,
+	Lift = 10, -- pixels above the slot
+	ZIndex = 20,
+}
 
 -- Backpack button (sits left of the hotbar, styled like a hotbar slot)
 local BACKPACK_BUTTON_IMAGE: string = "rbxassetid://128794614696413"
@@ -478,10 +490,10 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			local icon: string = tool.TextureId
 			ToolIcon.Image = icon
 
-			-- Icon placement is otherwise fully hands-off (Studio-authored); a tool with
-			-- a truthy CenteredIcon attribute is the one deliberate exception, and gets
-			-- explicitly centered instead.
-			if tool:GetAttribute("CenteredIcon") then
+			-- Hotbar slots (the ones with a tooltip) show the icon centred and no
+			-- name - the name moved into the hover tooltip. Elsewhere icon placement
+			-- is Studio-authored, except a tool with a truthy CenteredIcon attribute.
+			if ToolTip or tool:GetAttribute("CenteredIcon") then
 				ToolIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 				ToolIcon.Position = UDim2.fromScale(0.5, 0.5)
 			else
@@ -493,7 +505,7 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			-- Satchel), following whatever the SlotTemplate authored — except a tool
 			-- with a truthy HideName attribute, which forces it off regardless.
 			ToolName.Text = tool.Name
-			ToolName.Visible = defaultToolNameVisible and not tool:GetAttribute("HideName")
+			ToolName.Visible = not ToolTip and defaultToolNameVisible and not tool:GetAttribute("HideName")
 			SetToolNameGradient(tool:GetAttribute("Rarity"))
 
 			-- Mirrors the Tool's Category attribute onto the slot so outside code (the
@@ -503,7 +515,13 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 
 			-- If there is a tooltip, then show it
 			if ToolTip and tool:IsA("Tool") then --NOTE: HopperBin
-				ToolTip.Text = tool.ToolTip
+				local rarity = tool:GetAttribute("Rarity")
+				local title = tool.Name
+				if tool:GetAttribute("AnimalName") then
+					ToolTip.Text = title .. (if rarity then "\n" .. tostring(rarity) else "")
+				else
+					ToolTip.Text = if tool.ToolTip ~= "" then tool.ToolTip else title
+				end
 				slot:ApplyTextScale() -- also places the tooltip box
 			end
 		end
@@ -771,19 +789,37 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 		-- ToolTip stuff
 		ToolTip = SlotFrame:WaitForChild("ToolTip") :: TextLabel
 		ToolTip.Text = ""
-		ToolTip.TextColor3 = TEXT_COLOR
+		ToolTip.TextColor3 = TOOLTIP_STYLE.TextColor
 		ToolTip.TextStrokeTransparency = TEXT_STROKE_TRANSPARENCY
 		ToolTip.TextStrokeColor3 = TEXT_STROKE_COLOR
-		ToolTip.FontFace = Font.new(FONT_FAMILY.Family, Enum.FontWeight.Medium, Enum.FontStyle.Normal)
-		ToolTip.BackgroundColor3 = TOOLTIP_BACKGROUND_COLOR
-		ToolTip.BackgroundTransparency = SLOT_LOCKED_TRANSPARENCY
+		ToolTip.FontFace = TOOLTIP_STYLE.Font
+		ToolTip.BackgroundColor3 = TOOLTIP_STYLE.BackgroundColor
+		ToolTip.BackgroundTransparency = TOOLTIP_STYLE.BackgroundTransparency
+		ToolTip.AutomaticSize = Enum.AutomaticSize.None
+		ToolTip.TextWrapped = true
+		ToolTip.TextScaled = true
+		ToolTip.ZIndex = TOOLTIP_STYLE.ZIndex
+		-- Styled here like the rest of Satchel's slot (its template is the
+		-- package's own); each slot's tooltip gets these once.
+		local limit = ToolTip:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
+		limit.MaxTextSize = TOOLTIP_STYLE.MaxTextSize
+		limit.Parent = ToolTip
+		local border = ToolTip:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
+		border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		border.Thickness = TOOLTIP_STYLE.StrokeThickness
+		border.Parent = ToolTip
+		local pad = ToolTip:FindFirstChildOfClass("UIPadding")
+		if pad then
+			pad.PaddingTop = UDim.new(0, TOOLTIP_STYLE.PaddingY)
+			pad.PaddingBottom = UDim.new(0, TOOLTIP_STYLE.PaddingY)
+		end
 		ToolTip.Visible = false
 
 		local ToolTipCorner: UICorner = ToolTip:WaitForChild("Corner") :: UICorner
 		ToolTipCorner.CornerRadius = TOOLTIP_CORNER_RADIUS
 
 		SlotFrame.MouseEnter:Connect(function(): ()
-			if ToolTip.Text ~= "" then
+			if ToolTip.Text ~= "" and not next(Dragging) then
 				ToolTip.Visible = true
 			end
 		end)
@@ -835,6 +871,7 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 
 		SlotFrame.DragBegin:Connect(function(dragPoint: UDim2): ()
 			Dragging[SlotFrame] = true
+			if ToolTip then ToolTip.Visible = false end
 			startPoint = dragPoint
 
 			SlotFrame.BorderSizePixel = 2
@@ -976,8 +1013,12 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 		end
 		if ToolTip then
 			ToolTip.TextSize = fontSize
-			ToolTip.Size = UDim2.fromOffset(0, ScaledPx(TOOLTIP_HEIGHT))
-			ToolTip.Position = UDim2.new(0.5, 0, 0, -ScaledPx(-TOOLTIP_OFFSET))
+			local style = TOOLTIP_STYLE
+			ToolTip.Size = UDim2.fromOffset(
+				math.clamp(ScaledPx(style.Width), style.MinWidth, style.MaxWidth),
+				math.clamp(ScaledPx(style.Height), style.MinHeight, style.MaxHeight)
+			)
+			ToolTip.Position = UDim2.new(0.5, 0, 0, -ScaledPx(style.Lift))
 		end
 		if toolNameStroke then
 			toolNameStroke.Thickness = ScaledPx(baseToolNameStrokeThickness)

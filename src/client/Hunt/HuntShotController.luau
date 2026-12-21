@@ -27,6 +27,7 @@ local HeldGunController = require(script.Parent.Parent.Guns.HeldGunController)
 --//Modules
 local HuntCamera = require(script.Parent.HuntCamera)
 local HuntSounds = require(script.Parent.HuntSounds)
+local RangeChoice = require(script.Parent.RangeChoice)
 
 local HuntShotController = {}
 
@@ -36,7 +37,7 @@ local function RequestResult(wildId: string): () -> HuntConfig.Result?
 	local result: HuntConfig.Result? = nil
 	local answered = false
 	task.spawn(function()
-		local ok, value = pcall(Net.Invoke, Net, RemoteConfig.Hunt.Shoot.Name, wildId)
+		local ok, value = pcall(Net.Invoke, Net, RemoteConfig.Hunt.Shoot.Name, wildId, RangeChoice.GetSelected())
 		result = if ok then value else nil
 		answered = true
 	end)

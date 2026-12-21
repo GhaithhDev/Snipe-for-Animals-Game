@@ -65,12 +65,13 @@ end
 -- Clones the "!" onto `anchor` and keeps it in step with the given keys'
 -- Affordable* attributes until the billboard is destroyed. With `title`, a
 -- billboard already on the anchor, the "!" sits above that instead. Does
--- nothing if the anchor already has one.
-function AffordNoticeController.Attach(anchor: BasePart, keys: { string }, side: number, title: BillboardGui?)
+-- nothing if the anchor already has one. Returns a SetSuppressed(hidden)
+-- function that keeps the "!" down while true (nil if nothing was attached).
+function AffordNoticeController.Attach(anchor: BasePart, keys: { string }, side: number, title: BillboardGui?): ((hidden: boolean) -> ())?
 	local template = NoticeTemplate()
 	-- Checked after the template, which can yield while it replicates.
 	if anchor:FindFirstChild(template.Name) then
-		return
+		return nil
 	end
 	local notice = template:Clone()
 	local canvas = side * AffordabilityConfig.NOTICE_CANVAS_SCALE
@@ -131,7 +132,14 @@ function AffordNoticeController.Attach(anchor: BasePart, keys: { string }, side:
 		):Play()
 	end
 
+	-- Set by the anchor's owner (SetSuppressed) to keep the "!" down while
+	-- its sign is hidden, whatever the keys say.
+	local suppressed = false
 	local function RefreshVisible()
+		if suppressed then
+			notice.Enabled = false
+			return
+		end
 		for _, key in keys do
 			if localPlayer:GetAttribute(AffordabilityConfig.AttributeName(key)) ~= nil then
 				notice.Enabled = true
@@ -156,6 +164,10 @@ function AffordNoticeController.Attach(anchor: BasePart, keys: { string }, side:
 	RefreshVisible()
 	if notice.Enabled then
 		Pop()
+	end
+	return function(hidden: boolean)
+		suppressed = hidden
+		RefreshVisible()
 	end
 end
 

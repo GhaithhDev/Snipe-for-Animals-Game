@@ -13,7 +13,13 @@
 	     (TrainingConfig.STAND_OFFSET) and held there (position re-anchored
 	     every Heartbeat) until they jump or press Leave (RequestLeave),
 	     gaining TrainingConfig.Levels[TrainingLevel].RangePerSecond into
-	     PlayerData.Range every RANGE_TICK_INTERVAL while locked. Range is
+	     PlayerData.Range every RANGE_TICK_INTERVAL while locked - starting
+	     only once the dummy's run-out is over (DUMMY_RUN_TIME after the
+	     lock), so the first gain lands with the first shot. After leaving
+	     they must walk out of the ring before it can catch them again.
+	     Every loaded player also gets a TrainingRangePerShot attribute (what
+	     each shot is worth to them now, boosts included) for the "+N" board
+	     over their dummy. Range is
 	     how far down the valley they can shoot (HuntConfig.GetMaxDistance).
 	     The shooting itself is the client's (TrainingShotsController plays
 	     the gun's shoot animation, which replicates).
@@ -73,7 +79,10 @@ local baseItemsSpawnCFrames = Workspace:WaitForChild("Functional"):WaitForChild(
 
 local TrainingService = {}
 
-local lockedPlayers: { [Player]: { anchorCFrame: CFrame } } = {}
+-- readyAt: os.clock() when the dummy's run-out ends and gains start.
+local lockedPlayers: { [Player]: { anchorCFrame: CFrame, readyAt: number } } = {}
+-- Players who left training and haven't walked out of the ring since.
+local waitingForExit: { [Player]: boolean } = {}
 local cooldownUntil: { [Player]: number } = {}
 
 local X2Boost = TrainingConfig.X2Boost
@@ -119,12 +128,15 @@ function TrainingService.ApplyWalkSpeed(player: Player)
 	humanoid.WalkSpeed = player:GetAttribute("AdminWalkSpeed") or WalkSpeedConfig.WALK_SPEED
 end
 
+-- Loaded players, who get the TrainingRangePerShot attribute each tick.
+local loadedPlayers: { [Player]: boolean } = {}
 local function SetupPlayer(player: Player)
 	DataManager.YieldUntilLoadedOrReleased(player)
 	if not player:IsDescendantOf(Players) then
 		return
 	end
 
+	loadedPlayers[player] = true
 	-- Create both BoolValues up front so X2TrainingController's WaitForChild
 	-- resolves before the player can possibly lock on.
 	DataManager.SyncToClient(player, X2Boost.ON_TRAINING_VALUE, false)
@@ -221,6 +233,7 @@ function TrainingService.ReleaseLock(player: Player)
 		return
 	end
 	lockedPlayers[player] = nil
+	waitingForExit[player] = true
 	cooldownUntil[player] = os.clock() + TrainingConfig.RELEASE_COOLDOWN
 	TrainingService.ClearX2Boost(player)
 	DataManager.SyncToClient(player, X2Boost.ON_TRAINING_VALUE, false)
@@ -238,7 +251,8 @@ end
 -- facing the dummy (flat).
 local function GetStandCFrame(marker: BasePart): CFrame
 	local position = marker.CFrame:PointToWorldSpace(TrainingConfig.STAND_OFFSET)
-	local target = Vector3.new(marker.Position.X, position.Y, marker.Position.Z)
+	local dummy = TrainingConfig.DummyCFrame(marker.CFrame).Position
+	local target = Vector3.new(dummy.X, position.Y, dummy.Z)
 	if (target - position).Magnitude < 1e-3 then
 		return CFrame.new(position) * marker.CFrame.Rotation
 	end
@@ -260,7 +274,7 @@ local function LockPlayer(player: Player, marker: BasePart)
 	rootPart.AssemblyAngularVelocity = Vector3.zero
 	local anchorCFrame = GetStandCFrame(marker)
 	character:PivotTo(anchorCFrame)
-	lockedPlayers[player] = { anchorCFrame = anchorCFrame }
+	lockedPlayers[player] = { anchorCFrame = anchorCFrame, readyAt = os.clock() + TrainingConfig.DUMMY_RUN_TIME }
 	DataManager.SyncToClient(player, X2Boost.ON_TRAINING_VALUE, true)
 	TutorialService.CompleteSection(player, "Train")
 end
@@ -274,10 +288,8 @@ local function CheckProximity()
 		if lockedPlayers[player] then
 			continue
 		end
-		if (cooldownUntil[player] or 0) > os.clock() then
-			continue
-		end
-		
+		-- Exits are checked even during the leave cooldown, so walking out
+		-- rearms the ring however soon after leaving.
 
 		local character = player.Character
 		local marker = character and GetTrainingMarker(player)
@@ -286,7 +298,10 @@ local function CheckProximity()
 		end
 
 		local rootPart = character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if rootPart and TrainingConfig.IsInTriggerRange(marker.Position, rootPart.Position) then
+		if not rootPart then continue end
+		if not TrainingConfig.IsInTriggerRange(marker.Position, rootPart.Position) then
+			waitingForExit[player] = nil
+		elseif not waitingForExit[player] and (cooldownUntil[player] or 0) <= os.clock() then
 			LockPlayer(player, marker)
 		end
 	end
@@ -344,13 +359,22 @@ function TrainingService.GetBaseRangePerSecond(player: Player): number
 end
 
 local function TickRangeGain()
-	for player in lockedPlayers do
+	for player in loadedPlayers do
+		local speed = TrainingService.GetX2Multiplier(player)
 		local amount = TrainingService.GetBaseRangePerSecond(player)
 			* RangeBoostService.GetMultiplierForPlayer(player)
 			* ServerBoostService.GetMultiplier()
 			* AdminService.GetXpMultiplier()
-			* TrainingService.GetX2Multiplier(player)
-		if amount > 0 then
+			* speed
+		local level = TrainingConfig.Levels[DataManager.Get(player, "TrainingLevel") or 1]
+		if level then
+			local perShot = amount / (TrainingConfig.RANGE_TICK_INTERVAL * level.ShotsPerSecond * speed)
+			if player:GetAttribute("TrainingRangePerShot") ~= perShot then
+				player:SetAttribute("TrainingRangePerShot", perShot)
+			end
+		end
+		local lock = lockedPlayers[player]
+		if lock and os.clock() >= lock.readyAt and amount > 0 then
 			DataManager.Add(player, "Range", amount)
 		end
 	end
@@ -415,7 +439,9 @@ function TrainingService.Start(Services)
 	end
 	Players.PlayerAdded:Connect(SetupPlayer)
 	Players.PlayerRemoving:Connect(function(player)
+		loadedPlayers[player] = nil
 		lockedPlayers[player] = nil
+		waitingForExit[player] = nil
 		cooldownUntil[player] = nil
 		x2BoostUntil[player] = nil
 		x2NextAllowedAt[player] = nil

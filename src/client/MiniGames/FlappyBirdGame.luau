@@ -12,9 +12,9 @@
 	  Over    - the GameOver card, filled in with what the server paid
 
 	Closing the panel mid-run still finishes the run, so the pipes already
-	passed are paid. Controls and the jump block are FlappyBirdInput's. While
-	it's open everything that would draw over the game is hidden: tutorial
-	arrows and the training dummy's "+X Range" popups and "+X" bursts.
+	passed are paid. Controls and the jump block are FlappyBirdInput's.
+	MiniGamesController hides what would draw over the game (tutorial arrows,
+	the "+X Range" popups and bursts) and mutes training while it's open.
 ]]
 
 --//Services
@@ -33,10 +33,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 --//Controllers
 local FlappyBirdInput = require(script.Parent.FlappyBirdInput)
 local FlappyBirdPipes = require(script.Parent.FlappyBirdPipes)
-local ObjectiveIndicatorController = require(script.Parent.Parent.UI.ObjectiveIndicatorController)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
-local RangeCollect = require(script.Parent.Parent.UIEffects.RangeCollect)
-local RangeIncreaseOverHeadController = require(script.Parent.Parent.UI.RangeIncreaseOverHeadController)
 local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 local Flappy = MiniGamesConfig.FlappyBird
@@ -209,15 +206,8 @@ end
 -- Open / close
 ------------------------------------------------------------------------
 
-local function setOverlaysHidden(value: boolean)
-	ObjectiveIndicatorController.SetHidden(value)
-	RangeIncreaseOverHeadController.SetHidden(value)
-	RangeCollect.SetHidden(value)
-end
-
 local function onOpened()
 	reset()
-	setOverlaysHidden(true)
 	FlappyBirdInput.Enable(ui.Playfield, flap)
 	if not stepConnection then
 		stepConnection = RunService.RenderStepped:Connect(step)
@@ -230,7 +220,6 @@ local function onClosed()
 		stepConnection = nil
 	end
 	FlappyBirdInput.Disable()
-	setOverlaysHidden(false)
 	if state == "Playing" then
 		task.spawn(finishRun, score)
 	end
