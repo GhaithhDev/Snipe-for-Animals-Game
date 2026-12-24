@@ -16,4 +16,15 @@ InventoryConfig.DEFAULT_CATEGORY = InventoryConfig.Categories.Pets
 -- makes room.
 InventoryConfig.MAX_ANIMALS = 100
 
+-- A mutation's name on slots and cards, where it isn't white under its own
+-- gradient (Shared.Assets.Gradients).
+InventoryConfig.MUTATION_TEXT_COLORS = {
+	Gold = Color3.fromRGB(255, 208, 57),
+	Diamond = Color3.fromRGB(95, 242, 255),
+}
+
+-- The star on a backpack card, pinned and not (Transparency: 1 is invisible).
+InventoryConfig.PIN_ON = { Color = Color3.fromRGB(255, 216, 60), Transparency = 0 }
+InventoryConfig.PIN_OFF = { Color = Color3.fromRGB(164, 171, 179), Transparency = 0.28 }
+
 return InventoryConfig

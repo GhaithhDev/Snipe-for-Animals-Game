@@ -263,7 +263,7 @@ local function FillDice(card: GuiObject, gun: GunsConfig.Gun)
 			if child:IsA("UIGradient") or child:IsA("UIStroke") or child:IsA("UICorner") then child:Destroy() end
 		end
 		copy.Size = UDim2.fromScale(1 / #gun.Dice - 0.03, 1)
-		local icon = DiceArt.mount(copy, die.Style, false)
+		local icon = DiceArt.Mount(copy, die.Style, false)
 		local sweep = UIShine.gloss(icon, icon.ZIndex + 2)
 		sweep.Offset = Vector2.new(-2, 0) -- parked out of sight between passes
 		table.insert(motion[card].shine, sweep)

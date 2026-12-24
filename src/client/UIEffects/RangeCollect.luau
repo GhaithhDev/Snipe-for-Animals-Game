@@ -7,7 +7,7 @@
 	abducted by a UFO (UFOEventController.IsAbducting), the gain bursts out of
 	the character and flies into the counter. The gain is split evenly across the source's frames and each frame
 	shows its share. Any other Range gain plays nothing
-	(training shows its own per shot: RangeIncreaseOverHeadController.ShowShot).
+	(training shows its own per shot: TrainingGainPopup).
 
 	The counter ticks up per landing: RangeDisplayController shows Range minus
 	InFlightValue(), and listens to Changed, which fires only after the in-flight

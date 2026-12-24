@@ -1,115 +1,118 @@
+--!strict
 --[[
 	DiceArt
 
-	Draws a die in one of its three looks (GunsConfig Die.Style: Normal, Gold or
-	Rainbow), for the gun shop's cards and the hunt's luck dice. `mount` gives the
-	die showing its six, or a blank face for the caller to put pips on;
-	`mountShop` a die showing any face up to six.
+	A die in one of its three looks (GunsConfig Die.Style: Normal, Gold or
+	Rainbow), for the gun shop's cards and the hunt's luck dice.
 
 	Each look is a 256x256 picture in a StringValue child of this module
 	(Normal.txt, Gold.txt and Rainbow.txt on disk: base64 of Zstd-packed RGBA
 	pixels), turned into one EditableImage shared by every die. If a value is
-	missing or EditableImages aren't allowed, the die is built from frames.
+	missing or EditableImages aren't allowed, the template's own frames show
+	instead.
+
+	Clones Shared.Assets.Dice.<Style>Dice, an ImageLabel holding:
+	  Drawn    hidden Frame, the die built from frames
+	  Pips     Frame of nine hidden pips, "1" to "9", in reading order
+	  Number   TextLabel, for a face past six
 ]]
 
-local codec = game:GetService("EncodingService")
-local assets = game:GetService("AssetService")
-local tiers = {Normal="Normal", Gold="Gold", Rainbow="Rainbow"}
-local cache = {}
-local Art = {}
+--//Services
+local AssetService = game:GetService("AssetService")
+local EncodingService = game:GetService("EncodingService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
--- `tier`'s picture, with the pips painted out when `blank`. Errors if it can't.
-local function build(tier: string, blank: boolean)
-	local packed = script:FindFirstChild(tier)
-	assert(packed, `DiceArt has no {tier} value`)
-	local pixels = codec:DecompressBuffer(codec:Base64Decode(buffer.fromstring(packed.Value)), Enum.CompressionAlgorithm.Zstd)
-	if blank then
-		-- Reconstruct the background through the pip circles for other rolls.
-		for _,cx in {72,176} do
-			for _,cy in {64,121,178} do
-				for dx=-23,22 do
-					local radius = math.ceil(math.sqrt(23.5^2-(dx+.5)^2))
-					local function offset(y) return ((cy+y)*256+cx+dx)*4 end
-					local a,b = offset(-radius-1),offset(radius)
-					for y=-radius,radius-1 do
-						local p = offset(y)
-						for channel=0,2 do
-							local lo,hi = buffer.readu8(pixels,a+channel),buffer.readu8(pixels,b+channel)
-							buffer.writeu8(pixels,p+channel,math.round(lo+(hi-lo)*(y+radius+1)/(2*radius+1)))
-						end
-					end
-				end
+local SIDE = 256
+-- Where the pictures' own pips are, in pixels, and their radius.
+local PIP_COLUMNS = { 72, 176 }
+local PIP_ROWS = { 64, 121, 178 }
+local PIP_RADIUS = 23.5
+-- The Pips that show for each face.
+local FACES = { { 5 }, { 1, 9 }, { 1, 5, 9 }, { 1, 3, 7, 9 }, { 1, 3, 5, 7, 9 }, { 1, 3, 4, 6, 7, 9 } }
+
+local DiceArt = {}
+
+-- Finished pictures by look and blankness; false where one couldn't be made.
+local pictures: { [string]: EditableImage | false } = {}
+
+-- Paints out the pip at (cx, cy), blending down each column from the pixel
+-- above it to the pixel below.
+local function erasePip(pixels: buffer, cx: number, cy: number)
+	for dx = -23, 22 do
+		local radius = math.ceil(math.sqrt(PIP_RADIUS ^ 2 - (dx + 0.5) ^ 2))
+		local function offset(y: number): number
+			return ((cy + y) * SIDE + cx + dx) * 4
+		end
+		local above, below = offset(-radius - 1), offset(radius)
+		for y = -radius, radius - 1 do
+			local pixel = offset(y)
+			for channel = 0, 2 do
+				local from = buffer.readu8(pixels, above + channel)
+				local to = buffer.readu8(pixels, below + channel)
+				local blended = from + (to - from) * (y + radius + 1) / (2 * radius + 1)
+				buffer.writeu8(pixels, pixel + channel, math.round(blended))
 			end
 		end
 	end
-	local size=Vector2.new(256,256)
-	local image=assets:CreateEditableImage({Size=size})
-	if image then image:WritePixelsBuffer(Vector2.zero,size,pixels) end
+end
+
+-- Errors if the picture can't be made.
+local function buildPicture(style: string, blank: boolean): EditableImage
+	local packed = script:FindFirstChild(style)
+	assert(packed and packed:IsA("StringValue"), `DiceArt has no {style} value`)
+	local decoded = EncodingService:Base64Decode(buffer.fromstring(packed.Value))
+	local pixels = EncodingService:DecompressBuffer(decoded, Enum.CompressionAlgorithm.Zstd)
+	if blank then
+		for _, cx in PIP_COLUMNS do
+			for _, cy in PIP_ROWS do
+				erasePip(pixels, cx, cy)
+			end
+		end
+	end
+	local size = Vector2.new(SIDE, SIDE)
+	local image = AssetService:CreateEditableImage({ Size = size })
+	assert(image, "EditableImages aren't available")
+	image:WritePixelsBuffer(Vector2.zero, size, pixels)
 	return image
 end
 
-local function rounded(parent,x,y,w,h,color)
-	local f=Instance.new("Frame")
-	f.BorderSizePixel=0
-	f.Position=UDim2.fromScale(x,y)
-	f.Size=UDim2.fromScale(w,h)
-	f.BackgroundColor3=color
-	f.ZIndex=parent.ZIndex
-	Instance.new("UICorner",f).CornerRadius=UDim.new(.16,0)
-	f.Parent=parent
-	return f
+local function getPicture(style: string, blank: boolean): EditableImage?
+	local key = style .. (if blank then "Blank" else "Six")
+	if pictures[key] == nil then
+		local ok, result = pcall(buildPicture, style, blank)
+		if not ok then
+			warn(`[DiceArt] drawing the {style} die from frames: {result}`)
+		end
+		pictures[key] = if ok then result else false
+	end
+	return pictures[key] or nil
 end
 
--- Fills `parent` with the `name` die: its six, or a blank face when `rolling`.
-function Art.mount(parent: GuiObject, name: string, rolling: boolean): ImageLabel
-	local tier=tiers[name] or "Normal"
-	local icon=Instance.new("ImageLabel")
-	icon.Name=tier.."Dice"
-	icon.Size=UDim2.fromScale(1,1)
-	icon.BackgroundTransparency=1
-	icon.ZIndex=parent.ZIndex
-	icon.Parent=parent
-	local key=tier..(rolling and "Blank" or "Six")
-	if cache[key]==nil then
-		local ok,img=pcall(build,tier,rolling)
-		if not ok then warn(`[DiceArt] drawing the {tier} die from frames: {img}`) end
-		cache[key]=ok and img or false
-	end
-	if cache[key] then
-		icon.ImageContent=Content.fromObject(cache[key])
+-- Fills `parent` with a `style` die: its six, or a blank face for ShowFace.
+function DiceArt.Mount(parent: GuiObject, style: string, blank: boolean): ImageLabel
+	local dice = ReplicatedStorage.Shared.Assets.Dice
+	local die = (dice:FindFirstChild(style .. "Dice") or dice.NormalDice):Clone()
+	die.ZIndex = parent.ZIndex
+	local picture = getPicture(style, blank)
+	if picture then
+		die.ImageContent = Content.fromObject(picture)
 	else
-		-- Restricted devices can still render the same layout with UI primitives.
-		local black=Color3.new()
-		rounded(icon,.023,.023,.954,.954,black)
-		rounded(icon,.0625,.0625,.875,.875,if tier=="Gold" then Color3.fromRGB(255,137,0) elseif tier=="Rainbow" then Color3.fromRGB(107,0,218) else Color3.fromRGB(168,197,229))
-		local face=rounded(icon,.0625,.0625,.844,.824,if tier=="Gold" then Color3.fromRGB(255,223,0) else Color3.new(1,1,1))
-		if tier=="Rainbow" then
-			local grad=Instance.new("UIGradient",face)
-			local stops={}
-			for i=0,6 do table.insert(stops,ColorSequenceKeypoint.new(i/6,Color3.fromHSV((.95+i*.14)%1,.95,1))) end
-			grad.Color=ColorSequence.new(stops)
-			grad.Rotation=45
-		end
-		if not rolling then
-			for _,x in {72,176} do for _,y in {64,121,178} do
-				rounded(icon,(x-22)/256,(y-22)/256,44/256,44/256,black).UICorner.CornerRadius=UDim.new(1,0)
-			end end
+		die.Drawn.Visible = true
+		if not blank then
+			DiceArt.ShowFace(die, #FACES)
 		end
 	end
-	return icon
+	die.Parent = parent
+	return die
 end
-local patterns = {{5},{1,9},{1,5,9},{1,3,7,9},{1,3,5,7,9}}
--- Fills `parent` with a `style` die showing `cap` (1 to 6).
-function Art.mountShop(parent: GuiObject, style: string, cap: number): ImageLabel
-	local icon = Art.mount(parent,style,cap < 6)
-	if cap < 6 then
-		for _,index in patterns[cap] do
-			local j = index - 1
-			local pip = rounded(icon,(50+j%3*52)/256,(42+math.floor(j/3)*57)/256,44/256,44/256,Color3.new())
-			pip.UICorner.CornerRadius = UDim.new(1,0)
-			pip.ZIndex = icon.ZIndex
-		end
+
+-- Shows `value` on a blank die: pips up to six, a number past it.
+function DiceArt.ShowFace(die: any, value: number)
+	local face = FACES[value]
+	die.Number.Text = if face then "" else tostring(value)
+	for _, pip in die.Pips:GetChildren() do
+		pip.Visible = face ~= nil and table.find(face, tonumber(pip.Name) :: number) ~= nil
 	end
-	return icon
 end
-return Art
+
+return DiceArt

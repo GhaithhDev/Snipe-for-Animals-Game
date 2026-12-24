@@ -14,7 +14,8 @@
 	and the server holds the first Range gain back for as long. While
 	training the camera goes over the shoulder (TrainingCamera), the HUD
 	clears down (TrainingHUD) and the progress panel shows
-	(TrainingProgressPanel). Shots play into TrainingConfig.SOUND_GROUP,
+	(TrainingProgressPanel). Each shot's gain pops off the dummy
+	(TrainingGainPopup). Shots play into TrainingConfig.SOUND_GROUP,
 	which the minigames mute while they're open.
 
 	The Leave button (Main.Frames.TrainingLeave) shows with the progress
@@ -50,10 +51,10 @@ local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 --//Modules
 local HuntSounds = require(script.Parent.Parent.Hunt.HuntSounds)
-local RangeIncreaseOverHeadController = require(script.Parent.Parent.UI.RangeIncreaseOverHeadController)
 local TrainingPose = require(script.Parent.TrainingPose)
 local TrainingCamera = require(script.Parent.TrainingCamera)
 local TrainingDummyRun = require(script.Parent.TrainingDummyRun)
+local TrainingGainPopup = require(script.Parent.TrainingGainPopup)
 local TrainingHUD = require(script.Parent.TrainingHUD)
 local TrainingProgressPanel = require(script.Parent.TrainingProgressPanel)
 
@@ -159,7 +160,7 @@ local function Shoot(interval: number)
 		if typeof(amount) ~= "number" then
 			amount = config.RangePerSecond / (TrainingConfig.RANGE_TICK_INTERVAL * config.ShotsPerSecond)
 		end
-		RangeIncreaseOverHeadController.ShowShot(dummy,amount,interval)
+		TrainingGainPopup.Show(dummy, amount, interval)
 	end
 end
 
@@ -205,7 +206,7 @@ end
 local function StopSession()
 	session += 1
 	TrainingPose.Stop()
-	RangeIncreaseOverHeadController.ClearTraining()
+	TrainingGainPopup.Clear()
 	TrainingCamera.Stop()
 	ResetDummy()
 end

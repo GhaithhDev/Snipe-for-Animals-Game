@@ -9,12 +9,10 @@
 	4. Save the place (Ctrl+S / Publish). The GUI now exists as real, editable instances:
 	     StarterGui.BackpackGui        -- the hotbar/inventory panel chrome
 	     ReplicatedStorage.Shared.Assets.CategoryButtonTemplate
-	5. Re-running this script is safe — it replaces whatever it created last time, so you
-	   can regenerate the base structure without losing nothing else in StarterGui/Assets.
-	   Any hand styling you've done ON TOP of these instances (colors, extra decoration,
-	   fonts) will be lost on a re-run, since this only rebuilds the base shapes/names
-	   Satchel's code looks up — treat it as a starting point, not something to re-run
-	   casually once designers have styled it.
+	OUT OF DATE: the backpack is now edited in Studio, and this script only builds its old
+	base. It stops if StarterGui.BackpackGui exists. What it builds lacks CardTemplate, the
+	slot's Income and Mutation, the tooltip's lines, and the panel's AnimalCount and Close,
+	which Satchel needs. Kept as a record of the base shapes; copy the real one from the place.
 
 	See src/shared/Packages/Satchel/SatchelInit.luau for the code that reads this tree,
 	and the Inventory Style Guide artifact for what's safe to restyle afterward.
@@ -35,9 +33,9 @@ end
 -- BackpackGui
 --============================================================
 
-local existing = StarterGui:FindFirstChild("BackpackGui")
-if existing then
-	existing:Destroy()
+-- Never replaces the real one: this script doesn't build all of it.
+if StarterGui:FindFirstChild("BackpackGui") then
+	error("StarterGui.BackpackGui already exists. Edit it in Studio; this script would lose its cards and tooltip.")
 end
 
 local BackpackGui = Instance.new("ScreenGui")

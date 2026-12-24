@@ -496,6 +496,79 @@ HuntConfig.DICE_FLICK_SOUND = "UI_Tick"
 HuntConfig.DICE_LAND_SOUND = "Pop_Up_Sound"
 HuntConfig.DICE_LAND_PITCH = NumberRange.new(0.9, 1.4)
 
+-- The dice's whole sequence. Moments are seconds since the dice are shown,
+-- times are seconds, and positions and sizes are shares of the screen (X of its
+-- width, Y and heights of its height) unless a comment says otherwise.
+HuntConfig.DICE_SEQUENCE = {
+	-- The dark layer behind it all, and how see-through it gets.
+	SHADE_IN_TIME = 0.2,
+	SHADE_OUT_TIME = 0.38,
+	SHADE_TRANSPARENCY = 0.47,
+
+	-- "Luck x1" swells in at TITLE_START_Y, TITLE_SWELL times its docked size,
+	-- then moves up to TITLE_Y.
+	SWELL_TIME = 0.16,
+	DOCK_START = 0.38,
+	DOCK_TIME = 0.35,
+	TITLE_SWELL = 1.95,
+	TITLE_START_Y = 0.45,
+	TITLE_Y = 0.165,
+	TITLE_HEIGHT = 0.073,
+	-- The total and its clovers never get wider than this; the clovers take
+	-- TITLE_CLOVER_ROOM times its height.
+	TITLE_MAX_WIDTH = 0.94,
+	TITLE_CLOVER_ROOM = 2.8,
+	-- The clovers' size and their distance from the text, times its height.
+	CLOVER_SIZE = 1.17,
+	CLOVER_GAP = 0.73,
+	-- The outline of every text, a share of the screen's height kept between
+	-- these pixels.
+	OUTLINE = 0.005,
+	OUTLINE_PIXELS = NumberRange.new(2, 6),
+
+	-- The dice tumble in at ROLL_START, the first lands at FIRST_LAND and the
+	-- last LAND_SPREAD later; they shrink away from DICE_LEAVE.
+	ROLL_START = 0.64,
+	FIRST_LAND = 1.34,
+	LAND_SPREAD = 0.33,
+	DICE_GROW_TIME = 0.18,
+	DICE_LEAVE = 2.63,
+	DICE_LEAVE_TIME = 0.25,
+	-- Where they land, how high they hop and how many times they flip over.
+	DICE_Y = 0.6,
+	DICE_HOP = 0.19,
+	DICE_FLIPS = 3,
+	DIE_HEIGHT = 0.12,
+	-- From one die to the next: at most DIE_GAP, or DIE_GAP_HEIGHT of the
+	-- screen's height, and the whole row within DICE_ROW_WIDTH. A die is
+	-- DIE_WIDTH of that gap wide.
+	DIE_GAP = 0.16,
+	DIE_GAP_HEIGHT = 0.15,
+	DICE_ROW_WIDTH = 0.84,
+	DIE_WIDTH = 0.87,
+
+	-- Each landed die's "x5" lifts off it from TAG_Y by TAG_LIFT, then flies
+	-- into the total: the first arrives at FIRST_COUNT, the last COUNT_SPREAD
+	-- later.
+	TAG_Y = 0.49,
+	TAG_LIFT = 0.08,
+	TAG_LIFT_TIME = 0.16,
+	TAG_FLY_TIME = 0.29,
+	FIRST_COUNT = 1.86,
+	COUNT_SPREAD = 0.64,
+	-- The total jumps to this many times its size as each arrives, and settles.
+	COUNT_POP = 1.25,
+	COUNT_POP_TIME = 0.24,
+
+	-- The sparks as a die lands or counts: how many, how far they fly and for
+	-- how long.
+	SPARKS = { Count = 14, Spread = Vector2.new(0.08, 0.135), Time = 0.42 },
+
+	-- The total slides up to DISMISS_Y, off the screen, as the egg takes over.
+	DISMISS_TIME = 0.18,
+	DISMISS_Y = -0.15,
+}
+
 -- The hit: Shared.Assets.VFX.<HIT_VFX> bursts on the animal in its rarity's
 -- colour, with a shake, a vibration and HIT_SOUND, and the bullet is gone.
 -- The animal then keels over sideways over FALL_TIME (squashing FALL_SQUASH

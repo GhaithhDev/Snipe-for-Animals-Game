@@ -7,10 +7,17 @@
 	frame after it, never fed back into it. Reset stops both.
 ]]
 
-local Workspace = game:GetService("Workspace")
+--//Services
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local Workspace = game:GetService("Workspace")
+
+--//Configs
+local REVEAL = require(ReplicatedStorage.Shared.Configs.GunRevealConfig)
+
+--//Controllers
+local SoundController = require(script.Parent.Parent.Parent.Sound.SoundController)
 
 local RevealEffects = {}
 
@@ -22,9 +29,6 @@ local RevealEffects = {}
 -- time, and the camera moves by trauma squared, so small shakes stay subtle
 -- and stacked ones are capped instead of multiplying.
 local MAX_TRAUMA = 1
-local TRAUMA_DECAY = 2.5 -- per second
-local MAX_SHAKE_ANGLE = math.rad(2.5)
-local SHAKE_FREQUENCY = 22
 
 local trauma = 0
 local cameraBound = false
@@ -65,13 +69,13 @@ local function updateCamera(dt: number)
 	if trauma <= 0 then
 		return
 	end
-	trauma = math.max(0, trauma - TRAUMA_DECAY * dt)
-	local strength = trauma * trauma * MAX_SHAKE_ANGLE
-	local t = os.clock() * SHAKE_FREQUENCY
+	trauma = math.max(0, trauma - REVEAL.SHAKE_DECAY * dt)
+	local strength = trauma * trauma * math.rad(REVEAL.SHAKE_ANGLE)
+	local t = os.clock() * REVEAL.SHAKE_SPEED
 	camera.CFrame *= CFrame.Angles(
 		strength * math.noise(t, 1.3),
 		strength * math.noise(t, 7.1),
-		strength * 0.5 * math.noise(t, 13.7)
+		strength * REVEAL.SHAKE_ROLL * math.noise(t, 13.7)
 	)
 end
 
@@ -117,29 +121,17 @@ function RevealEffects.PlaySound(name: string, speed: number?)
 	end
 end
 
--- `count` sparks of `color` flying out from `position`.
+-- `count` sparks of `color` flying out from `position`
+-- (Shared.Assets.WeaponReveal.LandSparks, an Attachment with a ParticleEmitter "Sparks").
 function RevealEffects.Burst(position: Vector3, color: Color3, count: number)
-	local anchor = Instance.new("Attachment")
+	local anchor = ReplicatedStorage.Shared.Assets.WeaponReveal.LandSparks:Clone()
 	anchor.WorldPosition = position
 	anchor.Parent = Workspace.Terrain
-
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Color = ColorSequence.new(color)
-	emitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.6),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	emitter.Lifetime = NumberRange.new(0.35, 0.6)
-	emitter.Speed = NumberRange.new(12, 22)
-	emitter.SpreadAngle = Vector2.new(180, 180)
-	emitter.Drag = 4
-	emitter.LightEmission = 0.3
-	emitter.Enabled = false
-	emitter.Parent = anchor
-	emitter:Emit(count)
-
-	task.delay(1, function()
+	anchor.Sparks.Color = ColorSequence.new(color)
+	anchor.Sparks:Emit(count)
+	task.delay(anchor.Sparks.Lifetime.Max, function()
 		anchor:Destroy()
 	end)
 end
+
 return RevealEffects

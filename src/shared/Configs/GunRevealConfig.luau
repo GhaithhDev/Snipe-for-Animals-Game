@@ -2,9 +2,10 @@
 --[[
 	GunRevealConfig
 
-	The cutscene after buying a gun (client Guns/WeaponRevealController, ported
-	from Kill Zombies): its timings, camera, colours, sounds and text. Seconds
-	and studs unless a comment says otherwise.
+	The cutscene after buying a gun (client Guns/WeaponReveal, ported from Kill
+	Zombies): its timings, camera, colours, sounds and text. Seconds and studs
+	unless a comment says otherwise. The effects' textures and particle curves
+	are on their templates in Studio (Shared.Assets.WeaponReveal).
 ]]
 
 return {
@@ -24,6 +25,8 @@ return {
 
 	-- 1. Charge.
 	CHARGE_TIME = 1,
+	-- The silhouette grows in over this share of the charge.
+	CHARGE_GROW_SHARE = 0.25,
 	-- The world while charging (a ColorCorrectionEffect in Lighting).
 	DIM_BRIGHTNESS = -0.25,
 	DIM_SATURATION = -0.7,
@@ -41,7 +44,10 @@ return {
 	BEAT_START = 0.18,
 	BEAT_END = 0.05,
 	BEAT_PITCH_RISE = 0.8,
+	-- Each beat shakes by CHARGE_SHAKE times this at the start of the charge,
+	-- and times 1 more than this by its end.
 	CHARGE_SHAKE = 0.15,
+	CHARGE_SHAKE_START = 0.3,
 	-- The camera creeps this many studs in over the charge.
 	CHARGE_PUSH = 1.6,
 	-- At the top of the charge the weapon freezes mid-spin in silence this
@@ -88,11 +94,16 @@ return {
 	SHOW_SWAY = 22,
 	SHOW_SWAY_SPEED = 38,
 	SHOW_TILT = 17,
+	-- It bobs this many studs up and down, at this speed (radians a second).
+	SHOW_BOB = 0.2,
+	SHOW_BOB_SPEED = 3,
 	BANNER_TITLE = "NEW WEAPON!",
 	BANNER_SLAM_SCALE = 0.84,
 	BANNER_SLAM_TIME = 0.3,
 	BANNER_FADE_TIME = 0.35,
 	BANNER_SHAKE = 0.25,
+	-- The shake lands this far through the slam (a share of BANNER_SLAM_TIME).
+	BANNER_SHAKE_AT = 0.5,
 	-- The banner sits at least this far (a share of the screen) below the
 	-- top black bar.
 	BANNER_BAR_GAP = 0.035,
@@ -111,6 +122,8 @@ return {
 
 	-- 4. Finale.
 	FLY_TIME = 0.22,
+	-- The weapon shrinks to this share of its size on the way to the hand.
+	FLY_END_SCALE = 0.25,
 	TRAIL_LIFETIME = 0.25,
 	LAND_SOUND = "Sparkle",
 	LAND_SHAKE = 0.5,
@@ -120,6 +133,15 @@ return {
 	LAND_FLASH_COLOR = Color3.fromRGB(255, 255, 255),
 	LAND_FLASH_TIME = 0.25,
 	CONFETTI = true,
+
+	-- Screen shake. Every ..._SHAKE above adds to one amount, capped at 1, that
+	-- drains by SHAKE_DECAY a second. At full strength the view turns up to
+	-- SHAKE_ANGLE degrees, rolls by SHAKE_ROLL (a share of that), and wobbles
+	-- at SHAKE_SPEED (higher is faster).
+	SHAKE_DECAY = 2.5,
+	SHAKE_ANGLE = 2.5,
+	SHAKE_ROLL = 0.5,
+	SHAKE_SPEED = 22,
 
 	-- The screen during the reveal: the HUD is held hidden and black bars
 	-- slide in; these core UIs and the backpack go too.
@@ -131,32 +153,37 @@ return {
 	},
 
 	-- The look: camera-facing images (BillboardGuis, studs across) and
-	-- particles on VFX textures already in Shared.Assets.Effects.
+	-- particles, cloned from Shared.Assets.WeaponReveal.
 	LOOK = {
 		-- How bright the glowing images draw (BillboardGui.Brightness).
 		BRIGHTNESS = 1,
-		GLOW_IMAGE = "rbxasset://textures/particles/flare_main.dds",
-		RING_IMAGE = "rbxassetid://12402878232",
-		SPARK_TEXTURE = "rbxassetid://8030734851",
-		TWINKLE_TEXTURE = "rbxassetid://114082716877453",
-		CHARGE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds",
-		-- Charge streaks are stretched along their flight (ParticleEmitter.Squash).
-		CHARGE_STRETCH = -1.5,
 		-- The core glow swells to this size through the charge, then flares
 		-- out to FLARE_SCALE times that as it bursts.
 		CHARGE_GLOW_SIZE = 6,
 		FLARE_SCALE = 1.45,
+		-- Studs the core glow sits toward the camera (negative is behind the weapon).
+		CORE_OFFSET = -1,
+		-- How solid the core glow is by the end of the charge (0 to 1).
+		CHARGE_GLOW_OPACITY = 0.85,
+		-- It throbs by this share of its size, from CHARGE_THROB_START to
+		-- CHARGE_THROB_END (radians a second) over the charge.
+		CHARGE_THROB = 0.15,
+		CHARGE_THROB_START = 10,
+		CHARGE_THROB_END = 40,
+		-- The rings start this share of their full size, this many studs in
+		-- front of the weapon; the second follows this much later at this share
+		-- of the first one's size.
+		RING_START_SCALE = 0.05,
+		RING_OFFSET = 0.5,
 		SECOND_RING_DELAY = 0.12,
+		SECOND_RING_SCALE = 0.6,
 		LIGHT_RANGE = 16,
 		LIGHT_BRIGHTNESS = 1,
+		-- The light builds to this share of its brightness over the charge, then
+		-- flares to LIGHT_FLARE times it as the weapon bursts into colour.
+		LIGHT_CHARGE_SHARE = 0.5,
+		LIGHT_FLARE = 2,
 		TWINKLE_RATE = 14,
-		-- The sunburst sits this far behind the weapon, grows in over
-		-- SUNBURST_GROW_TIME (Back easing), fades in over SUNBURST_FADE_IN and
-		-- breathes by this share. Its layers, back to front: Size in studs,
-		-- Spin (times RAY_SPIN_SPEED, negative turns the other way), Offset
-		-- toward the camera, and Transparency once shown. A Glow is an Image;
-		-- Rays are Count bars through the middle (2 rays each), Width a share
-		-- of the layer, every other one ShortShare as long.
 		-- The showcase's backdrop: a billboard BACKDROP_SIZE studs (wide, tall)
 		-- BACKDROP_BEHIND studs behind the weapon, a gradient from BACKDROP_TOP
 		-- to BACKDROP_BOTTOM, fading in to BACKDROP_TRANSPARENCY with the dim
@@ -166,14 +193,32 @@ return {
 		BACKDROP_TOP = Color3.fromRGB(37, 44, 72),
 		BACKDROP_BOTTOM = Color3.fromRGB(14, 11, 28),
 		BACKDROP_TRANSPARENCY = 0.1,
+		-- The sunburst sits this far behind the weapon, grows in over
+		-- SUNBURST_GROW_TIME (Back easing), fades in and out over these times and
+		-- breathes by this share of its size.
 		SUNBURST_BEHIND = 2.65,
 		SUNBURST_GROW_TIME = 0.45,
 		SUNBURST_FADE_IN = 0.3,
+		SUNBURST_FADE_OUT = 0.3,
 		SUNBURST_BREATHE = 0.04,
+		-- Radians a second.
+		SUNBURST_BREATHE_SPEED = 2,
+		-- How solid a ray is along its length, from the middle (At 0) to its tip (At 1).
+		RAY_OPACITY = {
+			{ At = 0, Opacity = 0.44 },
+			{ At = 0.24, Opacity = 0.5 },
+			{ At = 0.52, Opacity = 0.29 },
+			{ At = 0.8, Opacity = 0.075 },
+			{ At = 1, Opacity = 0 },
+		},
+		-- Its layers, back to front: Size in studs, Spin (times RAY_SPIN_SPEED,
+		-- negative turns the other way), Offset toward the camera, and
+		-- Transparency once shown. A Glow is a soft spot of light; Rays are Count
+		-- rays, Width a share of their length, every other one ShortShare as long.
 		SUNBURST = {
-			{ Kind = "Glow", Image = "rbxasset://textures/particles/flare_main.dds", Size = 10, Spin = 0, Offset = -0.3, Transparency = 0.68, Color = Color3.fromRGB(255, 170, 40) },
+			{ Kind = "Glow", Size = 10, Spin = 0, Offset = -0.3, Transparency = 0.68, Color = Color3.fromRGB(255, 170, 40) },
 			{ Kind = "Rays", Count = 14, Width = 0.235, ShortShare = 0.82, Size = 15, Color = Color3.new(1, 1, 1) },
-			{ Kind = "Glow", Image = "rbxasset://textures/particles/flare_main.dds", Size = 5, Spin = 0, Offset = 0, Transparency = 0.78, Color = Color3.fromRGB(255, 240, 190) },
+			{ Kind = "Glow", Size = 5, Spin = 0, Offset = 0, Transparency = 0.78, Color = Color3.fromRGB(255, 240, 190) },
 		},
 	},
 }

@@ -23,7 +23,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local Signal = require(ReplicatedStorage.Shared.Packages.Signal)
 
 --//Controllers
-local WeaponRevealController = require(script.Parent.WeaponRevealController)
+local WeaponRevealController = require(script.Parent.WeaponReveal.WeaponRevealController)
 
 local localPlayer = Players.LocalPlayer
 

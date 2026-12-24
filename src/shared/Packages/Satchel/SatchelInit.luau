@@ -89,14 +89,10 @@ local INVENTORY_HEADER_SIZE: number = 40
 local INVENTORY_ARROWS_BUFFER_VR: number = 40
 
 -- Text
-local TEXT_COLOR: Color3 = targetScript:GetAttribute("TextColor3") or Color3.new(1, 1, 1)
 local TEXT_STROKE_TRANSPARENCY: number = targetScript:GetAttribute("TextStrokeTransparency") or 0.5
-local TEXT_STROKE_COLOR: Color3 = targetScript:GetAttribute("TextStrokeColor3") or Color3.new(0, 0, 0)
 
 -- Search (frame/corner/border/box/button positions and colors are authored in Studio now;
 -- only the values that stay dynamic at runtime are kept here)
-local SEARCH_BACKGROUND_TRANSPARENCY_DEFAULT: number = 0.2
-local SEARCH_BACKGROUND_TRANSPARENCY: number = SEARCH_BACKGROUND_TRANSPARENCY_DEFAULT * PREFERRED_TRANSPARENCY
 local SEARCH_TEXT_PLACEHOLDER: string = "Search"
 local SEARCH_TEXT: string = ""
 local SEARCH_IMAGE_X: string = "rbxasset://textures/ui/InspectMenu/x.png"
@@ -104,7 +100,6 @@ local SEARCH_IMAGE_X: string = "rbxasset://textures/ui/InspectMenu/x.png"
 -- Misc
 local FONT_FAMILY: Font = targetScript:GetAttribute("FontFace")
 	or Font.new("rbxasset://fonts/families/BuilderSans.json")
-local FONT_SIZE: number = targetScript:GetAttribute("TextSize") or 16
 local DROP_HOTKEY_VALUE: number = Enum.KeyCode.Backspace.Value
 local ZERO_KEY_VALUE: number = Enum.KeyCode.Zero.Value
 local DOUBLE_CLICK_TIME: number = 0.5
@@ -134,13 +129,15 @@ local GAMEPAD_INPUT_TYPES: { [Enum.UserInputType]: boolean } =
 
 local BackpackEnabled: boolean = true
 
--- BackpackGui and all of its chrome are authored once in Studio under StarterGui (see
--- tools/GenerateBackpackGui.lua) and replicate to PlayerGui automatically like any other
+-- BackpackGui and all of its chrome are authored in Studio under StarterGui (the
+-- place file is their only source) and replicate to PlayerGui automatically like any other
 -- StarterGui content. Satchel only looks the pieces up here; it no longer builds them.
 local BackpackGui: ScreenGui = PlayerGui:WaitForChild("BackpackGui") :: ScreenGui
 
--- Hidden template MakeSlot clones per item; also authored by tools/GenerateBackpackGui.lua.
+-- Hidden templates MakeSlot clones per item: a hotbar slot, with its hover tooltip, and an
+-- animal's card in the backpack, with its income and pin. Their look is authored in Studio.
 local SlotTemplate: GuiObject = BackpackGui:WaitForChild("SlotTemplate") :: GuiObject
+local CardTemplate: GuiObject = BackpackGui:WaitForChild("CardTemplate") :: GuiObject
 
 -- One Studio-authored UIGradient per rarity name (Common, Rare, Secret, ...), cloned onto a
 -- slot's ToolName so item titles are tinted by the Tool's Rarity attribute.
@@ -150,12 +147,8 @@ local Shine = require(ReplicatedStorage.Shared.Packages.UIShine)
 local RarityGradients: Folder = ReplicatedStorage.Shared.Assets:WaitForChild("Gradients") :: Folder
 
 local IsTenFootInterface: boolean = GuiService:IsTenFootInterface()
-if IsTenFootInterface then
-	FONT_SIZE = 24
-end
-
--- FONT_SIZE (and the tooltip metrics) were tuned for this slot size; slot text is scaled by
--- ICON_SIZE_PIXELS / FONT_REFERENCE_ICON so it stays proportionate as slots follow the viewport.
+-- The tooltip metrics were tuned for this slot size; ScaledPx scales them by
+-- ICON_SIZE_PIXELS / FONT_REFERENCE_ICON so they stay proportionate as slots follow the viewport.
 local FONT_REFERENCE_ICON: number = IsTenFootInterface and 100 or 60
 
 local GamepadActionsBound: boolean = false
@@ -444,31 +437,19 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	local ToolChangeConn: any = nil
 	local rateConnection: RBXScriptConnection?
 	local income, badge, heading, title, details, earnings, star
-	local function caption(parent, name, x,y,w,h, color, z)
-		local label = Instance.new("TextLabel")
-		label.Name = name
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(w,h)
-		label.Position = UDim2.fromScale(x,y)
-		label.Text = ""
-		label.TextScaled = true
-		label.Font = Enum.Font.FredokaOne
-		label.TextColor3 = color
-		label.ZIndex = z
-		local stroke = Instance.new("UIStroke")
-		stroke.StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize
-		stroke.Thickness = .105
-		stroke.Color = Color3.fromRGB(10,8,14)
-		stroke.Parent = label
-		label.Parent = parent
-		return label
-	end
+	local slotTemplate: any = if index > NumberOfHotbarSlots then CardTemplate else SlotTemplate
 	local function tint(label, key)
 		local old = label:FindFirstChildOfClass("UIGradient")
 		if old then old:Destroy() end
-		label.TextColor3 = if key == "Gold" then Color3.fromRGB(255,208,57) elseif key == "Diamond" then Color3.fromRGB(95,242,255) else Color3.new(1,1,1)
+		label.TextColor3 = key and InventoryConfig.MUTATION_TEXT_COLORS[key] or Color3.new(1,1,1)
 		local gradient = key and RarityGradients:FindFirstChild(key)
 		if gradient and gradient:IsA("UIGradient") then gradient:Clone().Parent = label end
+	end
+	-- The star on a backpack card: gold once pinned.
+	local function showPin(id)
+		local look = if pins[id] then InventoryConfig.PIN_ON else InventoryConfig.PIN_OFF
+		star.TextColor3 = look.Color
+		star.TextTransparency = look.Transparency
 	end
 	local HighlightFrame: any = nil -- UIStroke
 	local SelectionObj: ImageLabel = nil
@@ -516,7 +497,12 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	-- Update slot transparency
 	local function UpdateSlotFading(): ()
 		SlotFrame.SelectionImageObject = nil
-		SlotFrame.BackgroundTransparency = if ToolTip then .36 * PREFERRED_TRANSPARENCY else .27 * PREFERRED_TRANSPARENCY
+		SlotFrame.BackgroundTransparency = slotTemplate.BackgroundTransparency * PREFERRED_TRANSPARENCY
+	end
+
+	-- Follows a change of the player's background transparency setting.
+	function slot:RefreshFading()
+		UpdateSlotFading()
 	end
 
 	-- Adjust the slots to the centered
@@ -566,17 +552,15 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 				local id = tool:GetAttribute("AnimalId")
 				local mutation = tool:GetAttribute("Mutation")
 				local rate = tool:GetAttribute("MoneyPerSecond")
-				ToolIcon.AnchorPoint = Vector2.new(.5,.5)
-				ToolIcon.Position = UDim2.fromScale(.5,.377)
-				ToolIcon.Size = UDim2.fromScale(.65,.65)
+				ToolIcon.AnchorPoint = defaultIconAnchorPoint
+				ToolIcon.Position = defaultIconPosition
 				ToolName.Text = animal or tool.Name
 				badge.Text = mutation and string.upper(mutation) or ""
 				tint(badge,mutation)
 				Shine.mutation(badge, badge.Text ~= "", isSlotShown)
 				income.Text = if rate then "$"..NumberFormat.Format(rate).."/s" else ""
 				star.Visible = id ~= nil
-				star.TextColor3 = if pins[id] then Color3.fromRGB(255,216,60) else Color3.fromRGB(164,171,179)
-				star.TextTransparency = if pins[id] then 0 else .28
+				showPin(id)
 				orderCard(slot)
 			end
 			if ToolTip and tool:IsA("Tool") then --NOTE: HopperBin
@@ -822,14 +806,13 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	end
 
 	-- Slot Init Logic --
-	-- Cloned from the designer-authored SlotTemplate (see tools/GenerateBackpackGui.lua).
+	-- Cloned from the designer-authored SlotTemplate or CardTemplate (StarterGui.BackpackGui).
 	-- Only per-tool dynamic content and Attribute-driven / platform-conditional properties
 	-- are set here; everything else (colors, fonts, extra decoration) is Studio-authored.
 
-	SlotFrame = SlotTemplate:Clone()
+	SlotFrame = slotTemplate:Clone()
 	SlotFrame.Name = tostring(index)
-	SlotFrame.BackgroundColor3 = BACKGROUND_COLOR
-	SlotFrame.BackgroundTransparency = SLOT_LOCKED_TRANSPARENCY
+	SlotFrame.BackgroundTransparency = slotTemplate.BackgroundTransparency * PREFERRED_TRANSPARENCY
 	SlotFrame.Size = UDim2.fromOffset(ICON_SIZE_PIXELS, ICON_SIZE_PIXELS)
 	SlotFrame.Active = true
 	SlotFrame.Draggable = false
@@ -837,9 +820,6 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 		changeSlot(slot)
 	end)
 	slot.Frame = SlotFrame
-
-	local slotCorner: UICorner = SlotFrame:WaitForChild("Corner") :: UICorner
-	slotCorner.CornerRadius = SLOT_CORNER_RADIUS
 
 	local selectionObjectClipper: Frame = SlotFrame:WaitForChild("SelectionObjectClipper") :: Frame
 	SelectionObj = selectionObjectClipper:WaitForChild("Selector") :: ImageLabel
@@ -860,20 +840,12 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	defaultIconAnchorPoint = ToolIcon.AnchorPoint
 	defaultIconPosition = ToolIcon.Position
 
-	-- Size/Position are left entirely to the SlotTemplate authored in Studio — unlike
-	-- ToolIcon, ToolName's layout isn't tied to any Attribute-driven value, so there's no
-	-- reason for code to keep reasserting it and overwriting hand-tuned changes.
 	ToolName = SlotFrame:WaitForChild("ToolName") :: TextLabel
 	ToolName.Text = ""
-	ToolName.TextColor3 = TEXT_COLOR
-	ToolName.TextStrokeTransparency = TEXT_STROKE_TRANSPARENCY
-	ToolName.TextStrokeColor3 = TEXT_STROKE_COLOR
-	ToolName.FontFace = Font.new(FONT_FAMILY.Family, Enum.FontWeight.Medium, Enum.FontStyle.Normal)
-	ToolName.TextSize = FONT_SIZE
 
-	-- ToolName is TextScaled in the template, so only its outline needs scaling
-	local toolNameStroke: UIStroke? = ToolName:FindFirstChildOfClass("UIStroke")
-	local baseToolNameStrokeThickness: number = toolNameStroke and toolNameStroke.Thickness or 0
+	-- The income and the mutation's name, on both kinds of slot.
+	income = SlotFrame:WaitForChild("Income") :: TextLabel
+	badge = SlotFrame:WaitForChild("Mutation") :: TextLabel
 
 	-- Captured once, before any tool has been assigned, so a HideName tool that later
 	-- gets swapped out for a normal one restores the template's own authored default
@@ -883,37 +855,12 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	slot.Frame.LayoutOrder = slot.Index
 
 	if index > NumberOfHotbarSlots then
-		SlotFrame.BackgroundColor3 = Color3.fromRGB(8,11,17)
-		slotCorner.CornerRadius = UDim.new(.105,0)
-		ToolName.AnchorPoint = Vector2.new(.5,0)
-		ToolName.Position = UDim2.fromScale(.5,.686)
-		ToolName.Size = UDim2.fromScale(.935,.15)
-		ToolName.Font = Enum.Font.FredokaOne
-		ToolName.TextStrokeTransparency = 1
-		ToolName.TextColor3 = Color3.new(1,1,1)
-		ToolName.TextWrapped = false
-		ToolName.TextScaled = true
-		income = caption(SlotFrame,"Rate",.04,.842,.92,.127,Color3.fromRGB(141,255,99),4)
-		badge = caption(SlotFrame,"Variant",.043,.032,.684,.129,Color3.new(1,1,1),4)
-		badge.TextXAlignment = Enum.TextXAlignment.Left
-		star = Instance.new("TextButton")
-		star.Name = "Pin"
-		star.BackgroundTransparency = 1
-		star.Size = UDim2.fromScale(.255,.255)
-		star.Position = UDim2.fromScale(.735,.01)
-		star.Font = Enum.Font.GothamBold
-		star.Text = "★"
-		star.TextScaled = true
-		star.ZIndex = 6
-		star.Visible = false
-		Instance.new("UIStroke",star).Thickness = 1.6
-		star.Parent = SlotFrame
+		star = SlotFrame:WaitForChild("Pin") :: TextButton
 		star.Activated:Connect(function()
 			local id = slot.Tool and slot.Tool:GetAttribute("AnimalId")
 			if not id then return end
 			pins[id] = if pins[id] then nil else true
-			star.TextColor3 = if pins[id] then Color3.fromRGB(255,216,60) else Color3.fromRGB(164,171,179)
-			star.TextTransparency = if pins[id] then 0 else .28
+			showPin(id)
 			orderCard(slot)
 		end)
 	end
@@ -921,28 +868,11 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	if index <= NumberOfHotbarSlots then -- Hotbar-Specific Slot Stuff
 		-- ToolTip stuff
 		ToolTip = SlotFrame:WaitForChild("ToolTip") :: TextLabel
-		SlotFrame.BackgroundColor3 = Color3.fromRGB(11,12,18)
-		SlotFrame.AutoButtonColor = false
-		slotCorner.CornerRadius = UDim.new(.15,0)
-		local green = Color3.fromRGB(139,255,96)
-		local white = Color3.new(1,1,1)
-		income = caption(SlotFrame,"Income",.255,.035,.71,.215,green,4)
-		badge = caption(SlotFrame,"Mutation",.045,.782,.91,.19,white,4)
-		ToolTip.Text = ""
-		ToolTip.TextTransparency = 1
-		ToolTip.TextStrokeTransparency = 1
-		ToolTip.BackgroundColor3 = Color3.fromRGB(12,12,20)
-		ToolTip.BackgroundTransparency = .22 * PREFERRED_TRANSPARENCY
-		ToolTip.AutomaticSize = Enum.AutomaticSize.None
-		ToolTip.ZIndex = 20
-		ToolTip.Visible = false
-		ToolTip.Corner.CornerRadius = UDim.new(.095,0)
-		local pad = ToolTip:FindFirstChildOfClass("UIPadding")
-		if pad then pad:Destroy() end
-		heading = caption(ToolTip,"Variant",.04,.048,.92,.17,white,21)
-		title = caption(ToolTip,"Title",.025,.215,.95,.31,white,21)
-		details = caption(ToolTip,"Details",.04,.54,.92,.16,white,21)
-		earnings = caption(ToolTip,"Income",.04,.733,.92,.21,green,21)
+		ToolTip.BackgroundTransparency *= PREFERRED_TRANSPARENCY
+		heading = ToolTip:WaitForChild("Variant") :: TextLabel
+		title = ToolTip:WaitForChild("Title") :: TextLabel
+		details = ToolTip:WaitForChild("Details") :: TextLabel
+		earnings = ToolTip:WaitForChild("Income") :: TextLabel
 
 		SlotFrame.MouseEnter:Connect(function(): ()
 			if ToolTip.Text ~= "" and not next(Dragging) then
@@ -981,19 +911,7 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 		SlotNumber = SlotFrame:WaitForChild("Number") :: TextLabel
 		if index < 10 or index == NumberOfHotbarSlots then -- NOTE: Hardcoded on purpose!
 			local slotNum: number = (index < 10) and index or 0
-			SlotNumber.TextColor3 = TEXT_COLOR
-			SlotNumber.TextStrokeTransparency = TEXT_STROKE_TRANSPARENCY
-			SlotNumber.TextStrokeColor3 = TEXT_STROKE_COLOR
 			SlotNumber.Text = tostring(slotNum)
-			SlotNumber.Size = UDim2.fromScale(.205,.245)
-			SlotNumber.Position = UDim2.fromScale(.018,.018)
-			SlotNumber.ZIndex = 4
-			SlotNumber.TextScaled = true
-			SlotNumber.TextStrokeTransparency = 1
-			local outline = Instance.new("UIStroke")
-			outline.Thickness = 1.5
-			outline.Parent = SlotNumber
-			SlotNumber.FontFace = Font.new(FONT_FAMILY.Family, Enum.FontWeight.Heavy, Enum.FontStyle.Normal)
 			SlotNumber.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 			HotkeyFns[ZERO_KEY_VALUE + slotNum] = slot.Select
 		end
@@ -1142,10 +1060,6 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 
 	-- Text sized to the current slot size; rerun by applyIconMetrics whenever that changes
 	function slot:ApplyTextScale(): ()
-		local fontSize: number = ScaledPx(FONT_SIZE)
-		if SlotNumber then
-			SlotNumber.TextSize = fontSize
-		end
 		if ToolTip then
 			local width = math.clamp(ScaledPx(188),154,268)
 			local height = if self.Tool and self.Tool:GetAttribute("AnimalName") then math.clamp(ScaledPx(108),88,155) else math.clamp(ScaledPx(48),42,70)
@@ -1154,9 +1068,6 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			local offset = math.clamp(center,edge,math.max(edge,BackpackGui.AbsoluteSize.X-edge))-center
 			ToolTip.Size = UDim2.fromOffset(width,height)
 			ToolTip.Position = UDim2.new(.5,offset,0,-ScaledPx(8))
-		end
-		if toolNameStroke then
-			toolNameStroke.Thickness = if star then 1.35 else ScaledPx(baseToolNameStrokeThickness)
 		end
 	end
 	slot:ApplyTextScale()
@@ -1842,6 +1753,7 @@ do
 	BackpackButton.Size = UDim2.fromOffset(ICON_SIZE_PIXELS, ICON_SIZE_PIXELS)
 	BackpackButton.Active = true
 	BackpackButton.Draggable = false
+	BackpackButton.AutoButtonColor = true
 	BackpackButton.Visible = true
 	BackpackButton.LayoutOrder = 0
 	;(BackpackButton:WaitForChild("Corner") :: UICorner).CornerRadius = SLOT_CORNER_RADIUS
@@ -1888,38 +1800,11 @@ end
 -- Make the Inventory, which holds the ScrollingFrame, the header, and the search box
 InventoryFrame = MainFrame:WaitForChild("Inventory") :: Frame
 InventoryFrame.BackgroundTransparency = BACKGROUND_TRANSPARENCY
-InventoryFrame.BackgroundColor3 = Color3.fromRGB(12,16,23)
-do
-	local label = InventoryFrame.ToolName
-	label.Text = "Animals"
-	label.TextColor3 = Color3.new(1,1,1)
-	label.TextTransparency = 0
-	label.TextStrokeTransparency = 1
-	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.AnchorPoint = Vector2.zero
-	label.Position = UDim2.fromOffset(12,4)
-	Instance.new("UIStroke",label).Thickness = 1.8
-	local count = label:Clone()
-	count.Name = "AnimalCount"
-	count.Text = ""
-	count.UIStroke.Thickness = 1.4
-	count.Parent = InventoryFrame
-	local close = Instance.new("TextButton")
-	close.Name = "Close"
-	close.Text = "×"
-	close.Font = Enum.Font.FredokaOne
-	close.TextScaled = true
-	close.TextColor3 = Color3.new(1,1,1)
-	close.BackgroundColor3 = Color3.fromRGB(8,10,17)
-	close.BackgroundTransparency = .25
-	close.AnchorPoint = Vector2.new(1,.5)
-	close.ZIndex = 5
-	Instance.new("UICorner",close).CornerRadius = UDim.new(.24,0)
-	close.Parent = InventoryFrame
-	close.Activated:Connect(function() if InventoryFrame.Visible then BackpackScript.OpenClose() end end)
-end
+;(InventoryFrame:WaitForChild("Close") :: TextButton).Activated:Connect(function()
+	if InventoryFrame.Visible then
+		BackpackScript.OpenClose()
+	end
+end)
 InventoryFrame.Active = true
 InventoryFrame.Visible = false
 
@@ -1947,8 +1832,6 @@ UIGridFrame.Position = UDim2.fromOffset(ICON_BUFFER_PIXELS, 0)
 
 -- Cell size tracks ICON_SIZE_PIXELS, which follows the viewport (see applyIconMetrics)
 UIGridLayout = UIGridFrame:WaitForChild("UIGridLayout") :: UIGridLayout
-ScrollingFrame.ScrollBarThickness = 4
-ScrollingFrame.ScrollBarImageColor3 = Color3.fromRGB(230,245,255)
 UIGridLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(UpdateScrollingFrameCanvasSize)
 UIGridLayout.CellSize = UDim2.fromOffset(ICON_SIZE_PIXELS, ICON_SIZE_PIXELS)
 UIGridLayout.CellPadding = UDim2.fromOffset(ICON_BUFFER_PIXELS, ICON_BUFFER_PIXELS)
@@ -2179,26 +2062,14 @@ end
 -- edits. Colors/fonts/corner-radius/borders stay purely designer-owned.
 local searchFrame: Frame = InventoryFrame:WaitForChild("Search") :: Frame
 do -- Search stuff
-	searchFrame.BackgroundTransparency = .31
-	searchFrame.BackgroundColor3 = Color3.fromRGB(6,9,16)
-	local border = searchFrame:FindFirstChildOfClass("UIStroke")
-	if border then border.Thickness = 1 border.Transparency = .55 end
-
 	-- FontFace/Size/AnchorPoint/Position are left entirely to whatever's authored on the
 	-- TextBox in Studio; only text content, color/transparency (Attribute-driven), and
 	-- input behavior are code-owned.
 	local searchBox: TextBox = searchFrame:WaitForChild("TextBox") :: TextBox
 	searchBox.Text = ""
 	searchBox.ClearTextOnFocus = false
-	searchBox.PlaceholderText = "Search"
-	searchBox.PlaceholderColor3 = Color3.fromRGB(203,213,225)
-	searchBox.TextColor3 = Color3.new(1,1,1)
 	searchBox.Position = UDim2.new(0,9,.5,0)
 	searchBox.Size = UDim2.new(1,-37,.64,0)
-	searchBox.TextScaled = true
-	searchBox.TextXAlignment = Enum.TextXAlignment.Left
-	searchBox.Font = Enum.Font.FredokaOne
-	searchBox.TextTruncate = Enum.TextTruncate.AtEnd
 
 	local xButton: TextButton = searchFrame:WaitForChild("X") :: TextButton
 	xButton.Text = ""
@@ -2479,21 +2350,23 @@ RunService.Heartbeat:Connect(function(): ()
 	OnIconChanged(BackpackEnabled)
 end)
 
+local searchTransparency = searchFrame.BackgroundTransparency -- as authored
+
 -- Update the transparency of the backpack based on GuiService.PreferredTransparency
 local function OnPreferredTransparencyChanged(): ()
 	local preferredTransparency: number = GuiService.PreferredTransparency
+	PREFERRED_TRANSPARENCY = preferredTransparency
 
 	BACKGROUND_TRANSPARENCY = BACKGROUND_TRANSPARENCY_DEFAULT * preferredTransparency
 	InventoryFrame.BackgroundTransparency = BACKGROUND_TRANSPARENCY
 
 	SLOT_LOCKED_TRANSPARENCY = SLOT_LOCKED_TRANSPARENCY_DEFAULT * preferredTransparency
 	for _, slot in ipairs(Slots) do
-		slot.Frame.BackgroundTransparency = SLOT_LOCKED_TRANSPARENCY
+		slot:RefreshFading()
 	end
 	BackpackButton.BackgroundTransparency = SLOT_LOCKED_TRANSPARENCY
 
-	SEARCH_BACKGROUND_TRANSPARENCY = SEARCH_BACKGROUND_TRANSPARENCY_DEFAULT * preferredTransparency
-	searchFrame.BackgroundTransparency = SEARCH_BACKGROUND_TRANSPARENCY
+	searchFrame.BackgroundTransparency = searchTransparency * preferredTransparency
 end
 GuiService:GetPropertyChangedSignal("PreferredTransparency"):Connect(OnPreferredTransparencyChanged)
 

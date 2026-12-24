@@ -56,8 +56,8 @@ local function RefreshTabs()
 	end
 end
 
--- Cloned from the designer-authored CategoryButtonTemplate (see
--- tools/GenerateBackpackGui.lua) instead of being hand-built here, so the look of a tab
+-- Cloned from the designer-authored CategoryButtonTemplate
+-- (Shared.Assets) instead of being hand-built here, so the look of a tab
 -- (label pill + icon square) is something the design team can restyle in Studio.
 local function CreateTabButton(template: Frame, category: string, layoutOrder: number): Frame
 	local tab = template:Clone()

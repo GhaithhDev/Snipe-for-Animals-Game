@@ -62,6 +62,47 @@ TrainingConfig.SHOT_VOLUME = 0.35
 -- The streak each shot draws from the muzzle to the dummy: its colour, its
 -- thickness in studs and the seconds it fades over.
 TrainingConfig.TRACER = { Color = Color3.fromRGB(255, 246, 193), Width = 0.065, FadeTime = 0.085 }
+
+-- The "+12.5" off the dummy on each shot (TrainingGainPopup). Times are
+-- seconds; heights and offsets up the screen are in popup heights.
+TrainingConfig.GAIN_POPUP = {
+	Lift = 0.38, -- studs above the dummy's top it starts
+	Height = 0.047, -- its height, a share of the screen's, kept between these pixels
+	HeightPixels = NumberRange.new(20, 60),
+	Aspect = 5, -- times as wide as it is tall
+	LetterWidth = 0.106, -- share of its width each character takes, up to MaxTextWidth
+	MaxTextWidth = 0.78,
+	Outline = 0.065, -- the text's outline, a share of its height
+	-- Pops in from StartScale past full size to PopScale, then settles, flashing
+	-- from HitColor to its own colour as the crosshair turns upright from
+	-- IconTilt degrees.
+	StartScale = 0.22,
+	PopScale = 1.13,
+	PopTime = 0.115,
+	SettleTime = 0.1,
+	HitColor = Color3.fromRGB(255, 222, 164),
+	IconTilt = -32,
+	TiltTime = 0.16,
+	-- The glint's rays fly GlintReach out from the crosshair's middle (a share
+	-- of its size), shrinking to GlintEndSize.
+	GlintTime = 0.17,
+	GlintReach = 0.86,
+	GlintEndSize = Vector2.new(0.06, 0.035),
+	-- It stays up Linger seconds past the next shot, within Lifetime, floating
+	-- to FloatTo; then it fades and shrinks to EndScale.
+	Linger = 0.23,
+	Lifetime = NumberRange.new(0.54, 0.92),
+	FloatTo = Vector2.new(-0.075, 1.58),
+	FadeTime = 0.19,
+	EndScale = 0.84,
+	-- Older ones are pushed up to PushTo, each PushSpacing above the next; past
+	-- MaxShown the oldest goes at once.
+	PushTo = Vector2.new(-0.09, 1.76),
+	PushSpacing = 0.97,
+	PushTime = 0.22,
+	MaxShown = 3,
+}
+
 TrainingConfig.HIT_VFX = "AnimalHit"
 TrainingConfig.HIT_SQUASH = 0.12
 TrainingConfig.HIT_SETTLE_TIME = 0.35
