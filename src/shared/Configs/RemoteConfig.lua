@@ -69,6 +69,7 @@ return {
 	Training = {
 		RequestUpgrade = { Name = "RequestTrainingUpgrade", Type = "Event" }, -- Client to server
 		RequestX2Boost = { Name = "RequestTrainingX2Boost", Type = "Event" }, -- Client to server; answered via PlayerData.TrainingX2Active
+		TutorialHit = { Name = "TutorialTrainingHit", Type = "Event" }, -- Client to server; one dummy hit for the tutorial's Train step, answered via the TutorialDummyHits attribute
 		RequestLeave = { Name = "RequestTrainingLeave", Type = "Event" }, -- Client to server; the Leave button, answered via PlayerData.OnTraining
 	},
 
@@ -222,6 +223,8 @@ return {
 		Roster = { Name = "HuntRoster", Type = "Function" },
 		-- Server to client (HuntConfig.WildAnimal): one more, after a kill.
 		Spawned = { Name = "HuntAnimalSpawned", Type = "Event" },
+		-- Server to client (animalId: string): another player shot the shared Eternal, so it goes.
+		Claimed = { Name = "HuntAnimalClaimed", Type = "Event" },
 		-- Function (animalId: string) -> HuntConfig.Result?: shoot that animal.
 		-- The server rolls everything (luck dice, size, the animal's income) and
 		-- saves the animal; nil when refused (off the line, out of range, mid-hunt).

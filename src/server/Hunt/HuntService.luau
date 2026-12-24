@@ -7,11 +7,12 @@
 	the hatch and reveal - but everything that decides what the player wins
 	is rolled here, on Hunt.Shoot:
 
-	  target  one of the player's own wild animals (WildAnimalsService),
-	          within reach of their Range (HuntConfig.GetMaxDistance) where
+	  target  one of the player's own wild animals or the shared Eternal
+	          (WildAnimalsService), within reach of their Range (HuntConfig.GetMaxDistance) where
 	          its crossing has it now, with them on the shooting line
 	  luck    the equipped gun's dice (GunsConfig.RollDice), multiplied
 	  size    AnimalsConfig.RollScale with that luck
+	  mutation  MutationsConfig.Roll with that luck
 	  new     whether the animal was missing from DiscoveredAnimals before
 	          this shot (the reveal's NEW! badge)
 
@@ -43,6 +44,7 @@ local Workspace = game:GetService("Workspace")
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local GunsConfig = require(ReplicatedStorage.Shared.Configs.GunsConfig)
 local HuntConfig = require(ReplicatedStorage.Shared.Configs.HuntConfig)
+local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
@@ -160,20 +162,21 @@ end
 local function Roll(player: Player, wild: HuntConfig.WildAnimal): HuntConfig.Result?
 	local _, gun = GunService.GetEquipped(player)
 	local dice, luck = GunsConfig.RollDice(gun, rng)
+	local mutation = MutationsConfig.Roll(rng, luck)
 	local roll = AnimalsConfig.RollScale(luck)
 	local scale = AnimalsConfig.GetScaleForRoll(wild.AnimalName, roll)
 
 	-- Read before SaveAnimal, which marks it discovered.
 	local isNew = not DataManager.Owns(player, "DiscoveredAnimals", wild.AnimalName)
 	-- Saved only: the Tool and claim card come on Finish, after the reveal.
-	local animalId = InventoryService.SaveAnimal(player, wild.AnimalName, scale, wild.Mutation)
+	local animalId = InventoryService.SaveAnimal(player, wild.AnimalName, scale, mutation)
 	if not animalId then
 		return nil
 	end
 	return {
 		WildId = wild.Id,
 		AnimalName = wild.AnimalName,
-		Mutation = wild.Mutation,
+		Mutation = mutation,
 		Area = wild.Area,
 		Dice = dice,
 		DiceNames = table.clone(gun.Dice),
@@ -181,10 +184,14 @@ local function Roll(player: Player, wild: HuntConfig.WildAnimal): HuntConfig.Res
 		Roll = roll,
 		Scale = scale,
 		AnimalId = animalId,
-		MoneyPerSecond = AnimalsService.GetAnimalMoneyPerSecond(player, wild.AnimalName, scale, wild.Mutation),
+		MoneyPerSecond = AnimalsService.GetAnimalMoneyPerSecond(player, wild.AnimalName, scale, mutation),
 		IsNew = isNew,
 	}
 end
+
+-- Wild animals being won right now. The Eternal is shared, so two players can
+-- shoot it at once: the first keeps it while their reward is saved.
+local claiming: { [string]: true? } = {}
 
 local function OnShoot(player: Player, wildId: unknown, selected: unknown?): HuntConfig.Result?
 	if typeof(wildId) ~= "string" or #wildId > 32 or not CanShoot(player) then
@@ -195,7 +202,16 @@ local function OnShoot(player: Player, wildId: unknown, selected: unknown?): Hun
 		return nil
 	end
 
-	local result = Roll(player, wild)
+	if claiming[wildId] then
+		return nil
+	end
+	claiming[wildId] = true
+	local ok, result = pcall(Roll, player, wild)
+	claiming[wildId] = nil
+	if not ok then
+		warn(`[HuntService] the reward failed: {result}`)
+		return nil
+	end
 	if not result then
 		return nil
 	end

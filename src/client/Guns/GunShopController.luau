@@ -17,9 +17,7 @@
 	  GunName          TextLabel
 	  Preview          ViewportFrame: Shared.Assets.Guns.<gun> in side view (hidden when the gun has an Image)
 	  Icon             ImageLabel: the gun's Image (GunsConfig), if it has one
-	  LuckPill.Luck    the best luck its dice can roll
-	  Dice             Frame with a UIListLayout holding Die (hidden template:
-	                   a Frame with a Face TextLabel), one per die in its colour
+	  LuckPill.Dice    centered row of die icons above the purchase button
 	  Buy              the raised two-look Cash button (RaisedButton): the price
 	                   on the next gun (green when affordable), LOCKED past it,
 	                   EQUIP once owned; hidden on the one in hand
@@ -32,6 +30,7 @@
 --//Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 --//Configs
 local GunShopConfig = require(ReplicatedStorage.Shared.Configs.GunShopConfig)
@@ -42,12 +41,14 @@ local GuiScrollUtils = require(ReplicatedStorage.Shared.Packages.GuiScrollUtils)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local RarityGradient = require(ReplicatedStorage.Shared.Packages.RarityGradient)
 local TextTemplate = require(ReplicatedStorage.Shared.Packages.TextTemplate)
+local UIShine = require(ReplicatedStorage.Shared.Packages.UIShine)
 local ViewportPreview = require(ReplicatedStorage.Shared.Packages.ViewportPreview)
 
 --//Controllers
 local PopupController = require(script.Parent.Parent.UI.PopupController)
 local RaisedButton = require(script.Parent.Parent.UI.RaisedButton)
 local UIRef = require(script.Parent.Parent.UI.UIRef)
+local DiceArt = require(script.Parent.Parent.DiceArt)
 local GunLadderClient = require(script.Parent.GunLadderClient)
 
 local localPlayer = Players.LocalPlayer
@@ -159,11 +160,82 @@ local function ScrollToShown()
 	end
 end
 
+-- What moves on a card while the shop is open: the gun's preview turning
+-- (`camera`, `distance` studs away) and the glints crossing its dice.
+type DisplayMotion = {
+	camera: Camera?,
+	distance: number,
+	shine: {UIGradient},
+}
+local motion: {[GuiObject]: DisplayMotion} = {}
+
+-- Turns the previews and runs the glints, on the cards in view, while the shop
+-- is open.
+local function AnimateShop(shop: Frame)
+	local connection: RBXScriptConnection? = nil
+	local elapsed = 0
+	local function update(dt: number)
+		elapsed += dt
+		local left = list.AbsolutePosition.X
+		local right = left + list.AbsoluteWindowSize.X
+		local orbit = CFrame.Angles(0, elapsed * math.rad(32), 0)
+		for card, state in motion do
+			local x = card.AbsolutePosition.X
+			if not card.Visible or x >= right or x + card.AbsoluteSize.X <= left then continue end
+			local camera = state.camera
+			if camera then
+				camera.CFrame = orbit * CFrame.new(0, 0, state.distance)
+			end
+			local phase = (elapsed + (card.LayoutOrder - 1) * 0.23) % 3.2
+			for i, sweep in state.shine do
+				local progress = (phase - (i - 1) * 0.105) / 0.58
+				local active = progress >= 0 and progress <= 1
+				if active then
+					sweep.Offset = Vector2.new(1.6 * progress - 0.8, 0)
+				elseif sweep.Offset.X ~= -2 then
+					sweep.Offset = Vector2.new(-2, 0)
+				end
+			end
+		end
+	end
+	local function stop()
+		if connection then connection:Disconnect() end
+		connection = nil
+	end
+	local function sync()
+		stop()
+		if shop.Visible then
+			connection = RunService.PreRender:Connect(update)
+		end
+	end
+	shop.Destroying:Connect(stop)
+	shop:GetPropertyChangedSignal("Visible"):Connect(sync)
+	sync()
+end
+
 -- The card's background gradient and luck pill in the gun's rarity colour.
 local function PaintRarity(card: GuiObject, gun: GunsConfig.Gun)
 	local color = RarityGradient.Color(gun.Rarity)
 	local black = Color3.new(0, 0, 0)
 	local content = Content(card)
+	local title = content:FindFirstChild("GunName")
+	if title and title:IsA("TextLabel") then
+		title.Position = UDim2.fromScale(0.5, 0.071)
+		title.Size = UDim2.fromScale(0.91, 0.093)
+		local tier = title:Clone()
+		tier.Name = "Rarity"
+		tier.Position = UDim2.fromScale(0.5, 0.151)
+		tier.Size = UDim2.fromScale(0.88, 0.061)
+		tier.Text = if gun.Rarity == "UnCommon" then "Uncommon" else gun.Rarity
+		tier.Parent = content
+	end
+	for _, name in {"Display", "Preview", "Icon"} do
+		local object = content:FindFirstChild(name)
+		if object and object:IsA("GuiObject") then
+			object.Position = UDim2.fromScale(0.5, 0.424)
+			object.Size = UDim2.fromScale(object.Size.X.Scale, if name == "Preview" then 0.456 else 0.442)
+		end
+	end
 	local gradient = content:FindFirstChildOfClass("UIGradient")
 	if gradient then
 		gradient.Color = ColorSequence.new(color:Lerp(black, CARD.BACKGROUND_DARKEN), color)
@@ -174,9 +246,10 @@ local function PaintRarity(card: GuiObject, gun: GunsConfig.Gun)
 	end
 end
 
--- One die per die the gun rolls, in its colour, showing its best face.
+-- One die per die the gun rolls, in its look (DiceArt).
 local function FillDice(card: GuiObject, gun: GunsConfig.Gun)
-	local row = Content(card):FindFirstChild("Dice")
+	local pill = Content(card):FindFirstChild("LuckPill")
+	local row = pill and pill:FindFirstChild("Dice")
 	local template = row and row:FindFirstChild("Die")
 	if not (row and template and template:IsA("GuiObject")) then
 		return
@@ -185,13 +258,17 @@ local function FillDice(card: GuiObject, gun: GunsConfig.Gun)
 	for index, dieName in gun.Dice do
 		local die = GunsConfig.Dice[dieName]
 		local copy = template:Clone()
-		copy.BackgroundColor3 = die.Color
+		copy.BackgroundTransparency = 1
+		for _, child in copy:GetChildren() do
+			if child:IsA("UIGradient") or child:IsA("UIStroke") or child:IsA("UICorner") then child:Destroy() end
+		end
+		copy.Size = UDim2.fromScale(1 / #gun.Dice - 0.03, 1)
+		local icon = DiceArt.mount(copy, die.Style, false)
+		local sweep = UIShine.gloss(icon, icon.ZIndex + 2)
+		sweep.Offset = Vector2.new(-2, 0) -- parked out of sight between passes
+		table.insert(motion[card].shine, sweep)
 		copy.LayoutOrder = index
 		copy.Visible = true
-		local face = copy:FindFirstChild("Face")
-		if face and face:IsA("TextLabel") then
-			face.Text = tostring(math.max(table.unpack(die.Faces)))
-		end
 		copy.Parent = row
 	end
 end
@@ -211,18 +288,20 @@ local function FillPicture(card: GuiObject, gunName: string, gun: GunsConfig.Gun
 		if not hasImage and template and template:IsA("Model") then
 			-- Gun models run along local Y with Z towards the sights.
 			ViewportPreview.ShowSide(preview, template, CARD.PREVIEW)
+			local camera = preview.CurrentCamera
+			if camera then
+				motion[card].camera = camera
+				motion[card].distance = camera.CFrame.Position.Magnitude
+			end
 		end
 	end
 end
 
 local function FillCard(card: GuiObject, gunName: string)
 	local gun = GunsConfig.Guns[gunName]
+	motion[card] = { camera = nil, distance = 0, shine = {} }
 	PaintRarity(card, gun)
 	SetText(card, "GunName", gunName)
-	SetText(card, "Luck", TextTemplate.Fill(CARD.LUCK_TEXT, {
-		luck = NumberFormat.Format(GunsConfig.MaxLuck(gun)),
-		dice = #gun.Dice,
-	}))
 	FillDice(card, gun)
 	FillPicture(card, gunName, gun)
 end
@@ -276,7 +355,9 @@ function GunShopController.Start()
 		list = shopFrame:WaitForChild("List") :: ScrollingFrame
 		local layout = list:WaitForChild("UIListLayout") :: UIListLayout
 		local padding = list:WaitForChild("UIPadding") :: UIPadding
+		table.clear(motion)
 		BuildCards()
+		AnimateShop(shopFrame)
 		-- CARDS_VISIBLE cards (and the gaps between them) fill the strip.
 		local function fitCards()
 			local width = list.AbsoluteWindowSize.X

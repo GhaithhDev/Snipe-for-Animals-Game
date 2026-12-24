@@ -7,16 +7,14 @@
 	which one is in hand (the EquippedGun attribute), and the next one on
 	sale - only the next gun up the ladder can be bought. The shop and the
 	"you can afford it" popup buy through it, so a purchase from either plays
-	the same moment: a flash, confetti and a sting (GunShopConfig.BOUGHT).
+	the same moment: the weapon reveal.
 ]]
 
 --//Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 
 --//Configs
-local GunShopConfig = require(ReplicatedStorage.Shared.Configs.GunShopConfig)
 local GunsConfig = require(ReplicatedStorage.Shared.Configs.GunsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
@@ -25,9 +23,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local Signal = require(ReplicatedStorage.Shared.Packages.Signal)
 
 --//Controllers
-local ConfettiController = require(script.Parent.Parent.Confetti.ConfettiController)
-local SoundController = require(script.Parent.Parent.Sound.SoundController)
-local FlashScreen = require(script.Parent.Parent.UIEffects.FlashScreen)
+local WeaponRevealController = require(script.Parent.WeaponRevealController)
 
 local localPlayer = Players.LocalPlayer
 
@@ -65,15 +61,6 @@ function GunLadderClient.IsBuying(): boolean
 	return buying
 end
 
-local function Celebrate()
-	local bought = GunShopConfig.BOUGHT
-	task.spawn(FlashScreen.Flash, bought.FLASH)
-	if bought.CONFETTI then
-		ConfettiController.Play()
-	end
-	SoundController.PlayLocalSound(SoundService.SFX:FindFirstChild(bought.SOUND) :: Sound?)
-end
-
 -- Buys `gunName` (the server checks it's next and affordable). Returns
 -- whether it was bought.
 function GunLadderClient.Buy(gunName: string): boolean
@@ -88,8 +75,10 @@ function GunLadderClient.Buy(gunName: string): boolean
 	if not invoked then
 		warn(`GunLadderClient: buying {gunName} failed: {ok}`)
 	elseif ok == true then
-		owned[gunName] = true
-		Celebrate()
+		if not owned[gunName] then
+			owned[gunName] = true
+			task.spawn(WeaponRevealController.Play, gunName)
+		end
 	end
 	GunLadderClient.Changed:Fire()
 	return invoked and ok == true
@@ -102,10 +91,11 @@ function GunLadderClient.Equip(gunName: string)
 end
 
 function GunLadderClient.Start()
-	Net:Connect(RemoteConfig.Guns.Owned.Name, function(list: unknown)
+	Net:Connect(RemoteConfig.Guns.Owned.Name, function(list: unknown, boughtName: unknown)
 		if typeof(list) ~= "table" then
 			return
 		end
+		local previous = owned
 		owned = { [GunsConfig.STARTER_GUN] = true }
 		for _, gunName in list :: { any } do
 			if typeof(gunName) == "string" then
@@ -113,6 +103,9 @@ function GunLadderClient.Start()
 			end
 		end
 		GunLadderClient.Changed:Fire()
+		if typeof(boughtName) == "string" and owned[boughtName] and not previous[boughtName] and GunsConfig.Guns[boughtName] then
+			task.spawn(WeaponRevealController.Play, boughtName)
+		end
 	end)
 	localPlayer:GetAttributeChangedSignal(EQUIPPED_ATTRIBUTE):Connect(function()
 		GunLadderClient.Changed:Fire()

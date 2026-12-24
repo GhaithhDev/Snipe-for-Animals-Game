@@ -9,7 +9,8 @@
 	`kind` is "error" | "success" | "info" | "count" - it picks both the
 	gradient and the SoundService.SFX sound on the client, so anything else
 	falls back to "info" there. "count" is Info-colored but plays
-	CountdownBeep.
+	CountdownBeep. "eternal" also needs `data` ({ AnimalName, Area }), which
+	the client's EternalToast colours the message from.
 
 	Lives in src/shared/Modules (not the server tree) only because that's the
 	folder both bootstraps auto-require - the whole API is server-only and
@@ -49,10 +50,10 @@ function Notify.Send(player: Player, kind: string, message: string)
 	Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireClient(player, kind, message)
 end
 
-function Notify.All(kind: string, message: string)
+function Notify.All(kind: string, message: string, data: { [string]: any }?)
 	assert(RunService:IsServer(), "Notify.All can only be called from the server")
 
-	Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireAllClients(kind, message)
+	Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireAllClients(kind, message, data)
 end
 
 -- Same as Send, but drops a repeat of the same message to the same player

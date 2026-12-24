@@ -1,5 +1,5 @@
 -- "+X [range]" collect effect (see client UIEffects/RangeCollect). When a UFO
--- abduction or the training dummy grants Range, frames burst out around the source and
+-- abduction grants Range, frames burst out around the player and
 -- fly into HUD.Stats.Range, which pops and shakes as each one lands while the
 -- counter ticks up. The grant is split evenly between a source's frames, and each
 -- frame shows its share. Other Range gains play no effect.
@@ -24,7 +24,6 @@ return {
 
 	-- Frames per grant, by source.
 	UFO = { Frames = 12 },
-	Training = { Frames = 1, BurstSound = false }, -- a grant every second; no burst sound each time
 
 	-- SoundService.SFX child names; "" or a missing child is skipped. The wood cues
 	-- until Range has its own.

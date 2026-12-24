@@ -523,6 +523,14 @@ function AnimalsService.SpawnBaseAnimal(
 	ModelUtils.AlignModelBottom(model, spawnPosition)
 
 	ModelUtils.DisableDescendantsCollision(model, true)
+	-- Small rigs can miss the thin hub floor when landing after a happy jump.
+	-- Only the root contacts HubFloor. Players and other pets pass through.
+	-- Both collision groups are set up in the place (Collision Groups editor).
+	local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+	if root and root:IsA("BasePart") then
+		root.CollisionGroup = "BaseAnimalRoot"
+		root.CanCollide = true
+	end
 
 	local agentParams = {
 		AgentRadius = getAgentRadius(model),
@@ -681,6 +689,15 @@ end
 -- and both stats billboards would keep showing the old rate until those animals
 -- were respawned. Registered on the pass grant in Start().
 function AnimalsService.RefreshMoneyPerSecond(player: Player)
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if backpack then
+		for _, item in backpack:GetChildren() do
+			local name = item:GetAttribute("AnimalName")
+			if item:IsA("Tool") and name and item:GetAttribute("Scale") then
+				item:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, name, item:GetAttribute("Scale"), item:GetAttribute("Mutation")))
+			end
+		end
+	end
 	-- Ahead of the plot lookup below: a player holding an animal is not
 	-- necessarily a player with a base to refresh.
 	local rig = GetRig(player)

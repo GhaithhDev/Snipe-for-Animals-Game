@@ -310,8 +310,18 @@ local function SetupPlayer(player: Player)
 	if player.Parent ~= Players or not DataManager.GetData(player) then
 		return
 	end
-	loaded[player] = true
+	-- Keep old keys for rollback and grant each equivalent tier only once.
+	for previous, current in GunsConfig.LegacyNames do
+		if DataManager.Owns(player, OWNED_KEY, previous) and not Owns(player, current) then
+			DataManager.SetOwned(player, OWNED_KEY, current, true)
+		end
+	end
 	local saved = DataManager.Get(player, EQUIPPED_KEY)
+	if typeof(saved) == "string" and GunsConfig.LegacyNames[saved] then
+		saved = GunsConfig.LegacyNames[saved]
+		DataManager.Set(player, EQUIPPED_KEY, saved)
+	end
+	loaded[player] = true
 	if typeof(saved) == "string" and GunsConfig.Guns[saved] and Owns(player, saved) and saved ~= equipped[player] then
 		Equip(player, saved)
 	end

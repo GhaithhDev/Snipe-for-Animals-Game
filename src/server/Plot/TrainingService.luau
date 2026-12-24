@@ -80,7 +80,8 @@ local baseItemsSpawnCFrames = Workspace:WaitForChild("Functional"):WaitForChild(
 local TrainingService = {}
 
 -- readyAt: os.clock() when the dummy's run-out ends and gains start.
-local lockedPlayers: { [Player]: { anchorCFrame: CFrame, readyAt: number } } = {}
+-- lastTutorialHit: os.clock() of the last dummy hit the tutorial counted.
+local lockedPlayers: { [Player]: { anchorCFrame: CFrame, readyAt: number, lastTutorialHit: number? } } = {}
 -- Players who left training and haven't walked out of the ring since.
 local waitingForExit: { [Player]: boolean } = {}
 local cooldownUntil: { [Player]: number } = {}
@@ -276,7 +277,6 @@ local function LockPlayer(player: Player, marker: BasePart)
 	character:PivotTo(anchorCFrame)
 	lockedPlayers[player] = { anchorCFrame = anchorCFrame, readyAt = os.clock() + TrainingConfig.DUMMY_RUN_TIME }
 	DataManager.SyncToClient(player, X2Boost.ON_TRAINING_VALUE, true)
-	TutorialService.CompleteSection(player, "Train")
 end
 
 ------------------------------------------------------------------------
@@ -424,6 +424,27 @@ local function GetNextUpgrade(player: Player): { AffordabilityService.Candidate 
 	return { { Id = tostring(nextLevel), Cost = levelConfig.UpgradeCost } }
 end
 
+-- The client says a shot hit the dummy; only the tutorial's Train step counts
+-- them. Refused while not training, or faster than the gun fires.
+local function OnTutorialHit(player: Player)
+	local lock = lockedPlayers[player]
+	local now = os.clock()
+	if not lock or now < lock.readyAt then
+		return
+	end
+	local level = TrainingConfig.Levels[DataManager.Get(player, "TrainingLevel") or 1]
+	if not level then
+		return
+	end
+	local interval = 1 / (level.ShotsPerSecond * TrainingService.GetX2Multiplier(player))
+	-- Allow a small amount of network jitter between consecutive hits.
+	if lock.lastTutorialHit and now - lock.lastTutorialHit < interval * 0.75 then
+		return
+	end
+	lock.lastTutorialHit = now
+	TutorialService.RecordDummyHit(player)
+end
+
 function TrainingService.Start(Services)
 
 	RangePassService = Services.RangePassService
@@ -450,6 +471,7 @@ function TrainingService.Start(Services)
 
 	Net:Connect(RemoteConfig.Training.RequestUpgrade.Name, OnRequestUpgrade)
 	Net:Connect(RemoteConfig.Training.RequestX2Boost.Name, OnRequestX2Boost)
+	Net:Connect(RemoteConfig.Training.TutorialHit.Name, OnTutorialHit)
 	Net:Connect(RemoteConfig.Training.RequestLeave.Name, TrainingService.ReleaseLock)
 	AffordabilityService.Register("TrainingUpgrade", GetNextUpgrade)
 

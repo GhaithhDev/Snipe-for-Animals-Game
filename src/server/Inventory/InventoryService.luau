@@ -229,7 +229,7 @@ end
 -- attributes everything downstream actually reads (SellService, GiftingService,
 -- AnimalsService.ValidatePlaceAnimal and Satchel's slot rendering all work off
 -- these, never off the model). The animal itself arrives on equip.
-local function CreateAnimalTool(animalName: string, scale: number, animalId: string, mutation: string?): Tool?
+local function CreateAnimalTool(player: Player, animalName: string, scale: number, animalId: string, mutation: string?): Tool?
 	local entry = AnimalsConfig.Pets[animalName]
 	local weight = InventoryService.GetAnimalWeight(animalName, scale)
 	if not entry or not weight then
@@ -249,6 +249,9 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 	tool:SetAttribute("AnimalName", animalName)
 	tool:SetAttribute("Scale", scale)
 	tool:SetAttribute("WeightKg", weight)
+	if AnimalsService then
+		tool:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, animalName, scale, mutation))
+	end
 	tool:SetAttribute("AnimalId", animalId)
 	tool:SetAttribute("Category", "Pets")
 	tool:SetAttribute(InventoryConfig.RARITY_ATTRIBUTE, AnimalsConfig.GetRarity(animalName))
@@ -361,7 +364,7 @@ function InventoryService.GiveSavedAnimalTool(player: Player, animalId: string):
 
 	local tool = InventoryService.FindAnimalTool(player, animalId)
 	if not tool then
-		tool = CreateAnimalTool(entry.AnimalName, entry.Scale, animalId, entry.Mutation)
+		tool = CreateAnimalTool(player, entry.AnimalName, entry.Scale, animalId, entry.Mutation)
 		if not tool then
 			return nil
 		end
@@ -396,7 +399,7 @@ function InventoryService.GrantAnimalWithId(player: Player, animalId: string, an
 		return false -- profile isn't loaded (yet)
 	end
 
-	local tool = CreateAnimalTool(animalName, scale, animalId, mutation)
+	local tool = CreateAnimalTool(player, animalName, scale, animalId, mutation)
 	if not tool then
 		return false
 	end
@@ -470,7 +473,7 @@ function InventoryService.GiveInventoryTools(player: Player)
 	end
 
 	for animalId, animalData in inventoryAnimals do
-		local tool = CreateAnimalTool(animalData.AnimalName, animalData.Scale, animalId, animalData.Mutation)
+		local tool = CreateAnimalTool(player, animalData.AnimalName, animalData.Scale, animalId, animalData.Mutation)
 		if tool then
 			tool.Parent = backpack
 		end

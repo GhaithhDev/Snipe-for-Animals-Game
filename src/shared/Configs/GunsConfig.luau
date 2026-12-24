@@ -7,7 +7,7 @@
 	reaches (that's Range, HuntConfig.GetMaxDistance). It decides the shot's
 	luck: every shot rolls the gun's dice (RollDice), and the faces multiplied
 	together are the luck multiplier the egg's size roll gets
-	(AnimalsConfig.RollScale). Better guns carry better dice, or more of them.
+	(AnimalsConfig.RollScale). Tiers improve dice count or minimum roll.
 
 	Every gun is a model in ReplicatedStorage.Shared.Assets.Guns named after
 	its key, held in the right hand (HeldGunController) with its animation
@@ -15,7 +15,7 @@
 	(any descendant Attachment named Muzzle) is where the bullet leaves.
 
 	To add a gun: an entry below with the next Order, and its model in
-	Assets.Guns. Prices and dice are placeholders to tune.
+	Assets.Guns. A renamed gun goes in LegacyNames.
 ]]
 
 local GunsConfig = {}
@@ -23,9 +23,10 @@ local GunsConfig = {}
 export type Die = {
 	-- The face values, one per side, each as likely as the others.
 	Faces: { number },
-	-- What the die looks like on screen (HuntGui.Dice), and the colour of its
-	-- sparks when it lands.
+	-- The colour of its sparks when it lands.
 	Color: Color3,
+	-- Which artwork it's drawn with (client DiceArt: Normal, Gold or Rainbow).
+	Style: string,
 }
 
 export type Gun = {
@@ -45,15 +46,16 @@ export type Gun = {
 	-- Where the model sits in the hand, relative to the hand's
 	-- RightGripAttachment (DEFAULT_GRIP when not set).
 	Grip: CFrame?,
+	-- Aims through the scope overlay (StarterGui.HuntScope) instead of the
+	-- crosshair.
+	Scoped: boolean?,
 }
 
--- Each die type, weakest first.
+-- Roll uniformly from the listed faces. Only the final product affects mutations.
 GunsConfig.Dice = {
-	White = { Faces = { 1, 2, 3, 4, 5, 6 }, Color = Color3.fromRGB(255, 255, 255) },
-	Green = { Faces = { 2, 3, 4, 5, 6, 8 }, Color = Color3.fromRGB(120, 230, 110) },
-	Blue = { Faces = { 3, 4, 6, 8, 10, 12 }, Color = Color3.fromRGB(90, 170, 255) },
-	Purple = { Faces = { 5, 6, 8, 10, 12, 15 }, Color = Color3.fromRGB(190, 110, 255) },
-	Gold = { Faces = { 8, 10, 12, 15, 20, 25 }, Color = Color3.fromRGB(255, 205, 60) },
+	Normal = { Faces = table.freeze({1,2,3,4,5,6}), Color = Color3.fromRGB(255,255,255), Style = "Normal" },
+	Gold = { Faces = table.freeze({2,3,4,5,6}), Color = Color3.fromRGB(255,205,60), Style = "Gold" },
+	Rainbow = { Faces = table.freeze({3,4,5,6}), Color = Color3.fromRGB(100,240,255), Style = "Rainbow" },
 } :: { [string]: Die }
 
 -- How each kind of gun is held and fired: AnimationsConfig keys (the Kill
@@ -67,7 +69,7 @@ GunsConfig.AnimationSets = {
 
 -- Where a gun's PrimaryPart pivot sits relative to the hand's
 -- RightGripAttachment, unless the gun sets its own Grip.
--- The gun models (from Kill Zombies) are built pointing up their Handle's
+-- The gun models are built pointing up their Handle's
 -- Y axis, so they're turned -90 degrees about X to point forward out of the hand.
 GunsConfig.DEFAULT_GRIP = CFrame.Angles(math.rad(-90), 0, 0)
 
@@ -84,7 +86,7 @@ GunsConfig.TEXT = {
 GunsConfig.EQUIP_COOLDOWN = 0.5
 
 -- What every player starts with and falls back to.
-GunsConfig.STARTER_GUN = "Sidekick"
+GunsConfig.STARTER_GUN = "Firefly"
 
 -- The gun in hand, as GunService builds it and the client finds it: a Model
 -- named HELD_MODEL_NAME in the character, its gun's name in the GUN_ATTRIBUTE
@@ -100,17 +102,37 @@ GunsConfig.EQUIPPED_ATTRIBUTE = "EquippedGun"
 -- of particle emitters (VFXUtils.Burst).
 GunsConfig.MUZZLE_VFX = "MuzzleFlash"
 
+-- Old gun name -> the gun that took its place in the ladder. GunService gives
+-- the new one to saves that own the old one.
+GunsConfig.LegacyNames = {
+	["Sidekick"] = "Firefly",
+	["Bandit Six"] = "High Noon",
+	["Thumper"] = "Bubblegum",
+	["Longshot"] = "Viper",
+	["Marksman"] = "Hornet",
+	["Hawkeye"] = "Tundra",
+	["Thunderbolt"] = "Clockwork",
+	["Nova"] = "Reef Fang",
+	["Eclipse"] = "Glacier",
+	["Celestial"] = "Red Comet",
+} :: { [string]: string }
+
 GunsConfig.Guns = {
-	Sidekick = { Order = 1, Price = 0, Rarity = "Common", Dice = { "White" }, Image = "", Animations = "Pistol" },
-	["Bandit Six"] = { Order = 2, Price = 2_500, Rarity = "UnCommon", Dice = { "Green" }, Image = "", Animations = "Pistol" },
-	Thumper = { Order = 3, Price = 25_000, Rarity = "Rare", Dice = { "White", "White" }, Image = "", Animations = "Shotgun" },
-	Longshot = { Order = 4, Price = 250_000, Rarity = "Rare", Dice = { "Blue" }, Image = "", Animations = "Rifle" },
-	Marksman = { Order = 5, Price = 2_500_000, Rarity = "Epic", Dice = { "Green", "Green" }, Image = "", Animations = "Rifle" },
-	Hawkeye = { Order = 6, Price = 25_000_000, Rarity = "Epic", Dice = { "Purple" }, Image = "", Animations = "Rifle" },
-	Thunderbolt = { Order = 7, Price = 250_000_000, Rarity = "Legendary", Dice = { "Blue", "Blue" }, Image = "", Animations = "Shotgun" },
-	Nova = { Order = 8, Price = 2_500_000_000, Rarity = "Mythic", Dice = { "Gold" }, Image = "", Animations = "Rifle" },
-	Eclipse = { Order = 9, Price = 25_000_000_000, Rarity = "Secret", Dice = { "Purple", "Purple" }, Image = "", Animations = "MiniGun" },
-	Celestial = { Order = 10, Price = 250_000_000_000, Rarity = "Cosmic", Dice = { "Gold", "Gold" }, Image = "", Animations = "MiniGun" },
+	["Firefly"] = { Scoped = true, Order = 1, Price = 0, Rarity = "Common", Dice = { "Normal" }, Image = "", Animations = "Pistol" },
+	["High Noon"] = { Scoped = true, Order = 2, Price = 2_500, Rarity = "UnCommon", Dice = { "Gold" }, Image = "", Animations = "Pistol" },
+	["Bubblegum"] = { Scoped = true, Order = 3, Price = 25_000, Rarity = "Rare", Dice = { "Gold", "Normal" }, Image = "", Animations = "Pistol" },
+	["Viper"] = { Scoped = true, Order = 4, Price = 250_000, Rarity = "Rare", Dice = { "Gold", "Gold" }, Image = "", Animations = "Rifle" },
+	["Hornet"] = { Scoped = true, Order = 5, Price = 2_500_000, Rarity = "Epic", Dice = { "Gold", "Gold", "Normal" }, Image = "", Animations = "Rifle" },
+	["Tundra"] = { Scoped = true, Order = 6, Price = 25_000_000, Rarity = "Epic", Dice = { "Gold", "Gold", "Gold" }, Image = "", Animations = "Rifle" },
+	["Clockwork"] = { Scoped = true, Order = 7, Price = 250_000_000, Rarity = "Legendary", Dice = { "Gold", "Gold", "Gold", "Normal" }, Image = "", Animations = "Rifle" },
+	["Reef Fang"] = { Scoped = true, Order = 8, Price = 2_500_000_000, Rarity = "Mythic", Dice = { "Gold", "Gold", "Gold", "Rainbow" }, Image = "", Animations = "Rifle" },
+	["Glacier"] = { Scoped = true, Order = 9, Price = 25_000_000_000, Rarity = "Secret", Dice = { "Gold", "Gold", "Gold", "Rainbow", "Normal" }, Image = "", Animations = "Rifle" },
+	["Red Comet"] = { Scoped = true, Order = 10, Price = 250_000_000_000, Rarity = "Cosmic", Dice = { "Gold", "Gold", "Gold", "Rainbow", "Rainbow" }, Image = "", Animations = "Rifle" },
+	["Cherry Blossom"] = { Scoped = true, Order = 11, Price = 750_000_000_000, Rarity = "Cosmic", Dice = { "Gold", "Gold", "Rainbow", "Rainbow", "Rainbow" }, Image = "", Animations = "Rifle" },
+	["Drakefire"] = { Scoped = true, Order = 12, Price = 2250_000_000_000, Rarity = "Cosmic", Dice = { "Gold", "Rainbow", "Rainbow", "Rainbow", "Rainbow" }, Image = "", Animations = "Rifle" },
+	["Aurora"] = { Scoped = true, Order = 13, Price = 6750_000_000_000, Rarity = "Eternal", Dice = { "Rainbow", "Rainbow", "Rainbow", "Rainbow", "Rainbow" }, Image = "", Animations = "Rifle" },
+	["Solar Lance"] = { Scoped = true, Order = 14, Price = 20250_000_000_000, Rarity = "Eternal", Dice = { "Gold", "Rainbow", "Rainbow", "Rainbow", "Rainbow", "Rainbow" }, Image = "", Animations = "Rifle" },
+	["Event Horizon"] = { Scoped = true, Order = 15, Price = 60750_000_000_000, Rarity = "Eternal", Dice = { "Rainbow", "Rainbow", "Rainbow", "Rainbow", "Rainbow", "Rainbow" }, Image = "", Animations = "Rifle" },
 } :: { [string]: Gun }
 
 -- Every gun name, cheapest first.

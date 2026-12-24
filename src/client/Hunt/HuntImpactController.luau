@@ -36,6 +36,7 @@ local HuntCamera = require(script.Parent.HuntCamera)
 local HuntDust = require(script.Parent.HuntDust)
 local HuntProps = require(script.Parent.HuntProps)
 local HuntSounds = require(script.Parent.HuntSounds)
+local HuntShotFX = require(script.Parent.HuntShotFX)
 local HuntState = require(script.Parent.HuntState)
 
 local HuntImpactController = {}
@@ -95,14 +96,21 @@ local function Poof(animal: Model, ground: Vector3)
 	animal:Destroy()
 end
 
--- The egg springs up out of the poof and lands with a squash.
-local function PopEgg(egg: Model, ground: Vector3): boolean
+-- Turns `animalName`'s egg so its front looks along `facing`.
+local function EggRotation(animalName: string, facing: Vector3): CFrame
+	local front = AnimalsConfig.GetEggFront(animalName)
+	return CFrame.lookAlong(Vector3.zero, facing) * CFrame.lookAlong(Vector3.zero, front):Inverse()
+end
+
+-- The egg, turned by `rotation`, springs up out of the poof and lands with a squash.
+local function PopEgg(egg: Model, ground: Vector3, rotation: CFrame): boolean
 	local pivotHeight = egg:GetPivot().Position.Y - ModelUtils.GetModelBottom(egg)
 	local rest = ground + Vector3.yAxis * pivotHeight
-	egg:PivotTo(CFrame.new(rest))
+	local pivot = CFrame.new(rest) * rotation
+	egg:PivotTo(pivot)
 	egg.Parent = Workspace
 	local landed = HuntState.Animate("Playing", HuntConfig.EGG_POP_TIME, function(alpha)
-		egg:PivotTo(CFrame.new(rest + Vector3.yAxis * 4 * HuntConfig.EGG_POP_HEIGHT * alpha * (1 - alpha)))
+		egg:PivotTo(pivot + Vector3.yAxis * 4 * HuntConfig.EGG_POP_HEIGHT * alpha * (1 - alpha))
 	end)
 	if not landed then
 		return false
@@ -110,7 +118,6 @@ local function PopEgg(egg: Model, ground: Vector3): boolean
 	HuntDust.Burst(ground, HuntConfig.EGG_LAND_DUST, { egg })
 	HuntSounds.Play(HuntConfig.EGG_LAND_SOUND)
 	local shape = ModelSquash.Capture(egg)
-	local pivot = CFrame.new(rest)
 	local settled = HuntState.Animate("Playing", HuntConfig.FALL_HOLD, function(_, elapsed)
 		local amount = ModelSquash.Spring(HuntConfig.EGG_LAND_SQUASH, elapsed, HuntConfig.SQUASH_SPRING, HuntConfig.SQUASH_DAMPING)
 		ModelSquash.Apply(shape, pivot - Vector3.yAxis * pivotHeight * amount, Vector3.yAxis, amount)
@@ -133,6 +140,8 @@ function HuntImpactController.Play(result: HuntConfig.Result, animal: Model, dir
 	local ground = Vector3.new(center.X, AreaGround.Y(center, ModelUtils.GetModelBottom(animal)), center.Z)
 
 	Hit(animal, color)
+	local radius = math.clamp(math.max(size.X,size.Y,size.Z)*1.14,2.7,9.5)
+	HuntState.Track(HuntShotFX.Burst(CFrame.lookAlong(center,-facing),radius,color,true))
 	FrameOn(function()
 		return center
 	end, function()
@@ -146,7 +155,7 @@ function HuntImpactController.Play(result: HuntConfig.Result, animal: Model, dir
 	local egg = HuntProps.BuildEgg(result.AnimalName, HuntConfig.EGG_START_SIZE, result.Mutation)
 	if egg then
 		HuntState.Track(egg)
-		if not PopEgg(egg, ground) then
+		if not PopEgg(egg, ground, EggRotation(result.AnimalName, facing)) then
 			return nil
 		end
 	end

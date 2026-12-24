@@ -17,7 +17,7 @@
 	          table lookup, and retuning one area never shifts another's.
 
 	The shot's luck comes from the gun's dice (GunsConfig.RollDice) and goes
-	into the egg's size roll (AnimalsConfig.RollScale). The server
+	into the egg's size and mutation rolls. The server
 	(HuntService) rolls the result; the client (HuntController) only plays it
 	out, so nothing below the "Presentation" line affects what a player wins.
 
@@ -34,7 +34,6 @@ local HuntConfig = {}
 export type WildAnimal = {
 	Id: string,
 	AnimalName: string,
-	Mutation: string?, -- a MutationsConfig name, nil for a normal one
 	Area: string,
 	Entrance: Vector3, -- where it starts, on the ground behind its gate
 	Destination: Vector3, -- where it ends, behind the gate opposite
@@ -148,6 +147,28 @@ HuntConfig.ANIMALS_PER_AREA = 12
 -- replacement sets off from the same gate.
 HuntConfig.RESPAWN_DELAY = 1
 
+-- The Eternal: one animal the whole server shares, won by whoever shoots it
+-- first. ETERNAL_INTERVAL is the seconds between two of them,
+-- ETERNAL_CROSSING_TIME how many seconds it takes to cross the valley.
+HuntConfig.ETERNAL_INTERVAL = 6 * 60
+HuntConfig.ETERNAL_CROSSING_TIME = 45
+-- The toast announcing it: Before, Rarity, the animal, After, the area, End.
+-- RarityColors and AnimalColors are each word's first and last letter colour.
+HuntConfig.ETERNAL_TOAST = {
+	Before = "An ",
+	Rarity = "Eternal",
+	After = " has spawned in",
+	End = "!",
+	RarityColors = { Color3.fromRGB(255, 136, 237), Color3.fromRGB(223, 130, 255) },
+	AnimalColors = { Color3.fromRGB(179, 138, 255), Color3.fromRGB(57, 238, 255) },
+	TextWidth = 0.96, -- the text's share of the toast's width
+	TextHeight = 0.77, -- and of its height
+	TextMargin = 0.02, -- the gap left of the text, as a share of the width
+	Stroke = 1 / 245, -- the outline's thickness as a share of the screen's height
+	StrokeMin = 1.5, -- the thinnest it gets, in pixels
+	StrokeMax = 4, -- the thickest it gets, in pixels
+}
+
 -- How much bigger a wild animal is drawn than its normal size, so it reads
 -- from the line. Only the crossing model: the one won is its real size.
 HuntConfig.WILD_DISPLAY_SCALE = 1.35
@@ -241,7 +262,7 @@ HuntConfig.MIN_SHOT_INTERVAL = 3
 
 -- Seconds the fastest real sequence spends after the bullet hits, with every
 -- skip pressed: the fall, the egg pop, the hatch wobble and a skipped reveal.
--- With the bullet's flight and the stance and home transitions this makes
+-- With the launch, the bullet's flight and the stance and home transitions this makes
 -- GetMinSequenceTime, the soonest the server allows the next shot, so a
 -- client that skips the whole show (Shoot, then Finish at once) can't farm.
 HuntConfig.MIN_SEQUENCE_AFTER_HIT = 3
@@ -403,6 +424,12 @@ HuntConfig.SHOT_SHAKE = "ThrowPress"
 HuntConfig.SHOT_HAPTIC = Enum.HapticEffectType.GameplayCollision
 HuntConfig.SHOT_SOUND = "GunShot"
 
+-- The launch shot: LAUNCH_TIME seconds of the bullet leaving the muzzle, seen
+-- from the side, while the luck dice roll. The chase starts after it.
+-- LAUNCH_TRAIL_TIME is how long the bullet's trail lasts once it does.
+HuntConfig.LAUNCH_TIME = 3.58
+HuntConfig.LAUNCH_TRAIL_TIME = 0.35
+
 -- Bullet: Shared.Assets.Hunt.Bullet (a Model) trailing
 -- Shared.Assets.VFX.<BULLET_TRAIL>, flying straight at the animal. Seconds in
 -- the air = BULLET_TIME_BASE + distance / BULLET_STUDS_PER_SECOND, capped at
@@ -415,12 +442,10 @@ HuntConfig.BULLET_STUDS_PER_SECOND = 500
 HuntConfig.BULLET_TIME_MAX = 5
 HuntConfig.BULLET_SPIN = 720
 
--- Chase camera: behind and above the bullet, looking past it at the target.
--- The follow eases in, so a fast bullet also pulls the camera roughly
--- speed / SMOOTHING studs further behind than BACK.
+-- Chase camera: held at a three-quarter angle behind (BACK) and above (UP) the
+-- bullet, in studs, all the way to the hit.
 HuntConfig.CHASE_CAMERA_BACK = 7
 HuntConfig.CHASE_CAMERA_UP = 1.6
-HuntConfig.CHASE_CAMERA_SMOOTHING = 25
 HuntConfig.FOV_SMOOTHING = 8
 
 -- Speed feel on long shots: through the middle of the flight the field of view
@@ -458,37 +483,18 @@ HuntConfig.FLIGHT_WIND_FADE = 0.25
 HuntConfig.BANNER_IN_TIME = 0.25
 HuntConfig.BANNER_HOLD_TIME = 2
 HuntConfig.BANNER_OUT_TIME = 0.4
-HuntConfig.BANNER_SLIDE = 0.08
+HuntConfig.BANNER_SLIDE = 0.018
 HuntConfig.AREA_SOUND = "Count"
 HuntConfig.AREA_PITCH_STEP = 0.04
 
--- Luck dice (HuntGui.Luck: "Luck x4" over a row of dice, one clone of its Die
--- template per die the gun rolls). They pop in as the bullet leaves, tumble -
--- the face flicking to a random one every DICE_FLICK_INTERVAL seconds, with
--- DICE_FLICK_SOUND - and land one after another: the first DICE_FIRST_LAND of
--- the way through the flight, the rest DICE_LAND_STAGGER of it apart. Each
--- landing pops the die to DICE_LAND_POP, bursts DICE_LAND_SPARKS sparks in
--- its colour and plays DICE_LAND_SOUND (higher for a higher face, through
--- DICE_LAND_PITCH), and the luck total pops up to the new product. The total's
--- text and background run through LUCK_COLORS (blended between neighbours).
-HuntConfig.DICE_SHOW_TIME = 0.25
-HuntConfig.DICE_FLICK_INTERVAL = 0.07
+-- Luck dice (HuntDice), over the launch shot: the dice tumble, the face
+-- flicking to a random one every DICE_FLICK_INTERVAL seconds with
+-- DICE_FLICK_SOUND, then land one after another with DICE_LAND_SOUND, each
+-- pitched higher than the last through DICE_LAND_PITCH.
+HuntConfig.DICE_FLICK_INTERVAL = 0.073
 HuntConfig.DICE_FLICK_SOUND = "UI_Tick"
-HuntConfig.DICE_FIRST_LAND = 0.4
-HuntConfig.DICE_LAND_STAGGER = 0.2
-HuntConfig.DICE_LAND_POP = 1.4
-HuntConfig.DICE_LAND_POP_TIME = 0.35
-HuntConfig.DICE_LAND_SPARKS = 12
 HuntConfig.DICE_LAND_SOUND = "Pop_Up_Sound"
 HuntConfig.DICE_LAND_PITCH = NumberRange.new(0.9, 1.4)
-HuntConfig.LUCK_COLORS = {
-	{ Luck = 1, Text = Color3.fromRGB(255, 255, 255), Background = Color3.fromRGB(30, 30, 30) },
-	{ Luck = 4, Text = Color3.fromRGB(150, 255, 140), Background = Color3.fromRGB(20, 80, 30) },
-	{ Luck = 10, Text = Color3.fromRGB(120, 205, 255), Background = Color3.fromRGB(20, 50, 115) },
-	{ Luck = 30, Text = Color3.fromRGB(225, 150, 255), Background = Color3.fromRGB(70, 20, 110) },
-	{ Luck = 100, Text = Color3.fromRGB(255, 215, 80), Background = Color3.fromRGB(120, 70, 0) },
-	{ Luck = 300, Text = Color3.fromRGB(255, 120, 95), Background = Color3.fromRGB(125, 20, 20) },
-}
 
 -- The hit: Shared.Assets.VFX.<HIT_VFX> bursts on the animal in its rarity's
 -- colour, with a shake, a vibration and HIT_SOUND, and the bullet is gone.
@@ -576,8 +582,8 @@ HuntConfig.HATCH_HAPTIC = Enum.HapticEffectType.GameplayExplosion
 -- rarity's REVEAL_HYPE ZoomTime): in front of it, swung REVEAL_CAMERA_ANGLE
 -- degrees to one side, REVEAL_CAMERA_DISTANCE times its largest side away (at
 -- least REVEAL_CAMERA_MIN_DISTANCE), REVEAL_CAMERA_HEIGHT of that up, then
--- drifting. HuntGui.Reveal spells the name out over the zoom (one "_" per
--- letter, REVEAL_LETTER_SOUND climbing through REVEAL_LETTER_PITCH) with a
+-- drifting. HuntGui.Reveal spells the name out over the zoom (a letter at a
+-- time, REVEAL_LETTER_SOUND climbing through REVEAL_LETTER_PITCH) with a
 -- drum roll under it; a press skips to the end.
 HuntConfig.REVEAL_ZOOM_TIME = 1.6
 HuntConfig.REVEAL_ZOOM_START_DISTANCE = 1.4
@@ -599,7 +605,7 @@ HuntConfig.REVEAL_LETTER_PITCH = NumberRange.new(0.9, 1.6)
 HuntConfig.REVEAL_LETTER_POP = 1.12
 HuntConfig.REVEAL_LETTER_POP_TIME = 0.15
 
--- The last letter: the name takes its rarity gradient and pops to
+-- The last letter: the mutation in the name takes its colours, the name pops to
 -- REVEAL_NAME_POP, bursting REVEAL_NAME_SPARKS rarity-coloured sparks;
 -- REVEAL_VFX bursts on the animal (REVEAL_VFX_SIZE studs = 1x) and REVEAL_GLOW
 -- glows under it (REVEAL_GLOW_SIZE times its footprint, its light reaching
@@ -613,9 +619,9 @@ HuntConfig.REVEAL_NAME_SPARKS = 18
 HuntConfig.REVEAL_VFX = "AnimalReveal"
 HuntConfig.REVEAL_VFX_SIZE = 5
 HuntConfig.REVEAL_GLOW = "RevealGlow"
-HuntConfig.REVEAL_GLOW_SIZE = 1.8
-HuntConfig.REVEAL_GLOW_LIGHT_RANGE = 1.5
-HuntConfig.REVEAL_GLOW_LIGHT_BRIGHTNESS = 2
+HuntConfig.REVEAL_GLOW_SIZE = 1.15
+HuntConfig.REVEAL_GLOW_LIGHT_RANGE = 0.75
+HuntConfig.REVEAL_GLOW_LIGHT_BRIGHTNESS = 0.18
 HuntConfig.REVEAL_GLOW_IN_TIME = 0.4
 HuntConfig.REVEAL_FOV_PUNCH = 6
 HuntConfig.REVEAL_SHAKE = "AnimalReveal"
@@ -643,17 +649,18 @@ HuntConfig.REVEAL_HOP_SHAKE = "AnimalStep"
 
 -- Hype by rarity (anything not listed gets the plain reveal): a longer zoom, a
 -- screen flash (HuntGui.Flash) in the rarity's colour from Flash transparency
--- fading over REVEAL_FLASH_TIME, a sunburst (RayBackground) behind the name
--- REVEAL_RAYS_SPREAD times its diagonal wide turning every REVEAL_RAYS_PERIOD
--- seconds, the confetti shower, its own sting (Sound) and a cheer (Cheer).
+-- fading over REVEAL_FLASH_TIME, the confetti shower, its own sting (Sound)
+-- and a cheer (Cheer).
 HuntConfig.REVEAL_HYPE = {
-	Legendary = { ZoomTime = 2.2, Flash = 0.6, Rays = true, Confetti = false, Sound = "Success" },
-	Mythic = { ZoomTime = 2.8, Flash = 0.4, Rays = true, Confetti = false, Sound = "Success", Cheer = "congrats" },
-	Secret = { ZoomTime = 3.3, Flash = 0.25, Rays = true, Confetti = true, Sound = "Secret/Eternal Spawning", Cheer = "congrats2" },
-	Cosmic = { ZoomTime = 3.3, Flash = 0.25, Rays = true, Confetti = true, Sound = "Secret/Eternal Spawning", Cheer = "congrats2" },
-	Eternal = { ZoomTime = 3.8, Flash = 0.1, Rays = true, Confetti = true, Sound = "Secret/Eternal Spawning" },
+	Legendary = { ZoomTime = 2.2, Flash = 0.6, Confetti = false, Sound = "Success" },
+	Mythic = { ZoomTime = 2.8, Flash = 0.4, Confetti = false, Sound = "Success", Cheer = "congrats" },
+	Secret = { ZoomTime = 3.3, Flash = 0.25, Confetti = true, Sound = "Secret/Eternal Spawning", Cheer = "congrats2" },
+	Cosmic = { ZoomTime = 3.3, Flash = 0.25, Confetti = true, Sound = "Secret/Eternal Spawning", Cheer = "congrats2" },
+	Eternal = { ZoomTime = 3.8, Flash = 0.1, Confetti = true, Sound = "Secret/Eternal Spawning" },
 }
 HuntConfig.REVEAL_FLASH_TIME = 0.6
+-- Every reveal: a sunburst behind the animal, sized by REVEAL_RAYS_SPREAD (times
+-- the animal's largest side), turning once every REVEAL_RAYS_PERIOD seconds.
 HuntConfig.REVEAL_RAYS_SPREAD = 1.1
 HuntConfig.REVEAL_RAYS_PERIOD = 6
 
@@ -673,9 +680,6 @@ HuntConfig.REVEAL_INCOME_SOUND = "Pop_Up_Sound"
 HuntConfig.REVEAL_INCOME_TEXT = "+${money}/s"
 HuntConfig.REVEAL_SIZE_POP_TIME = 0.35
 HuntConfig.REVEAL_SIZE_SOUND = "Count"
--- The size label's text; {tier} is the size tier's name in capitals, {roll}
--- the size roll to one decimal.
-HuntConfig.REVEAL_SIZE_TEXT = "{tier} x{roll}"
 HuntConfig.REVEAL_NEW_SOUND = "Sparkle"
 HuntConfig.REVEAL_BADGE_TIME = 0.5
 HuntConfig.REVEAL_BADGE_SPIN = 25
@@ -702,6 +706,10 @@ HuntConfig.DUST_LIFT = 0.15
 HuntConfig.DUST_TINT_RAY_HEIGHT = 3
 HuntConfig.CHEER_DELAY = 0.15
 HuntConfig.SPEED_LINE_OVERSHOOT = 8
+-- The aim hint ("Shoot an animal!") breathes down to HINT_PULSE_SCALE of its
+-- size and back, HINT_PULSE_TIME seconds each way.
+HuntConfig.HINT_PULSE_SCALE = 0.9
+HuntConfig.HINT_PULSE_TIME = 0.75
 
 -- Seconds in the air for a bullet travelling `distance` studs.
 function HuntConfig.GetBulletTime(distance: number): number
@@ -713,7 +721,7 @@ end
 function HuntConfig.GetMinSequenceTime(distance: number): number
 	local transitions = HuntConfig.HOME_TRANSITION.Time + HuntConfig.HOME_TRANSITION.Hold
 		+ HuntConfig.STANCE_TRANSITION.Time + HuntConfig.STANCE_TRANSITION.Hold
-	local sequence = HuntConfig.GetBulletTime(distance) + HuntConfig.MIN_SEQUENCE_AFTER_HIT + transitions
+	local sequence = HuntConfig.LAUNCH_TIME + HuntConfig.GetBulletTime(distance) + HuntConfig.MIN_SEQUENCE_AFTER_HIT + transitions
 	return math.max(sequence, HuntConfig.MIN_SHOT_INTERVAL)
 end
 

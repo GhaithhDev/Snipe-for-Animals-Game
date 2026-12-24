@@ -8,11 +8,11 @@
 	(HuntCamera.RevealPull), a drum roll building under it. Higher rarities
 	take longer (HuntRevealHype).
 
-	The card (HuntGui.Reveal) comes up on the cut with only the name on it, as
-	dashes, spelling itself out over the pull-out (HuntRevealName), and "Tap
+	The card (HuntGui.Reveal) comes up on the cut with only the name on it,
+	spelling itself out over the pull-out (HuntRevealName), and "Tap
 	to skip" under it: a press jumps straight to the end. When the last letter
-	lands the moment is sold all at once: the name's rarity gradient and
-	sparks, a rarity-coloured burst on the animal and a glow under it, a
+	lands the moment is sold all at once: the mutation in the name takes its
+	colours, sparks, a rarity-coloured burst on the animal and a glow under it, a
 	camera kick and shake, a vibration, the rarity's sting and hype - and the
 	animal hops for joy. The rest of the card follows (HuntRevealDetails), and
 	once Continue is up a press ends the hunt.
@@ -98,6 +98,7 @@ local function PlayZoom(result: HuntConfig.Result, hatched: HuntEggController.Ha
 	if animal then
 		local skipCamera = HuntCamera.RevealPull(hatched.Center, hatched.Size, animal, facing, zoomTime)
 		OpenCard(result)
+		HuntRevealHype.Rays(animal)
 		local drumroll = StartDrumroll(zoomTime)
 		HuntRevealDetails.ShowSkip()
 		local spelled = HuntRevealName.Spell(MutationsConfig.DisplayName(result.AnimalName, result.Mutation), zoomTime, ListenForSkip(skipCamera))
@@ -116,10 +117,10 @@ local function PlayZoom(result: HuntConfig.Result, hatched: HuntEggController.Ha
 end
 
 -- The last letter landing.
-local function Celebrate(rarity: string?, animal: Model?)
+local function Celebrate(rarity: string?, animal: Model?, mutation: string?)
 	local color = RarityGradient.Color(rarity)
-	HuntRevealName.Complete(rarity)
-	HuntRevealHype.Play(rarity, color)
+	HuntRevealName.Complete(rarity, mutation)
+	HuntRevealHype.Play(rarity, color, animal)
 	if animal then
 		HuntRevealAnimal.Burst(animal, color)
 		HuntRevealAnimal.Glow(animal, color)
@@ -151,7 +152,7 @@ function HuntRevealController.Play(result: HuntConfig.Result, landing: HuntImpac
 	if not PlayZoom(result, hatched, landing.Facing, animal, HuntRevealHype.ZoomTime(rarity)) then
 		return false
 	end
-	Celebrate(rarity, animal)
+	Celebrate(rarity, animal, result.Mutation)
 	if not HuntRevealDetails.Show(result) then
 		return false
 	end

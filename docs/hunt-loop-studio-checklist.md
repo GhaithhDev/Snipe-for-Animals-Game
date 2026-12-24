@@ -23,7 +23,7 @@ place must be **saved** for any of it to stick.
 | `MutationModels.<Animals/Eggs>.<Gold/Diamond/Rainbow>` | Built. A recoloured copy of every animal and egg, each with a `Mutation` attribute; Rainbow ones are tagged and have `RainbowValue` on the parts that cycle. |
 | `Tutorial.GuideArrow` | Built (from Throw Food). `TutorialBeam` is no longer used. |
 | `Hunt.Bullet`, `Hunt.MaxRangeWall`, `Hunt.HoverTag` | Built. |
-| `Guns.<gun>` | Kill Zombies' weapons, renamed: Sidekick (Pistol), Bandit Six (SubmachineGun), Thumper (Shotgun), Longshot (Rifle), Marksman (HarpoonGun), Hawkeye (LaserRifle), Thunderbolt (TeslaGun), Nova (PlasmaCannon), Eclipse (Minigun), Celestial (ApocalypseMinigun). |
+| `Guns.<gun>` | The fifteen guns in `GunsConfig.Guns`, Firefly to Event Horizon. They replaced the ten Kill Zombies weapons; `GunsConfig.LegacyNames` maps the old names for existing saves. |
 | `BaseModels.TrainingDummies.1` … `7` | New dummy models built in Studio (wood, bronze, silver, gold, emerald, diamond, cosmic). Replaces `Treadmills`. |
 | `BaseModels.UpgradeTrainingSign` | Renamed from `UpgradeTreadmillSign` (its gui is `UpgradeTrainingGui`). |
 | `VFX.FoodImpact`, `VFX.AnimalReveal`, `VFX.RevealGlow` | From Throw Food, as they are. |

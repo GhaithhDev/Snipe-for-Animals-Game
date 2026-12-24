@@ -22,6 +22,7 @@
 
 --//Services
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
@@ -44,6 +45,7 @@ local FlashScreen = require(script.Parent.Parent.UIEffects.FlashScreen)
 local HuntCamera = require(script.Parent.HuntCamera)
 local HuntImpactController = require(script.Parent.HuntImpactController)
 local HuntProps = require(script.Parent.HuntProps)
+local HuntRevealHype = require(script.Parent.HuntRevealHype)
 local HuntSounds = require(script.Parent.HuntSounds)
 local HuntState = require(script.Parent.HuntState)
 
@@ -89,6 +91,8 @@ local function ShowStep(step: number): Tier
 	oddsLabel.Visible = odds > 1
 	oddsLabel.Text = (HuntConfig.EGG_ODDS_TEXT:gsub("{odds}", NumberFormat.Format(odds)))
 	local tier = AnimalsConfig.GetSizeTier(step)
+	oddsLabel.TextColor3 = if step < 3 then Color3.new(1,1,1) else Color3.fromRGB(108,208,255)
+	sizeLabel.Visible = tier.MinRoll > AnimalsConfig.SCALE_ROLL_MIN
 	sizeLabel.Text = string.upper(tier.Name)
 	sizeLabel.TextColor3 = tier.Color
 	PopLabel(oddsScale, HuntConfig.LABEL_POP)
@@ -98,6 +102,19 @@ end
 local function NewTier(tier: Tier)
 	PopLabel(sizeScale, HuntConfig.LABEL_POP * HuntConfig.LABEL_POP)
 	Sparks(sizeLabel, tier.Color)
+	local callout = sizeLabel:Clone()
+	callout.Name = "TierCallout"
+	callout.Text ..= "!"
+	callout.Position = UDim2.fromScale(.5,.62)
+	callout.Rotation = -12
+	callout.Size = UDim2.fromScale(.57,.115)
+	GuiScaleUtils.Ensure(callout).Scale = 1
+	callout.Parent = eggFrame
+	TweenUtils.Play(callout,.48,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,{
+		Position=UDim2.fromScale(.03,.49),TextTransparency=1,Rotation=-5})
+	local stroke = callout:FindFirstChildOfClass("UIStroke")
+	if stroke then TweenUtils.Play(stroke,.48,Enum.EasingStyle.Quad,Enum.EasingDirection.In,{Transparency=1}) end
+	game:GetService("Debris"):AddItem(callout,.5)
 	HuntSounds.Play(HuntConfig.TIER_SOUND)
 end
 
@@ -108,13 +125,17 @@ local function GrowTo(egg: Model, ground: Vector3, size: number, duration: numbe
 	return HuntState.Animate("Playing", duration, function(alpha)
 		local settle = TweenUtils.Ease(math.min(alpha * duration / HuntConfig.LABEL_POP_TIME, 1), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		HuntProps.SetLength(egg, size * (1 + pop * (1 - settle)))
-		ModelUtils.AlignModelBottom(egg, ground)
+		-- Keep the shell over the landing point even with an asymmetric tail.
+		local pivot = egg:GetPivot()
+		local height = pivot.Position.Y - ModelUtils.GetModelBottom(egg)
+		egg:PivotTo(CFrame.new(ground + Vector3.yAxis * height) * pivot.Rotation)
 	end)
 end
 
 local function EggCenter(egg: Model): Vector3
 	local boundingBox = egg:GetBoundingBox()
-	return boundingBox.Position
+	local body = egg:GetPivot().Position
+	return Vector3.new(body.X, boundingBox.Position.Y, body.Z)
 end
 
 local function EggSize(egg: Model): number
@@ -187,6 +208,13 @@ local function Burst(egg: Model)
 end
 
 local function HideLabels()
+	RunService:UnbindFromRenderStep("HuntEggLabels")
+	if eggFrame and eggFrame.Visible then
+		HuntRevealHype.Clear()
+		for _,child in eggFrame:GetChildren() do
+			if child.Name=="TierCallout" then child:Destroy() end
+		end
+	end
 	for _, tween in labelTweens do
 		tween:Cancel()
 	end
@@ -217,6 +245,24 @@ function HuntEggController.Play(result: HuntConfig.Result, landing: HuntImpactCo
 	end
 	Frame(egg, landing.Facing)
 	eggFrame.Visible = true
+	HuntRevealHype.Rays(egg,true)
+	oddsLabel.AnchorPoint = Vector2.new(.5,1)
+	sizeLabel.AnchorPoint = Vector2.new(.5,0)
+	sizeLabel.Size = UDim2.fromScale(.94,.092)
+	oddsLabel.Size = UDim2.fromScale(1,.116)
+	-- The odds ride just above the egg and the size just below it as it grows.
+	RunService:BindToRenderStep("HuntEggLabels",Enum.RenderPriority.Camera.Value+6,function()
+		local camera = workspace.CurrentCamera
+		if not camera or not egg.Parent or eggFrame.AbsoluteSize.Y<1 then return end
+		local box,bounds = egg:GetBoundingBox()
+		local half = camera.CFrame.UpVector*bounds.Y*.5
+		-- Screen points, which leave out the top bar the way AbsolutePosition does.
+		local top = camera:WorldToScreenPoint(box.Position+half)
+		local bottom = camera:WorldToScreenPoint(box.Position-half)
+		local y,h = eggFrame.AbsolutePosition.Y,eggFrame.AbsoluteSize.Y
+		oddsLabel.Position = UDim2.fromScale(.5,math.clamp((top.Y-y)/h-.035,.025,.34))
+		sizeLabel.Position = UDim2.fromScale(.5,math.clamp((bottom.Y-y)/h+.035,.66,1))
+	end)
 	ShowStep(AnimalsConfig.SCALE_ROLL_MIN)
 	task.wait(HuntConfig.CLIMB_START_DELAY)
 	local climbed = HuntState.Is("Playing") and Climb(egg, landing.Ground, result.Roll)

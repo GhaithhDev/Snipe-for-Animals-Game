@@ -3,7 +3,7 @@
 	MutationsConfig
 
 	Gold, Diamond and Rainbow animals: how often each turns up, what it's worth
-	and how it looks. The server rolls once per wild animal (WildAnimalsService);
+	and how it looks. HuntService rolls once after a hit using the shot's final luck;
 	its egg, the animal won and everything done with it after (placing, riding,
 	selling, gifting, fusing) keep that roll, saved as Mutation beside the
 	animal's name. A fuse keeps the rarest mutation among the pets put in (Best).
@@ -34,11 +34,14 @@ export type Mutation = {
 	-- Optional UIGradient in Shared.Assets.Gradients laid over the name text
 	-- in place of Color, for a mutation one flat colour can't show.
 	LabelGradient: string?,
+	-- The colours of the mutation's word in the reveal's name, one per letter
+	-- (starting over when the word is longer).
+	TitleColors: { Color3 },
 	-- Optional CollectionService tag for a held animal's Tool, for a mutation
 	-- with a live effect (RainbowController). Its model templates carry their
 	-- tag already, but a held animal's parts sit straight in the Tool.
 	ToolTag: string?,
-	-- Chance (0-1) that a wild animal has this mutation. 0.05 = 5%. The
+	-- Base chance at 1x luck with normal dice. 0.05 = 5%. The
 	-- chances add up, so keep their sum below 1.
 	Chance: number,
 	-- How much more the animal earns per second and sells for than a normal
@@ -50,12 +53,14 @@ MutationsConfig.Mutations = {
 	Gold = {
 		DisplayName = "Gold",
 		Color = C(255, 190, 20),
+		TitleColors = { C(255, 212, 67) },
 		Chance = 0.3,
 		Multiplier = 2,
 	},
 	Diamond = {
 		DisplayName = "Diamond",
 		Color = C(85, 200, 255),
+		TitleColors = { C(112, 238, 255) },
 		Chance = 0.2,
 		Multiplier = 3,
 	},
@@ -63,6 +68,7 @@ MutationsConfig.Mutations = {
 		DisplayName = "Rainbow",
 		Color = C(255, 255, 255),
 		LabelGradient = "Rainbow",
+		TitleColors = { C(255, 120, 137), C(255, 180, 86), C(255, 234, 101), C(120, 255, 134), C(101, 245, 255), C(153, 173, 255), C(237, 154, 255) },
 		ToolTag = Tags.RainbowAnimal,
 		Chance = 0.1,
 		Multiplier = 5,
@@ -141,18 +147,32 @@ function MutationsConfig.Best(a: string?, b: string?): string?
 	return if Rank(b) > Rank(a) then b else a
 end
 
--- A wild animal's mutation, or nil for a normal one. One roll against the
--- chances stacked rarest first, so each mutation gets exactly its Chance.
--- Server only.
-function MutationsConfig.Roll(rng: Random): string?
+-- Bonus probabilities come from the unmutated share. Luck grows with the
+-- product of the faces, with diminishing returns and a 15-point ceiling.
+MutationsConfig.LUCK_BONUS = { Gold = 0.05, Diamond = 0.05, Rainbow = 0.05 } :: { [string]: number }
+
+-- Each mutation's chance (0-1) for a shot whose dice multiplied to `luck`.
+function MutationsConfig.ShotChances(luck: number): { [string]: number }
+	local logLuck = math.log(math.max(1, luck)) / math.log(6)
+	local factor = logLuck / (1 + logLuck)
+	local chances: { [string]: number } = {}
+	for _, name in MutationsConfig.ORDER do
+		local chance = MutationsConfig.Mutations[name].Chance + factor * (MutationsConfig.LUCK_BONUS[name] or 0)
+		chances[name] = chance
+	end
+	return chances
+end
+
+-- The mutation a shot with `luck` rolls, or nil for a normal animal. One roll
+-- against the chances stacked rarest first. Server only.
+function MutationsConfig.Roll(rng: Random, luck: number): string?
+	local chances = MutationsConfig.ShotChances(luck)
 	local roll = rng:NextNumber()
 	local stacked = 0
 	for index = #MutationsConfig.ORDER, 1, -1 do
 		local name = MutationsConfig.ORDER[index]
-		stacked += MutationsConfig.Mutations[name].Chance
-		if roll < stacked then
-			return name
-		end
+		stacked += chances[name]
+		if roll < stacked then return name end
 	end
 	return nil
 end

@@ -860,6 +860,30 @@ function AnimalsConfig.GetEggName(animalName: string): string
 	return `{animalName} Egg`
 end
 
+-- Which way an egg model faces in its own space, for the ones that don't face
+-- Roblox's usual front (-Z), so the hatch can turn every egg to the camera.
+-- A new egg built facing another way needs an entry here.
+local EGG_FRONTS: { [string]: Vector3 } = {
+	["Mammoth"] = -Vector3.xAxis,
+	["Lava Mammoth"] = -Vector3.xAxis,
+}
+for _, animalName in {
+	"Chicken", "Pipi Avocado", "Pipi Kiwi", "Tiger", "Yeti", "Lava Turtle",
+	"Wolf", "CapyBara", "Raccoon", "Ruota Rana", "Turtle", "Goose",
+	"Bombombini Gusini", "Bombardino Crocodilo", "Frog", "Lirili Larila",
+	"Spider", "Scorpion", "Fragilo Camilo", "Elephant", "Camel", "Big Foot",
+	"Chimpanzini Bananini", "Pandaccini Bananini", "Orangutini Ananasini",
+	"Udin Din Din Dun", "Polar Bear", "Penguin", "Frozen Tiger", "Frozen Scorpion",
+	"Lava Frog", "Lava Scorpion", "Lava Spider", "Lava Tiger",
+} do
+	EGG_FRONTS[animalName] = Vector3.xAxis
+end
+
+-- The direction `animalName`'s egg model faces, in the model's own space.
+function AnimalsConfig.GetEggFront(animalName: string): Vector3
+	return EGG_FRONTS[animalName] or -Vector3.zAxis
+end
+
 -- Size roll every attracted animal gets, multiplied onto its BaseScale. Climbs
 -- SCALE_ROLL_MIN..SCALE_ROLL_MAX one whole-unit step at a time - each step has
 -- a chance to keep climbing before finally picking a continuous value inside
@@ -876,7 +900,8 @@ AnimalsConfig.SCALE_ROLL_BASE_CONTINUE_CHANCE = 0.5
 
 -- Dampens how fast a luck multiplier raises the per-step continue chance
 -- (applied to luckMultiplier as an exponent before it scales the odds).
-AnimalsConfig.SCALE_ROLL_LUCK_EXPONENT = 0.5
+-- Five fair dice average about 0.49% Titanic per shot at this exponent.
+AnimalsConfig.SCALE_ROLL_LUCK_EXPONENT = 0.25
 
 function AnimalsConfig.RollScale(luckMultiplier: number?): number
 	local continueChance = AnimalsConfig.SCALE_ROLL_BASE_CONTINUE_CHANCE

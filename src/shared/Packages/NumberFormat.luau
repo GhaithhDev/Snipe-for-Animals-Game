@@ -53,6 +53,23 @@ function NumberFormat.Format(value: number): string
 	return tostring(math.floor(value))
 end
 
+-- Format, but a shortened number always keeps its tenths ("12.3K", not "12K"),
+-- for a figure shown big enough to read them.
+function NumberFormat.FormatTenths(value: number): string
+	local short = NumberFormat.Format(value)
+	for _, entry in SUFFIXES do
+		local threshold, suffix = entry[1], entry[2]
+		if value >= threshold then
+			if value / threshold >= 1000 then
+				return short
+			end
+			local tenths = math.floor(value / threshold * 10) / 10
+			return (string.format("%.1f", tenths):gsub("%.0$", "")) .. suffix
+		end
+	end
+	return short
+end
+
 -- Every digit, grouped in threes ("1,555,245,555") - the style the Shop's pack
 -- tiles and the Range offer popup are authored in, where the whole point is how
 -- big the number looks. Format's "1.5B" is the one to use anywhere space is

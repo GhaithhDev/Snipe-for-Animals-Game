@@ -20,7 +20,6 @@ local TweenService = game:GetService("TweenService")
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local ClaimShowcaseConfig = require(ReplicatedStorage.Shared.Configs.ClaimShowcaseConfig)
-local MutationsConfig = require(ReplicatedStorage.Shared.Configs.MutationsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
@@ -43,32 +42,85 @@ local templates: Instance
 local shown: { GuiObject } = {}
 local nextLayoutOrder = 0
 
--- Fills in the card's label and icon. False for a value the card can't show
--- (an unknown animal name), so nothing half-filled goes up.
+-- Match the HUD's studded button face and shaded base.
+local function StyleCard(card: GuiObject, kind: string, rarity: string?)
+	local accent = if kind == Kinds.Cash then Color3.fromRGB(56, 238, 122)
+		elseif kind == Kinds.Range then Color3.fromRGB(255, 89, 79)
+		elseif rarity == "Common" then Color3.fromRGB(166, 186, 212)
+		elseif rarity == "Secret" then Color3.fromRGB(81, 75, 107)
+		elseif rarity == "Legendary" then Color3.fromRGB(255, 188, 29)
+		else RarityGradient.Color(rarity)
+	local white = Color3.new(1, 1, 1)
+	RarityGradient.Clear(card)
+	local corner = card:FindFirstChildOfClass("UICorner")
+	if corner then corner:Destroy() end
+	card.BackgroundTransparency = 0
+	card.BackgroundColor3 = accent:Lerp(Color3.new(), 0.58)
+	local outline = card:FindFirstChildOfClass("UIStroke")
+	if outline then
+		outline.Thickness = 0.027
+		outline.Color = Color3.new()
+	end
+
+	local face = Instance.new("Frame")
+	face.Name = "Main"
+	face.BackgroundColor3 = white
+	face.BorderSizePixel = 0
+	face.Size = UDim2.fromScale(1, 0.93)
+	face.ZIndex = card.ZIndex
+	face.Parent = card
+	if rarity == "Eternal" and RarityGradient.Get(rarity) then
+		RarityGradient.Apply(face, rarity)
+	else
+		local gradient = Instance.new("UIGradient")
+		gradient.Rotation = 90
+		gradient.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, accent:Lerp(white, 0.12)),
+			ColorSequenceKeypoint.new(0.72, accent:Lerp(white, 0.32)),
+			ColorSequenceKeypoint.new(1, accent:Lerp(white, 0.64)),
+		})
+		gradient.Parent = face
+	end
+	local studs = Instance.new("ImageLabel")
+	studs.Name = "Texture"
+	studs.BackgroundTransparency = 1
+	studs.Size = UDim2.fromScale(1, 1)
+	studs.Image = "rbxassetid://119262118039663"
+	studs.ScaleType = Enum.ScaleType.Tile
+	studs.TileSize = UDim2.fromScale(0.8, 0.86)
+	studs.ImageTransparency = 0.32
+	studs.ZIndex = face.ZIndex
+	studs.Parent = face
+end
+
 local function Fill(card: GuiObject, kind: string, value: any, mutation: string?): boolean
 	local label = card:FindFirstChild("Label")
 	local icon = card:FindFirstChild("Icon")
-	if not (label and label:IsA("TextLabel")) then
+	if kind == Kinds.Animal then
+		if typeof(value) ~= "string" or not AnimalsConfig.Pets[value] or not (icon and icon:IsA("ImageLabel")) then
+			return false
+		end
+		if label then label:Destroy() end
+		icon.Image = AnimalsConfig.GetAnimalImage(value, mutation)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.465)
+		icon.Size = UDim2.fromScale(0.92, 0.92)
+		icon.ScaleType = Enum.ScaleType.Fit
+		StyleCard(card, kind, AnimalsConfig.GetRarity(value))
+		return true
+	end
+	if not (label and label:IsA("TextLabel")) or typeof(value) ~= "number" then
 		return false
 	end
-
-	local rarity: string?
-	if kind == Kinds.Cash and typeof(value) == "number" then
+	if kind == Kinds.Cash then
 		label.Text = `+${NumberFormat.Format(value)}`
-	elseif kind == Kinds.Range and typeof(value) == "number" then
+	elseif kind == Kinds.Range then
 		label.Text = `+{NumberFormat.Format(value)}`
-	elseif kind == Kinds.Animal and typeof(value) == "string" and AnimalsConfig.Pets[value] then
-		label.Text = MutationsConfig.DisplayName(value, mutation)
-		rarity = AnimalsConfig.GetRarity(value)
-		if icon and icon:IsA("ImageLabel") then
-			icon.Image = AnimalsConfig.GetAnimalImage(value, mutation)
-		end
 	else
 		return false
 	end
-
-	-- Same rarity tint the Index and the backpack give a name.
-	RarityGradient.Apply(label, rarity)
+	label.Position = UDim2.fromScale(0.5, 0.79)
+	StyleCard(card, kind, nil)
 	return true
 end
 

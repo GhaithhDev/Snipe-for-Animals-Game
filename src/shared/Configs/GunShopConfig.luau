@@ -2,7 +2,7 @@
 --[[
 	GunShopConfig
 
-	The gun shop's presentation (GunShopController, GunLadderClient), ported
+	The gun shop's presentation (GunShopController), ported
 	from Kill Zombies' WeaponShopConfig. Prices, dice and the ladder's order
 	are GunsConfig's.
 ]]
@@ -11,7 +11,7 @@ local GunShopConfig = {}
 
 -- Main.Frames.GunShop: every gun as a tall card in a sideways-scrolling strip.
 GunShopConfig.CARD = {
-	-- The card's luck pill: the best luck its dice can roll ({luck}, e.g.
+	-- The "you can afford it" popup's stat line: the best luck its dice can roll ({luck}, e.g.
 	-- "x36") and how many dice it rolls ({dice}).
 	LUCK_TEXT = "Luck up to x{luck}",
 	-- The raised button: the price while it's the next one to buy ({price}
@@ -47,15 +47,6 @@ GunShopConfig.CARD = {
 	-- 1 black) up to the colour itself; the luck pill takes PILL_DARKEN.
 	BACKGROUND_DARKEN = 0.45,
 	PILL_DARKEN = 0.6,
-}
-
--- The moment a gun is bought (GunLadderClient): the shop closes, the screen
--- flashes (a FlashScreen mode), confetti falls and the sting plays (an
--- SoundService.SFX name).
-GunShopConfig.BOUGHT = {
-	FLASH = "Burst",
-	CONFETTI = true,
-	SOUND = "Levelup",
 }
 
 return GunShopConfig

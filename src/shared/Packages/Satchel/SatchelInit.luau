@@ -63,24 +63,7 @@ local SLOT_LOCKED_TRANSPARENCY: number = SLOT_LOCKED_TRANSPARENCY_DEFAULT * PREF
 local SLOT_EQUIP_THICKNESS: number = targetScript:GetAttribute("EquipBorderSizePixel") or 5 -- Relative
 local SLOT_CORNER_RADIUS: UDim = targetScript:GetAttribute("CornerRadius") or UDim.new(0, 8)
 
--- Tooltips (border color, padding, and other static look is authored on the SlotTemplate)
-local TOOLTIP_CORNER_RADIUS: UDim = SLOT_CORNER_RADIUS - UDim.new(0, 5) or UDim.new(0, 3)
--- The hover tooltip's look (a dark card with the tool's name, and its rarity
--- for animals): background, text limit, outline, padding and size. Sizes are
--- pixels at the hotbar's base scale (ScaledPx), clamped to the MIN/MAX.
-local TOOLTIP_STYLE = {
-	BackgroundColor = Color3.fromRGB(25, 28, 39),
-	BackgroundTransparency = 0.08,
-	TextColor = Color3.new(1, 1, 1),
-	Font = Font.fromEnum(Enum.Font.FredokaOne),
-	MaxTextSize = 18,
-	StrokeThickness = 2,
-	PaddingY = 5,
-	Width = 230, MinWidth = 150, MaxWidth = 260,
-	Height = 64, MinHeight = 48, MaxHeight = 76,
-	Lift = 10, -- pixels above the slot
-	ZIndex = 20,
-}
+-- Hotbar cards are scaled with the slot in ApplyTextScale.
 
 -- Backpack button (sits left of the hotbar, styled like a hotbar slot)
 local BACKPACK_BUTTON_IMAGE: string = "rbxassetid://128794614696413"
@@ -92,7 +75,7 @@ local HOTBAR_SLOTS_VR: number = 6
 local HOTBAR_SLOTS_MINI: number = 6 -- Mobile gets 6 slots instead of default 3 it had before
 local HOTBAR_SLOTS_WIDTH_CUTOFF: number = 1024 -- Anything smaller is MINI
 -- Slot size as a fraction of viewport height, so slots look the same on 720p, 1080p and 4K
-local ICON_SIZE_FRACTION: number = 75 / 1080 -- 75px at 1080p
+local ICON_SIZE_FRACTION: number = 86 / 1080 -- 86px at 1080p
 local ICON_SIZE_FRACTION_PHONE: number = 0.11 -- Phones have short (~390px) viewports
 local ICON_SIZE_FRACTION_TEN_FOOT: number = 100 / 1080 -- Console: 100px at 1080p
 local ICON_SIZE_MIN: number = 40 -- Keep a usable tap target on tiny screens
@@ -161,6 +144,9 @@ local SlotTemplate: GuiObject = BackpackGui:WaitForChild("SlotTemplate") :: GuiO
 
 -- One Studio-authored UIGradient per rarity name (Common, Rare, Secret, ...), cloned onto a
 -- slot's ToolName so item titles are tinted by the Tool's Rarity attribute.
+local InventoryConfig = require(ReplicatedStorage.Shared.Configs.InventoryConfig)
+local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+local Shine = require(ReplicatedStorage.Shared.Packages.UIShine)
 local RarityGradients: Folder = ReplicatedStorage.Shared.Assets:WaitForChild("Gradients") :: Folder
 
 local IsTenFootInterface: boolean = GuiService:IsTenFootInterface()
@@ -315,17 +301,28 @@ local function AdjustHotbarFrames(): ()
 	end
 end
 
+-- AnimalIds the player starred: their cards sort first. Lasts the session only.
+local pins: { [string]: true? } = {}
+-- The backpack's "12 / 100 owned" line.
+local function updateCount()
+	local count = 0
+	for _,slot in Slots do
+		if slot.Tool and slot.Tool:GetAttribute("AnimalName") then count += 1 end
+	end
+	InventoryFrame.AnimalCount.Text = `{count} / {InventoryConfig.MAX_ANIMALS} owned`
+end
+local function orderCard(slot)
+	local id = slot.Tool and slot.Tool:GetAttribute("AnimalId")
+	slot.Frame.LayoutOrder = slot.Index - (if id and pins[id] then 10000 else 0)
+end
 local function UpdateScrollingFrameCanvasSize(): ()
-	local countX: number = math.floor(ScrollingFrame.AbsoluteSize.X / (ICON_SIZE_PIXELS + ICON_BUFFER_PIXELS))
-	local maxRow: number = math.ceil((#UIGridFrame:GetChildren() - 1) / countX)
-	local canvasSizeY: number = maxRow * (ICON_SIZE_PIXELS + ICON_BUFFER_PIXELS) + ICON_BUFFER_PIXELS
-	ScrollingFrame.CanvasSize = UDim2.fromOffset(0, canvasSizeY)
+	ScrollingFrame.CanvasSize = UDim2.fromOffset(0,UIGridLayout.AbsoluteContentSize.Y + 5)
 end
 
 local function AdjustInventoryFrames(): ()
 	for i: number = NumberOfHotbarSlots + 1, #Slots do
 		local slot: any = Slots[i]
-		slot.Frame.LayoutOrder = slot.Index
+		orderCard(slot)
 		slot.Frame.Visible = (slot.Tool ~= nil)
 	end
 	UpdateScrollingFrameCanvasSize()
@@ -341,26 +338,40 @@ local function LayoutBackpackFrames(): ()
 		ICON_BUFFER_PIXELS + ICON_SIZE_PIXELS + ICON_BUFFER_PIXELS
 	)
 	HotbarFrame.Position = UDim2.new(0.5, -HotbarFrame.Size.X.Offset / 2, 1, -HotbarFrame.Size.Y.Offset)
-	InventoryFrame.Size = UDim2.new(
-		0,
-		HotbarFrame.Size.X.Offset,
-		0,
-		(HotbarFrame.Size.Y.Offset * NumberOfInventoryRows)
-			+ INVENTORY_HEADER_SIZE
-			+ (IsVR and 2 * INVENTORY_ARROWS_BUFFER_VR or 0)
-	)
+	local width = math.max(HotbarFrame.Size.X.Offset, math.min(BackpackGui.AbsoluteSize.X-24, 360))
+	local columns = if width >= 500 then 6 elseif width >= 365 then 4 else 3
+	local gap = math.clamp(math.floor(width/135),4,8)
+	local cell = math.floor((width-24-gap*(columns-1))/columns)
+	INVENTORY_HEADER_SIZE = math.clamp(math.round(width*.083),46,76)
+	local height = math.min(math.floor(BackpackGui.AbsoluteSize.Y*.61), INVENTORY_HEADER_SIZE + math.ceil(cell*2.65) + 2*gap + 8)
+	InventoryFrame.Size = UDim2.fromOffset(width,height)
+	local h = INVENTORY_HEADER_SIZE
+	InventoryFrame.ToolName.Size = UDim2.new(.42,0,0,math.floor(h*.46))
+	InventoryFrame.AnimalCount.Size = UDim2.new(.42,0,0,math.floor(h*.29))
+	InventoryFrame.AnimalCount.Position = UDim2.fromOffset(13,math.floor(h*.55))
+	local search = InventoryFrame.Search
+	search.AnchorPoint = Vector2.new(1,.5)
+	search.Position = UDim2.new(1,-math.floor(h*.61)-16,0,h*.5)
+	search.Size = UDim2.new(.32,0,0,h*.6)
+	InventoryFrame.Close.Size = UDim2.fromOffset(h*.6,h*.6)
+	InventoryFrame.Close.Position = UDim2.new(1,-10,0,h*.5)
+	UIGridFrame.Size = UDim2.new(1,-20,1,0)
+	UIGridFrame.Position = UDim2.fromOffset(10,0)
+	UIGridLayout.CellSize = UDim2.fromOffset(cell,cell)
+	UIGridLayout.CellPadding = UDim2.fromOffset(gap,gap)
+	UIGridLayout.FillDirectionMaxCells = columns
 	InventoryFrame.Position = UDim2.new(
 		0.5,
 		-InventoryFrame.Size.X.Offset / 2,
 		1,
-		HotbarFrame.Position.Y.Offset - InventoryFrame.Size.Y.Offset
+		HotbarFrame.Position.Y.Offset - InventoryFrame.Size.Y.Offset - 2
 	)
 
 	ScrollingFrame.Size = UDim2.new(
 		1,
-		ScrollingFrame.ScrollBarThickness + 1,
+		0,
 		1,
-		-INVENTORY_HEADER_SIZE - (IsVR and 2 * INVENTORY_ARROWS_BUFFER_VR or 0)
+		-INVENTORY_HEADER_SIZE - 9 - (IsVR and 2 * INVENTORY_ARROWS_BUFFER_VR or 0)
 	)
 	ScrollingFrame.Position = UDim2.fromOffset(0, INVENTORY_HEADER_SIZE + (IsVR and INVENTORY_ARROWS_BUFFER_VR or 0))
 	AdjustHotbarFrames()
@@ -431,12 +442,49 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	local ToolIcon: ImageLabel = nil
 	local ToolName: TextLabel = nil
 	local ToolChangeConn: any = nil
+	local rateConnection: RBXScriptConnection?
+	local income, badge, heading, title, details, earnings, star
+	local function caption(parent, name, x,y,w,h, color, z)
+		local label = Instance.new("TextLabel")
+		label.Name = name
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(w,h)
+		label.Position = UDim2.fromScale(x,y)
+		label.Text = ""
+		label.TextScaled = true
+		label.Font = Enum.Font.FredokaOne
+		label.TextColor3 = color
+		label.ZIndex = z
+		local stroke = Instance.new("UIStroke")
+		stroke.StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize
+		stroke.Thickness = .105
+		stroke.Color = Color3.fromRGB(10,8,14)
+		stroke.Parent = label
+		label.Parent = parent
+		return label
+	end
+	local function tint(label, key)
+		local old = label:FindFirstChildOfClass("UIGradient")
+		if old then old:Destroy() end
+		label.TextColor3 = if key == "Gold" then Color3.fromRGB(255,208,57) elseif key == "Diamond" then Color3.fromRGB(95,242,255) else Color3.new(1,1,1)
+		local gradient = key and RarityGradients:FindFirstChild(key)
+		if gradient and gradient:IsA("UIGradient") then gradient:Clone().Parent = label end
+	end
 	local HighlightFrame: any = nil -- UIStroke
 	local SelectionObj: ImageLabel = nil
 
 	--NOTE: The following are only defined for Hotbar Slots
 	local ToolTip: TextLabel = nil
 	local SlotNumber: TextLabel = nil
+
+	-- What the mutation glints check before they move: a backpack card only
+	-- while the backpack is open, a tooltip only while it's up.
+	local function isSlotShown(): boolean
+		return star == nil or InventoryFrame.Visible
+	end
+	local function isToolTipShown(): boolean
+		return ToolTip ~= nil and ToolTip.Visible
+	end
 
 	-- The SlotTemplate's authored ToolName.Visible, captured once below before any tool
 	-- is assigned, so assignToolData can restore it when a HideName tool is swapped out.
@@ -468,7 +516,7 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	-- Update slot transparency
 	local function UpdateSlotFading(): ()
 		SlotFrame.SelectionImageObject = nil
-		SlotFrame.BackgroundTransparency = SlotFrame.Draggable and 0 or SLOT_LOCKED_TRANSPARENCY
+		SlotFrame.BackgroundTransparency = if ToolTip then .36 * PREFERRED_TRANSPARENCY else .27 * PREFERRED_TRANSPARENCY
 	end
 
 	-- Adjust the slots to the centered
@@ -513,19 +561,55 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			-- correlate a slot back to its Tool. Must match InventoryConfig.CATEGORY_ATTRIBUTE.
 			SlotFrame:SetAttribute("Category", tool:GetAttribute("Category"))
 
-			-- If there is a tooltip, then show it
+			if star then
+				local animal = tool:GetAttribute("AnimalName")
+				local id = tool:GetAttribute("AnimalId")
+				local mutation = tool:GetAttribute("Mutation")
+				local rate = tool:GetAttribute("MoneyPerSecond")
+				ToolIcon.AnchorPoint = Vector2.new(.5,.5)
+				ToolIcon.Position = UDim2.fromScale(.5,.377)
+				ToolIcon.Size = UDim2.fromScale(.65,.65)
+				ToolName.Text = animal or tool.Name
+				badge.Text = mutation and string.upper(mutation) or ""
+				tint(badge,mutation)
+				Shine.mutation(badge, badge.Text ~= "", isSlotShown)
+				income.Text = if rate then "$"..NumberFormat.Format(rate).."/s" else ""
+				star.Visible = id ~= nil
+				star.TextColor3 = if pins[id] then Color3.fromRGB(255,216,60) else Color3.fromRGB(164,171,179)
+				star.TextTransparency = if pins[id] then 0 else .28
+				orderCard(slot)
+			end
 			if ToolTip and tool:IsA("Tool") then --NOTE: HopperBin
+				local animal = tool:GetAttribute("AnimalName")
 				local rarity = tool:GetAttribute("Rarity")
-				local title = tool.Name
-				if tool:GetAttribute("AnimalName") then
-					ToolTip.Text = title .. (if rarity then "\n" .. tostring(rarity) else "")
-				else
-					ToolTip.Text = if tool.ToolTip ~= "" then tool.ToolTip else title
-				end
+				local mutation = tool:GetAttribute("Mutation")
+				local weight = tool:GetAttribute("WeightKg")
+				local rate = tool:GetAttribute("MoneyPerSecond")
+				income.Text = if animal and rate then "$"..NumberFormat.Format(rate).."/s" else ""
+				badge.Text = if animal and mutation then string.upper(mutation) else ""
+				tint(badge, mutation)
+				Shine.mutation(badge, badge.Text ~= "", isSlotShown)
+				heading.Text = if animal then string.upper(mutation or rarity or "") else ""
+				tint(heading, mutation or rarity)
+				Shine.mutation(heading, animal ~= nil and mutation ~= nil, isToolTipShown)
+				title.Text = animal or (if tool.ToolTip ~= "" then tool.ToolTip else tool.Name)
+				tint(title, rarity)
+				details.Text = if animal then (if mutation and rarity then rarity.."  •  " else "")..(if weight then NumberFormat.Format(weight).." kg" else "") else ""
+				earnings.Text = income.Text
+				title.Position = UDim2.fromScale(.025, if animal then .215 else .06)
+				title.Size = UDim2.fromScale(.95, if animal then .31 else .88)
+				title.TextScaled = true
+				ToolTip.Text = tool.Name
+				ToolIcon.Position = UDim2.fromScale(.5, if animal then .54 else .5)
+				local side = if animal and mutation then .73 elseif animal then .81 else .9
+				ToolIcon.Size = UDim2.fromScale(side,side)
 				slot:ApplyTextScale() -- also places the tooltip box
 			end
 		end
 		assignToolData()
+		if rateConnection then rateConnection:Disconnect() end
+		rateConnection = tool:GetAttributeChangedSignal("MoneyPerSecond"):Connect(assignToolData)
+		task.defer(updateCount)
 
 		-- Disconnect tool event if it exists
 		if ToolChangeConn then
@@ -582,6 +666,15 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 		end
 
 		ToolIcon.Image = ""
+		if rateConnection then rateConnection:Disconnect() rateConnection = nil end
+		if income then
+			income.Text = ""
+			badge.Text = ""
+			Shine.mutation(badge, false, isSlotShown)
+			if heading then Shine.mutation(heading, false, isToolTipShown) end
+		end
+		if star then star.Visible = false end
+		task.defer(updateCount)
 		ToolName.Text = ""
 		SetToolNameGradient(nil)
 		SlotFrame:SetAttribute("Category", nil)
@@ -618,7 +711,11 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 				HighlightFrame.Color = SLOT_EQUIP_COLOR
 				HighlightFrame.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 			end
-			if LEGACY_EDGE_ENABLED == true then
+			if ToolTip then
+				HighlightFrame.Color = Color3.new(1,1,1)
+				HighlightFrame.Thickness = 3
+				HighlightFrame.Parent = SlotFrame
+			elseif LEGACY_EDGE_ENABLED == true then
 				HighlightFrame.Parent = ToolIcon
 			else
 				HighlightFrame.Parent = SlotFrame
@@ -673,7 +770,7 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	function slot:SlideBack(): ...any -- For inventory slot shifting
 		self.Index = self.Index - 1
 		SlotFrame.Name = self.Index
-		SlotFrame.LayoutOrder = self.Index
+		orderCard(self)
 	end
 
 	function slot:TurnNumber(on: boolean): ...any
@@ -696,13 +793,13 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	function slot:CheckTerms(terms: any): number
 		local hits: number = 0
 		local function checkEm(str: string, term: any): ()
-			local _, n: number = str:lower():gsub(term, "")
-			hits = hits + n
+			if str:lower():find(term,1,true) then hits += 1 end
 		end
 		local tool: Tool = self.Tool
 		if tool then
 			for term: any in pairs(terms) do
-				checkEm(ToolName.Text, term)
+				checkEm(tool.Name, term)
+				checkEm(tool:GetAttribute("Rarity") or "",term)
 				if tool:IsA("Tool") then --NOTE: HopperBin
 					local toolTipText: string = ToolTip and ToolTip.Text or ""
 					checkEm(toolTipText, term)
@@ -785,41 +882,71 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 
 	slot.Frame.LayoutOrder = slot.Index
 
+	if index > NumberOfHotbarSlots then
+		SlotFrame.BackgroundColor3 = Color3.fromRGB(8,11,17)
+		slotCorner.CornerRadius = UDim.new(.105,0)
+		ToolName.AnchorPoint = Vector2.new(.5,0)
+		ToolName.Position = UDim2.fromScale(.5,.686)
+		ToolName.Size = UDim2.fromScale(.935,.15)
+		ToolName.Font = Enum.Font.FredokaOne
+		ToolName.TextStrokeTransparency = 1
+		ToolName.TextColor3 = Color3.new(1,1,1)
+		ToolName.TextWrapped = false
+		ToolName.TextScaled = true
+		income = caption(SlotFrame,"Rate",.04,.842,.92,.127,Color3.fromRGB(141,255,99),4)
+		badge = caption(SlotFrame,"Variant",.043,.032,.684,.129,Color3.new(1,1,1),4)
+		badge.TextXAlignment = Enum.TextXAlignment.Left
+		star = Instance.new("TextButton")
+		star.Name = "Pin"
+		star.BackgroundTransparency = 1
+		star.Size = UDim2.fromScale(.255,.255)
+		star.Position = UDim2.fromScale(.735,.01)
+		star.Font = Enum.Font.GothamBold
+		star.Text = "★"
+		star.TextScaled = true
+		star.ZIndex = 6
+		star.Visible = false
+		Instance.new("UIStroke",star).Thickness = 1.6
+		star.Parent = SlotFrame
+		star.Activated:Connect(function()
+			local id = slot.Tool and slot.Tool:GetAttribute("AnimalId")
+			if not id then return end
+			pins[id] = if pins[id] then nil else true
+			star.TextColor3 = if pins[id] then Color3.fromRGB(255,216,60) else Color3.fromRGB(164,171,179)
+			star.TextTransparency = if pins[id] then 0 else .28
+			orderCard(slot)
+		end)
+	end
+
 	if index <= NumberOfHotbarSlots then -- Hotbar-Specific Slot Stuff
 		-- ToolTip stuff
 		ToolTip = SlotFrame:WaitForChild("ToolTip") :: TextLabel
+		SlotFrame.BackgroundColor3 = Color3.fromRGB(11,12,18)
+		SlotFrame.AutoButtonColor = false
+		slotCorner.CornerRadius = UDim.new(.15,0)
+		local green = Color3.fromRGB(139,255,96)
+		local white = Color3.new(1,1,1)
+		income = caption(SlotFrame,"Income",.255,.035,.71,.215,green,4)
+		badge = caption(SlotFrame,"Mutation",.045,.782,.91,.19,white,4)
 		ToolTip.Text = ""
-		ToolTip.TextColor3 = TOOLTIP_STYLE.TextColor
-		ToolTip.TextStrokeTransparency = TEXT_STROKE_TRANSPARENCY
-		ToolTip.TextStrokeColor3 = TEXT_STROKE_COLOR
-		ToolTip.FontFace = TOOLTIP_STYLE.Font
-		ToolTip.BackgroundColor3 = TOOLTIP_STYLE.BackgroundColor
-		ToolTip.BackgroundTransparency = TOOLTIP_STYLE.BackgroundTransparency
+		ToolTip.TextTransparency = 1
+		ToolTip.TextStrokeTransparency = 1
+		ToolTip.BackgroundColor3 = Color3.fromRGB(12,12,20)
+		ToolTip.BackgroundTransparency = .22 * PREFERRED_TRANSPARENCY
 		ToolTip.AutomaticSize = Enum.AutomaticSize.None
-		ToolTip.TextWrapped = true
-		ToolTip.TextScaled = true
-		ToolTip.ZIndex = TOOLTIP_STYLE.ZIndex
-		-- Styled here like the rest of Satchel's slot (its template is the
-		-- package's own); each slot's tooltip gets these once.
-		local limit = ToolTip:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
-		limit.MaxTextSize = TOOLTIP_STYLE.MaxTextSize
-		limit.Parent = ToolTip
-		local border = ToolTip:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
-		border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		border.Thickness = TOOLTIP_STYLE.StrokeThickness
-		border.Parent = ToolTip
-		local pad = ToolTip:FindFirstChildOfClass("UIPadding")
-		if pad then
-			pad.PaddingTop = UDim.new(0, TOOLTIP_STYLE.PaddingY)
-			pad.PaddingBottom = UDim.new(0, TOOLTIP_STYLE.PaddingY)
-		end
+		ToolTip.ZIndex = 20
 		ToolTip.Visible = false
-
-		local ToolTipCorner: UICorner = ToolTip:WaitForChild("Corner") :: UICorner
-		ToolTipCorner.CornerRadius = TOOLTIP_CORNER_RADIUS
+		ToolTip.Corner.CornerRadius = UDim.new(.095,0)
+		local pad = ToolTip:FindFirstChildOfClass("UIPadding")
+		if pad then pad:Destroy() end
+		heading = caption(ToolTip,"Variant",.04,.048,.92,.17,white,21)
+		title = caption(ToolTip,"Title",.025,.215,.95,.31,white,21)
+		details = caption(ToolTip,"Details",.04,.54,.92,.16,white,21)
+		earnings = caption(ToolTip,"Income",.04,.733,.92,.21,green,21)
 
 		SlotFrame.MouseEnter:Connect(function(): ()
 			if ToolTip.Text ~= "" and not next(Dragging) then
+				slot:ApplyTextScale()
 				ToolTip.Visible = true
 			end
 		end)
@@ -858,8 +985,16 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			SlotNumber.TextStrokeTransparency = TEXT_STROKE_TRANSPARENCY
 			SlotNumber.TextStrokeColor3 = TEXT_STROKE_COLOR
 			SlotNumber.Text = tostring(slotNum)
+			SlotNumber.Size = UDim2.fromScale(.205,.245)
+			SlotNumber.Position = UDim2.fromScale(.018,.018)
+			SlotNumber.ZIndex = 4
+			SlotNumber.TextScaled = true
+			SlotNumber.TextStrokeTransparency = 1
+			local outline = Instance.new("UIStroke")
+			outline.Thickness = 1.5
+			outline.Parent = SlotNumber
 			SlotNumber.FontFace = Font.new(FONT_FAMILY.Family, Enum.FontWeight.Heavy, Enum.FontStyle.Normal)
-			SlotNumber.Visible = false
+			SlotNumber.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 			HotkeyFns[ZERO_KEY_VALUE + slotNum] = slot.Select
 		end
 	end
@@ -931,7 +1066,7 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			startParent.ZIndex = 1
 
 			if SlotNumber then
-				SlotNumber.ZIndex = 1
+				SlotNumber.ZIndex = 4
 			end
 			-- if HighlightFrame then
 			-- 	HighlightFrame.ZIndex = 1
@@ -1012,16 +1147,16 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			SlotNumber.TextSize = fontSize
 		end
 		if ToolTip then
-			ToolTip.TextSize = fontSize
-			local style = TOOLTIP_STYLE
-			ToolTip.Size = UDim2.fromOffset(
-				math.clamp(ScaledPx(style.Width), style.MinWidth, style.MaxWidth),
-				math.clamp(ScaledPx(style.Height), style.MinHeight, style.MaxHeight)
-			)
-			ToolTip.Position = UDim2.new(0.5, 0, 0, -ScaledPx(style.Lift))
+			local width = math.clamp(ScaledPx(188),154,268)
+			local height = if self.Tool and self.Tool:GetAttribute("AnimalName") then math.clamp(ScaledPx(108),88,155) else math.clamp(ScaledPx(48),42,70)
+			local center = SlotFrame.AbsolutePosition.X + SlotFrame.AbsoluteSize.X/2
+			local edge = width/2 + 6
+			local offset = math.clamp(center,edge,math.max(edge,BackpackGui.AbsoluteSize.X-edge))-center
+			ToolTip.Size = UDim2.fromOffset(width,height)
+			ToolTip.Position = UDim2.new(.5,offset,0,-ScaledPx(8))
 		end
 		if toolNameStroke then
-			toolNameStroke.Thickness = ScaledPx(baseToolNameStrokeThickness)
+			toolNameStroke.Thickness = if star then 1.35 else ScaledPx(baseToolNameStrokeThickness)
 		end
 	end
 	slot:ApplyTextScale()
@@ -1753,7 +1888,38 @@ end
 -- Make the Inventory, which holds the ScrollingFrame, the header, and the search box
 InventoryFrame = MainFrame:WaitForChild("Inventory") :: Frame
 InventoryFrame.BackgroundTransparency = BACKGROUND_TRANSPARENCY
-InventoryFrame.BackgroundColor3 = BACKGROUND_COLOR
+InventoryFrame.BackgroundColor3 = Color3.fromRGB(12,16,23)
+do
+	local label = InventoryFrame.ToolName
+	label.Text = "Animals"
+	label.TextColor3 = Color3.new(1,1,1)
+	label.TextTransparency = 0
+	label.TextStrokeTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.AnchorPoint = Vector2.zero
+	label.Position = UDim2.fromOffset(12,4)
+	Instance.new("UIStroke",label).Thickness = 1.8
+	local count = label:Clone()
+	count.Name = "AnimalCount"
+	count.Text = ""
+	count.UIStroke.Thickness = 1.4
+	count.Parent = InventoryFrame
+	local close = Instance.new("TextButton")
+	close.Name = "Close"
+	close.Text = "×"
+	close.Font = Enum.Font.FredokaOne
+	close.TextScaled = true
+	close.TextColor3 = Color3.new(1,1,1)
+	close.BackgroundColor3 = Color3.fromRGB(8,10,17)
+	close.BackgroundTransparency = .25
+	close.AnchorPoint = Vector2.new(1,.5)
+	close.ZIndex = 5
+	Instance.new("UICorner",close).CornerRadius = UDim.new(.24,0)
+	close.Parent = InventoryFrame
+	close.Activated:Connect(function() if InventoryFrame.Visible then BackpackScript.OpenClose() end end)
+end
 InventoryFrame.Active = true
 InventoryFrame.Visible = false
 
@@ -1781,6 +1947,9 @@ UIGridFrame.Position = UDim2.fromOffset(ICON_BUFFER_PIXELS, 0)
 
 -- Cell size tracks ICON_SIZE_PIXELS, which follows the viewport (see applyIconMetrics)
 UIGridLayout = UIGridFrame:WaitForChild("UIGridLayout") :: UIGridLayout
+ScrollingFrame.ScrollBarThickness = 4
+ScrollingFrame.ScrollBarImageColor3 = Color3.fromRGB(230,245,255)
+UIGridLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(UpdateScrollingFrameCanvasSize)
 UIGridLayout.CellSize = UDim2.fromOffset(ICON_SIZE_PIXELS, ICON_SIZE_PIXELS)
 UIGridLayout.CellPadding = UDim2.fromOffset(ICON_BUFFER_PIXELS, ICON_BUFFER_PIXELS)
 
@@ -1965,6 +2134,7 @@ if not IsVR then
 		end
 		local size: number, buffer: number = ComputeIconMetrics(camera.ViewportSize)
 		if size == ICON_SIZE_PIXELS and buffer == ICON_BUFFER_PIXELS then
+			LayoutBackpackFrames()
 			return
 		end
 		ICON_SIZE_PIXELS, ICON_BUFFER_PIXELS = size, buffer
@@ -1975,10 +2145,7 @@ if not IsVR then
 			slot:ApplyTextScale()
 		end
 		BackpackButton.Size = cellSize
-		UIGridFrame.Size = UDim2.new(1, -(buffer * 2), 1, 0)
-		UIGridFrame.Position = UDim2.fromOffset(buffer, 0)
-		UIGridLayout.CellSize = cellSize
-		UIGridLayout.CellPadding = UDim2.fromOffset(buffer, buffer)
+		-- Grid metrics are calculated by LayoutBackpackFrames.
 
 		LayoutBackpackFrames()
 		UpdateScrollingFrameCanvasSize()
@@ -2012,7 +2179,10 @@ end
 -- edits. Colors/fonts/corner-radius/borders stay purely designer-owned.
 local searchFrame: Frame = InventoryFrame:WaitForChild("Search") :: Frame
 do -- Search stuff
-	searchFrame.BackgroundTransparency = SEARCH_BACKGROUND_TRANSPARENCY
+	searchFrame.BackgroundTransparency = .31
+	searchFrame.BackgroundColor3 = Color3.fromRGB(6,9,16)
+	local border = searchFrame:FindFirstChildOfClass("UIStroke")
+	if border then border.Thickness = 1 border.Transparency = .55 end
 
 	-- FontFace/Size/AnchorPoint/Position are left entirely to whatever's authored on the
 	-- TextBox in Studio; only text content, color/transparency (Attribute-driven), and
@@ -2020,6 +2190,14 @@ do -- Search stuff
 	local searchBox: TextBox = searchFrame:WaitForChild("TextBox") :: TextBox
 	searchBox.Text = ""
 	searchBox.ClearTextOnFocus = false
+	searchBox.PlaceholderText = "Search"
+	searchBox.PlaceholderColor3 = Color3.fromRGB(203,213,225)
+	searchBox.TextColor3 = Color3.new(1,1,1)
+	searchBox.Position = UDim2.new(0,9,.5,0)
+	searchBox.Size = UDim2.new(1,-37,.64,0)
+	searchBox.TextScaled = true
+	searchBox.TextXAlignment = Enum.TextXAlignment.Left
+	searchBox.Font = Enum.Font.FredokaOne
 	searchBox.TextTruncate = Enum.TextTruncate.AtEnd
 
 	local xButton: TextButton = searchFrame:WaitForChild("X") :: TextButton
@@ -2079,7 +2257,7 @@ do -- Search stuff
 			ViewingSearchResults = false
 			for i: number = NumberOfHotbarSlots + 1, #Slots do
 				local slot = Slots[i]
-				slot.Frame.LayoutOrder = slot.Index
+				orderCard(slot)
 				slot.Frame.Parent = UIGridFrame
 				slot.Frame.Visible = true
 			end
@@ -2173,6 +2351,11 @@ do -- Make the Inventory expand/collapse arrow (unless TopBar)
 		if not next(Dragging) then -- Only continue if nothing is being dragged
 			InventoryFrame.Visible = not InventoryFrame.Visible
 			local nowOpen: boolean = InventoryFrame.Visible
+			if nowOpen then
+				LayoutBackpackFrames()
+				updateCount()
+				UpdateScrollingFrameCanvasSize()
+			end
 			AdjustHotbarFrames()
 			HotbarFrame.Active = not HotbarFrame.Active
 			for i: number = 1, NumberOfHotbarSlots do

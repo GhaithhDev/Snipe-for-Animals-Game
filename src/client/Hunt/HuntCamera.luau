@@ -126,17 +126,21 @@ function HuntCamera.SetFovTarget(offset: number)
 	fovTarget = offset
 end
 
--- Eases toward a spot behind and above the bullet along its flight, looking
--- past it at `aim` (the target), and the field of view toward its target.
-function HuntCamera.FollowBullet(position: Vector3, direction: Vector3, aim: Vector3, deltaTime: number)
+-- Hold the same three-quarter angle all the way to impact.
+function HuntCamera.FollowBullet(position: Vector3, direction: Vector3, deltaTime: number)
 	local camera = Workspace.CurrentCamera
-	local eye = position - direction * HuntConfig.CHASE_CAMERA_BACK + Vector3.yAxis * HuntConfig.CHASE_CAMERA_UP
-	local goal = CFrame.lookAt(eye, aim)
-	camera.CFrame = camera.CFrame:Lerp(goal, 1 - math.exp(-HuntConfig.CHASE_CAMERA_SMOOTHING * deltaTime))
-
 	local base = HuntCamera.BaseFov()
 	local fovAlpha = 1 - math.exp(-HuntConfig.FOV_SMOOTHING * deltaTime)
 	camera.FieldOfView += (base + fovTarget - camera.FieldOfView) * fovAlpha
+
+	local flight = CFrame.lookAlong(position, direction)
+	local back = HuntConfig.CHASE_CAMERA_BACK
+	local eye = flight:PointToWorldSpace(Vector3.new(back*.59, HuntConfig.CHASE_CAMERA_UP*1.5, back))
+	-- Place the bullet at 45.5% across and 55.5% down, even during the FOV punch.
+	local aspect = camera.ViewportSize.X / math.max(1,camera.ViewportSize.Y)
+	local halfHeight = math.tan(math.rad(camera.FieldOfView)*.5)
+	local ray = Vector3.new(-.09*aspect*halfHeight,-.11*halfHeight,-1)
+	camera.CFrame = CFrame.lookAt(eye,position) * CFrame.lookAlong(Vector3.zero,ray):Inverse()
 end
 
 -- Puts the field of view straight back on the base, the target with it.
@@ -195,6 +199,11 @@ function HuntCamera.RevealPull(fromCenter: Vector3, fromSize: number, subject: M
 		HuntConfig.REVEAL_CAMERA_HEIGHT,
 		HuntConfig.REVEAL_CAMERA_MIN_DISTANCE
 	)
+	-- Rotate both points around the animal so its screen height stays constant.
+	local view = CFrame.lookAt(toEye, toTarget)
+	local lift = view.UpVector * (toEye - toTarget).Magnitude * math.tan(math.rad(base / 2)) * 0.16
+	toTarget += lift
+	toEye += lift
 	local fromEye = HuntCamera.Framing(fromCenter, fromSize, facing, HuntConfig.REVEAL_ZOOM_START_DISTANCE, HuntConfig.REVEAL_CAMERA_HEIGHT)
 
 	local zooming = true
@@ -211,8 +220,12 @@ function HuntCamera.RevealPull(fromCenter: Vector3, fromSize: number, subject: M
 			zooming = progress < 1
 			camera.FieldOfView = HuntConfig.REVEAL_ZOOM_START_FOV + (base - HuntConfig.REVEAL_ZOOM_START_FOV) * alpha
 		end
-		return CFrame.lookAt(fromEye:Lerp(toEye, alpha), fromCenter:Lerp(toTarget, alpha))
-			* HuntCamera.Sway(now, HuntConfig.REVEAL_DRIFT_SPEED, HuntConfig.REVEAL_DRIFT_DISTANCE, HuntConfig.REVEAL_DRIFT_ANGLE)
+		local orbitTime = math.max(0, now - zoomTime)
+		local yaw = math.rad(HuntConfig.REVEAL_CAMERA_ANGLE) * (math.cos(orbitTime * math.pi * 2 / 9) - 1)
+		local turn = CFrame.Angles(0, yaw, 0)
+		local eye = boundingBox.Position + turn:VectorToWorldSpace(toEye - boundingBox.Position)
+		local target = boundingBox.Position + turn:VectorToWorldSpace(toTarget - boundingBox.Position)
+		return CFrame.lookAt(fromEye:Lerp(eye, alpha), fromCenter:Lerp(target, alpha))
 	end)
 
 	return function()

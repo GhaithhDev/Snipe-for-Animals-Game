@@ -25,17 +25,21 @@
 ]]
 
 --//Services
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 --//Configs
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TrainingConfig = require(ReplicatedStorage.Shared.Configs.TrainingConfig)
+local TutorialConfig = require(ReplicatedStorage.Shared.Configs.TutorialConfig)
 
 --//Packages
 local ModelSquash = require(ReplicatedStorage.Shared.Packages.ModelSquash)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 local VFXUtils = require(ReplicatedStorage.Shared.Packages.VFXUtils)
 
 --//Controllers
@@ -46,6 +50,8 @@ local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 --//Modules
 local HuntSounds = require(script.Parent.Parent.Hunt.HuntSounds)
+local RangeIncreaseOverHeadController = require(script.Parent.Parent.UI.RangeIncreaseOverHeadController)
+local TrainingPose = require(script.Parent.TrainingPose)
 local TrainingCamera = require(script.Parent.TrainingCamera)
 local TrainingDummyRun = require(script.Parent.TrainingDummyRun)
 local TrainingHUD = require(script.Parent.TrainingHUD)
@@ -114,16 +120,46 @@ local function UpdateSquash()
 	ModelSquash.Apply(current.Shape, current.Pivot, Vector3.yAxis, amount)
 end
 
-local function Shoot()
+-- A thin streak from the muzzle to the dummy, gone in a blink.
+local function ShowTracer(from: Vector3, to: Vector3)
+	local style = TrainingConfig.TRACER
+	local ray = PartUtils.createInvisiblePart()
+	ray.Name = "TrainingTracer"
+	ray.CastShadow = false
+	ray.Material = Enum.Material.Neon
+	ray.Color = style.Color
+	ray.Transparency = 0
+	ray.Size = Vector3.new(style.Width, style.Width, (to - from).Magnitude)
+	ray.CFrame = CFrame.lookAt((from + to) / 2, to)
+	TweenService:Create(ray, TweenInfo.new(style.FadeTime), { Transparency = 1 }):Play()
+	Debris:AddItem(ray, style.FadeTime)
+end
+
+local function Shoot(interval: number)
 	local character = localPlayer.Character
 	if not character then
 		return
 	end
-	HeldGunController.Fire(character)
+	TrainingPose.Fire(interval)
+	local muzzle = HeldGunController.Fire(character)
 	HuntSounds.Play(TrainingConfig.SHOT_SOUND, nil, TrainingConfig.SHOT_VOLUME, TrainingConfig.SOUND_GROUP)
 	local dummy = TrainingController.GetTrainingModel()
 	if dummy then
+		if muzzle then
+			ShowTracer(muzzle.WorldPosition, dummy:GetBoundingBox().Position)
+		end
 		HitDummy(dummy)
+		local hits = localPlayer:GetAttribute("TutorialDummyHits")
+		if type(hits) == "number" and hits < TutorialConfig.TrainingShotsRequired then
+			Net:RemoteEvent(RemoteConfig.Training.TutorialHit.Name):FireServer()
+		end
+		local level = PlayerDataClient.Get("TrainingLevel") or 1
+		local config = TrainingConfig.Levels[level] or TrainingConfig.Levels[1]
+		local amount = localPlayer:GetAttribute("TrainingRangePerShot")
+		if typeof(amount) ~= "number" then
+			amount = config.RangePerSecond / (TrainingConfig.RANGE_TICK_INTERVAL * config.ShotsPerSecond)
+		end
+		RangeIncreaseOverHeadController.ShowShot(dummy,amount,interval)
 	end
 end
 
@@ -141,6 +177,7 @@ end
 local function ShootWhileTraining(mySession: number)
 	local start = os.clock()
 	local placed: Model? = nil
+	local lastShot = -math.huge
 	while session == mySession and onTraining.Value do
 		local dummy = TrainingController.GetTrainingModel()
 		local rest = TrainingController.GetDummyRest()
@@ -155,14 +192,20 @@ local function ShootWhileTraining(mySession: number)
 				dummy:PivotTo(TrainingDummyRun.RunEnd(rest))
 				placed = dummy
 			end
-			Shoot()
-			task.wait(SecondsPerShot())
+			local interval = SecondsPerShot()
+			if elapsed-lastShot >= interval then
+				lastShot = elapsed
+				Shoot(interval)
+			end
+			RunService.RenderStepped:Wait()
 		end
 	end
 end
 
 local function StopSession()
 	session += 1
+	TrainingPose.Stop()
+	RangeIncreaseOverHeadController.ClearTraining()
 	TrainingCamera.Stop()
 	ResetDummy()
 end
@@ -171,6 +214,13 @@ local function OnTrainingChanged()
 	if onTraining.Value then
 		session += 1
 		TrainingCamera.Begin(TrainingController.GetDummyRest)
+		local character = localPlayer.Character
+		if character then
+			TrainingPose.Begin(character,function()
+				local dummy = TrainingController.GetTrainingModel()
+				return if dummy then dummy:GetBoundingBox().Position else nil
+			end)
+		end
 		task.spawn(ShootWhileTraining, session)
 	else
 		StopSession()

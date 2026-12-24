@@ -3,9 +3,10 @@
 	WildAnimalsController
 
 	Draws this player's own wild animals - the ones only they can shoot
-	(WildAnimalsService rolls them) - crossing the valley from gate to gate.
+	(WildAnimalsService rolls them) - and the Eternal everyone shares, crossing the valley from gate to gate.
 	Asks the server for the roster once (Hunt.Roster) and adds each replacement
-	as it's sent (Hunt.Spawned).
+	as it's sent (Hunt.Spawned). Hunt.Claimed takes the Eternal away when
+	someone else shoots it.
 
 	Where an animal is comes from WildCrossing and the server's clock, never
 	from what was drawn last frame, so the one on screen is where the server
@@ -57,8 +58,12 @@ local clearCenter: Vector3? = nil
 -- The furthest the camera has been from that spot: how far around it is clear.
 local clearDistance = 0
 
+-- The last Eternal someone else shot, so a roster asked for before that
+-- doesn't bring it back.
+local lastClaimed: string? = nil
+
 local function Add(wild: HuntConfig.WildAnimal)
-	if not animals[wild.Id] then
+	if wild.Id ~= lastClaimed and not animals[wild.Id] then
 		waiting[wild.Id] = wild
 	end
 end
@@ -92,7 +97,7 @@ end
 -- Gives a waiting animal its body, already faded out if it would appear in
 -- the way of a close-up.
 local function Draw(wild: HuntConfig.WildAnimal, cameraPosition: Vector3, now: number)
-	local body = WildAnimalModel.Build(wild.AnimalName, wild.Mutation)
+	local body = WildAnimalModel.Build(wild.AnimalName, nil)
 	if not body then
 		return
 	end
@@ -288,6 +293,14 @@ function WildAnimalsController.Start()
 
 	Net:Connect(RemoteConfig.Hunt.Spawned.Name, function(wild: HuntConfig.WildAnimal)
 		Add(wild)
+	end)
+	Net:Connect(RemoteConfig.Hunt.Claimed.Name, function(id: string)
+		lastClaimed = id
+		waiting[id] = nil
+		local animal = animals[id]
+		if animal then
+			Erase(id, animal)
+		end
 	end)
 	task.spawn(LoadRoster)
 	RunService.Heartbeat:Connect(Update)

@@ -103,6 +103,7 @@ local function DockTabs(inventoryFrame: Frame)
 
 	local container = Instance.new("Frame")
 	container.Name = "CategoryTabs"
+	container.Visible = #TAB_ORDER > 1
 	container.AnchorPoint = Vector2.new(1, 0)
 	container.AutomaticSize = Enum.AutomaticSize.XY
 	container.BackgroundTransparency = 1

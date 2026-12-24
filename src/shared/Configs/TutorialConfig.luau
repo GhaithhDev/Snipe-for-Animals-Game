@@ -8,6 +8,9 @@
 
 local TutorialConfig = {}
 
+-- Hits on the training dummy that finish the Train step.
+TutorialConfig.TrainingShotsRequired = 3
+
 -- Order the client walks through; TutorialService builds each player's progress table
 -- from this list, so adding a section here is all it takes server-side (plus a
 -- CompleteSection call wherever it is achieved). The shop steps are UI steps: the
@@ -16,7 +19,7 @@ local TutorialConfig = {}
 TutorialConfig.Sections = {
 	"Hunt", -- HuntService: an animal shot (and so won)
 	"PlacePet", -- AnimalsService: animal placed in the pen
-	"Train", -- TrainingService: player locked onto their training dummy
+	"Train", -- TrainingService: required dummy hits reached
 	"Leave", -- TrainingService: stepped off the dummy (Leave, a jump, or a respawn)
 	"BuyGun", -- GunService: the next gun bought (its price is given first)
 	"BuyTrail", -- TrailsAndAurasService: a trail granted (cheapest unowned one's cost is given first)
@@ -27,7 +30,7 @@ TutorialConfig.Sections = {
 TutorialConfig.Text = {
 	Hunt = "Hunt your first animal!",
 	PlacePet = "Place your animal in your pen.",
-	Train = "Train on your dummy to shoot further!",
+	Train = "Train on your dummy",
 	Leave = "Press Leave!",
 	BuyGun = "Buy a new gun!",
 	BuyTrail = "Buy a new trail at the Trail Shop!",
@@ -38,7 +41,7 @@ TutorialConfig.Text = {
 TutorialConfig.Hints = {
 	Hunt = "Shoot from the starting platform.",
 	PlacePet = "Follow the arrow back to your base.",
-	Train = "Follow the arrow to your training dummy.",
+	Train = "Stand in the circle to shoot automatically.",
 	Leave = "Use the highlighted button to stop training.",
 	BuyGun = "Follow the arrow to the Gun Shop.",
 	BuyTrail = "Choose a trail in the Aura & Trail Shop.",

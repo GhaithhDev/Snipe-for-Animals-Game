@@ -25,6 +25,7 @@
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 --//Configs
@@ -171,6 +172,25 @@ local function ListenForInput(line: BasePart, maxDistance: number, resume: boole
 	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Space, Enum.KeyCode.ButtonB)
 end
 
+-- The hint breathes for as long as the aim frame shows.
+local function BindHintPulse(frame: GuiObject)
+	local scale = GuiScaleUtils.Ensure(frame:WaitForChild("Hint") :: TextLabel)
+	local pulse = TweenService:Create(
+		scale,
+		TweenInfo.new(HuntConfig.HINT_PULSE_TIME, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Scale = HuntConfig.HINT_PULSE_SCALE }
+	)
+	local function sync()
+		pulse:Cancel()
+		scale.Scale = 1
+		if frame.Visible then
+			pulse:Play()
+		end
+	end
+	frame:GetPropertyChangedSignal("Visible"):Connect(sync)
+	sync()
+end
+
 function HuntAimController.Bind(gui: ScreenGui)
 	aimFrame = gui:WaitForChild("Aim") :: GuiObject
 	tooFarLabel = aimFrame:WaitForChild("TooFar") :: TextLabel
@@ -178,6 +198,7 @@ function HuntAimController.Bind(gui: ScreenGui)
 	HuntAimRail.Bind(aimFrame)
 	HuntAimLook.Bind(aimFrame)
 	aimFrame.Visible = false
+	BindHintPulse(aimFrame)
 	tooFarLabel.Visible = false
 end
 

@@ -42,6 +42,8 @@ local weightStroke: UIStroke
 
 local hoveredModel: Model?
 local hoverHighlight: Highlight?
+-- The pets are hidden (HidePetsController): nothing to hover.
+local blocked = false
 
 local raycastParams = RaycastParams.new()
 raycastParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -121,7 +123,18 @@ local function ResolveTracked(instance: Instance?): Model?
 	return nil
 end
 
+-- Ends any hover and starts no new one while blocked.
+function WeightHoverController.SetBlocked(value: boolean)
+	blocked = value
+	if blocked then
+		EndHover()
+	end
+end
+
 local function UpdateHover(mousePosition: Vector2)
+	if blocked then
+		return
+	end
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return

@@ -4,11 +4,10 @@
 
 	The "+X [range]" collect effect: a Shared.Packages.CollectEffect aimed at
 	HUD.Stats.Range. When PlayerData.Range goes up while the player is being
-	abducted by a UFO (UFOEventController.IsAbducting) or doing training on the bar
-	(PlayerData.OnTraining), the gain bursts out of its source - the character for
-	the UFO, the top of the training dummy model for the training dummy - and flies into the
-	counter. The gain is split evenly across the source's frames and each frame
-	shows its share. Any other Range gain plays nothing.
+	abducted by a UFO (UFOEventController.IsAbducting), the gain bursts out of
+	the character and flies into the counter. The gain is split evenly across the source's frames and each frame
+	shows its share. Any other Range gain plays nothing
+	(training shows its own per shot: RangeIncreaseOverHeadController.ShowShot).
 
 	The counter ticks up per landing: RangeDisplayController shows Range minus
 	InFlightValue(), and listens to Changed, which fires only after the in-flight
@@ -32,7 +31,6 @@ local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 --//Controllers
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
-local TrainingController = require(script.Parent.Parent.Plot.TrainingController)
 local UFOEventController = require(script.Parent.Parent.Events.UFOEventController)
 local UIRef = require(script.Parent.Parent.UI.UIRef)
 
@@ -62,16 +60,11 @@ local function SfxSound(name: string?): Sound?
 end
 
 -- Where a Range gain came from and where its frames should burst out of, or nil
--- for a gain this effect doesn't cover. The UFO wins: the training dummy can't be
--- running while the character is lifted into a ship.
-local function SourceOf(onTraining: BoolValue): ({ Frames: number, BurstSound: boolean? }?, Vector3?)
+-- for a gain this effect doesn't cover.
+local function SourceOf(): ({ Frames: number, BurstSound: boolean? }?, Vector3?)
 	if UFOEventController.IsAbducting() then
 		local character = localPlayer.Character
 		return RangeCollectConfig.UFO, if character then ModelUtils.GetModelTop(character) else nil
-	end
-	if onTraining.Value then
-		local training = TrainingController.GetTrainingModel()
-		return RangeCollectConfig.Training, if training then ModelUtils.GetModelTop(training) else nil
 	end
 	return nil, nil
 end
@@ -120,7 +113,6 @@ function RangeCollect.Start()
 	end)
 
 	local rangeValue = PlayerDataClient.Await("Range") :: NumberValue
-	local onTraining = PlayerDataClient.Await(TrainingConfig.X2Boost.ON_TRAINING_VALUE) :: BoolValue
 
 	-- Seeded before connecting so the initial data sync's value doesn't read as a gain.
 	local lastRange = rangeValue.Value
@@ -128,7 +120,7 @@ function RangeCollect.Start()
 		local delta = rangeValue.Value - lastRange
 		lastRange = rangeValue.Value
 		if delta > 0 and not hidden then
-			local source, origin = SourceOf(onTraining)
+			local source, origin = SourceOf()
 			if source then
 				local frames = math.max(source.Frames, 1)
 				effect:Play(frames, origin, {

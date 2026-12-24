@@ -25,17 +25,32 @@
 	Reads from StarterGui.HuntGui:
 	  Aim.Crosshair   ImageLabel centred on screen, hidden; shown while aiming
 	                  on a gamepad without a mouse (image from AIM_CURSOR_IMAGE)
+	and StarterGui.HuntScope, the scope overlay a gun marked Scoped
+	(GunsConfig) aims through in place of the crosshair.
 ]]
 
 --//Services
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 --//Configs
+local GunsConfig = require(ReplicatedStorage.Shared.Configs.GunsConfig)
 local HuntConfig = require(ReplicatedStorage.Shared.Configs.HuntConfig)
+
+--//Modules
+local UIRef = require(script.Parent.Parent.UI.UIRef)
+
+local localPlayer = Players.LocalPlayer
+
+-- The scope overlay, nil until its GUI has arrived; whether it's up; and
+-- whether the mouse icon was showing before it.
+local scope: ScreenGui? = nil
+local scoped = false
+local savedCursor = true
 
 local MOUSE_STEP = "HuntAimLookMouse"
 
@@ -72,6 +87,10 @@ local function HoldMouse()
 		return
 	end
 	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+	if scoped then
+		UserInputService.MouseIconEnabled = false
+		return
+	end
 	if UserInputService.MouseIcon ~= HuntConfig.AIM_CURSOR_IMAGE then
 		UserInputService.MouseIcon = HuntConfig.AIM_CURSOR_IMAGE
 	end
@@ -116,9 +135,41 @@ local function OnInputEnded(input: InputObject, onTap: (Vector2) -> ())
 	end
 end
 
--- Finds the on-screen crosshair for gamepads (warns if the place lacks it:
--- aiming still works, just without a visible aim point on a gamepad).
+-- The image crosshair stands in for the mouse icon on a gamepad-only setup.
+local function ShowCrosshair(shown: boolean)
+	if crosshair then
+		crosshair.Visible = shown and not scoped and UserInputService.GamepadEnabled and not UserInputService.MouseEnabled
+	end
+end
+
+-- Shows the scope overlay while aiming with a scoped gun, the mouse icon
+-- hidden under it, and puts the icon back after.
+local function UpdateScope()
+	local overlay = scope
+	if not overlay then
+		ShowCrosshair(active)
+		return
+	end
+	local _, gun = GunsConfig.Resolve(localPlayer:GetAttribute(GunsConfig.EQUIPPED_ATTRIBUTE))
+	local enabled = active and gun.Scoped == true
+	if enabled and not scoped then
+		savedCursor = UserInputService.MouseIconEnabled
+	elseif scoped and not enabled then
+		UserInputService.MouseIconEnabled = savedCursor
+	end
+	scoped = enabled
+	overlay.Enabled = enabled
+	ShowCrosshair(active)
+end
+
+-- Finds the scope overlay, and the on-screen crosshair for gamepads (warns if
+-- the place lacks it: aiming still works, just without a visible aim point on
+-- a gamepad).
 function HuntAimLook.Bind(aimFrame: GuiObject)
+	UIRef.OnReady({ "HuntScope" }, function(resolved)
+		scope = resolved :: ScreenGui
+		UpdateScope()
+	end)
 	local found = aimFrame:FindFirstChild("Crosshair")
 	if found and found:IsA("ImageLabel") then
 		found.Image = HuntConfig.AIM_CURSOR_IMAGE
@@ -126,13 +177,6 @@ function HuntAimLook.Bind(aimFrame: GuiObject)
 		crosshair = found
 	else
 		warn("[HuntAimLook] no HuntGui.Aim.Crosshair ImageLabel; gamepads aim without one")
-	end
-end
-
--- The image crosshair stands in for the mouse icon on a gamepad-only setup.
-local function ShowCrosshair(shown: boolean)
-	if crosshair then
-		crosshair.Visible = shown and UserInputService.GamepadEnabled and not UserInputService.MouseEnabled
 	end
 end
 
@@ -154,9 +198,10 @@ function HuntAimLook.Begin(resume: boolean?, onTap: (Vector2) -> ())
 	table.insert(connections, UserInputService.InputEnded:Connect(function(input)
 		OnInputEnded(input, onTap)
 	end))
+	table.insert(connections, localPlayer:GetAttributeChangedSignal(GunsConfig.EQUIPPED_ATTRIBUTE):Connect(UpdateScope))
+	UpdateScope()
 	HoldMouse()
 	RunService:BindToRenderStep(MOUSE_STEP, Enum.RenderPriority.Camera.Value + 2, HoldMouse)
-	ShowCrosshair(true)
 end
 
 -- This frame's turn, as a rotation for the rail camera (yaw about the
@@ -192,7 +237,7 @@ function HuntAimLook.Stop()
 		ReleaseMouse()
 	end
 	active = false
-	ShowCrosshair(false)
+	UpdateScope()
 	for _, connection in connections do
 		connection:Disconnect()
 	end

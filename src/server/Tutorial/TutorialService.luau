@@ -149,6 +149,9 @@ local function RefreshActiveSection(player: Player)
 		return
 	end
 	PlayersActiveSection[player.UserId] = active
+	if active == "Train" then
+		player:SetAttribute("TutorialDummyHits", 0)
+	end
 	local hook = active and sectionActivated[active]
 	if hook then
 		hook(player)
@@ -173,7 +176,22 @@ function GiveTutorialData(player: Player)
 	end
 end
 
+-- One hit on the training dummy; TutorialConfig.TrainingShotsRequired of them
+-- finish the Train step. The TutorialDummyHits attribute shows the count.
+function TutorialService.RecordDummyHit(player: Player)
+	if PlayersActiveSection[player.UserId] ~= "Train" then return end
+	local hits = player:GetAttribute("TutorialDummyHits")
+	if type(hits) ~= "number" or hits >= TutorialConfig.TrainingShotsRequired then return end
+	hits += 1
+	player:SetAttribute("TutorialDummyHits", hits)
+	if hits == TutorialConfig.TrainingShotsRequired then
+		TutorialService.CompleteSection(player, "Train")
+	end
+end
+
 function TutorialService.CompleteSection(player, sectionName)
+	-- Stepping off the dummy before the Train step is done isn't the Leave step.
+	if sectionName == "Leave" and PlayersActiveSection[player.UserId] ~= "Leave" then return end
 	if not Manager.GetData(player) or Manager.Get(player, "TutorialCompleted") then
 		return
 	end

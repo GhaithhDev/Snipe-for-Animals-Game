@@ -154,9 +154,10 @@ end
 -- `root` facing down the valley). Yields until it ends; the camera keeps
 -- drifting on its last framing for the transition after. Returns false if
 -- the hunt was cleaned up meanwhile.
-function HuntEntryController.Play(character: Model, root: BasePart): boolean
+function HuntEntryController.Play(character: Model, root: BasePart, beginStance: () -> ()): boolean
 	if not HuntTossedGun.FindHeld(character) then
 		-- Nothing in hand to toss (the gun hasn't arrived yet): straight to aiming.
+		if HuntState.Is("Entering") then beginStance() end
 		return HuntState.Is("Entering")
 	end
 	local timeline = GetTimeline()
@@ -168,6 +169,7 @@ function HuntEntryController.Play(character: Model, root: BasePart): boolean
 	local t = 0
 	local releaseCFrame: CFrame? = nil
 	local caught = false
+	local kneeling = false
 	local whooshes = math.max(math.floor(Config.SPINS * Config.SPIN_SOUNDS_PER_TURN), 1)
 	local lastWhoosh = -1
 	while t < timeline.End do
@@ -200,6 +202,11 @@ function HuntEntryController.Play(character: Model, root: BasePart): boolean
 					OnSpin(whoosh, whooshes)
 				end
 			end
+		end
+		-- Blend into the stance as the caught gun comes down, before the camera cuts.
+		if not kneeling and t >= timeline.Catch + Config.LOWER_TIME * .3 then
+			kneeling = true
+			beginStance()
 		end
 		HuntArmPose.Set(ArmAt(t, timeline))
 	end

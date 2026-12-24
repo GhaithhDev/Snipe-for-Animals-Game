@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Modules
 local ShootingLine = require(ReplicatedStorage.Shared.Modules.ShootingLine)
+local IdlePause = require(script.Parent.Parent.Animation.IdlePause)
 
 local localPlayer = Players.LocalPlayer
 
@@ -57,9 +58,16 @@ function HuntPlayer.StancePoint(line: BasePart, entryPoint: Vector3): Vector3
 	return line.CFrame:PointToWorldSpace(Vector3.new(math.clamp(localPoint.X, -halfWidth, halfWidth), 0, 0))
 end
 
+-- Gives the avatar its idle animation back; nil while it isn't paused.
+local resumeIdle: (() -> ())? = nil
+
 function HuntPlayer.Lock(line: BasePart, character: Model, humanoid: Humanoid, root: BasePart, entryPoint: Vector3)
 	SetControlsEnabled(false)
 	humanoid:UnequipTools()
+	if resumeIdle then
+		resumeIdle()
+	end
+	resumeIdle = IdlePause.Pause(character)
 	local direction = ShootingLine.Direction(line)
 	local height = humanoid.HipHeight + root.Size.Y / 2
 	if humanoid.RigType == Enum.HumanoidRigType.R6 then
@@ -74,6 +82,10 @@ function HuntPlayer.Lock(line: BasePart, character: Model, humanoid: Humanoid, r
 end
 
 function HuntPlayer.Unlock(root: BasePart?)
+	if resumeIdle then
+		resumeIdle()
+		resumeIdle = nil
+	end
 	if root then
 		root.Anchored = false
 	end

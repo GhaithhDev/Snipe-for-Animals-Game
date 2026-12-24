@@ -27,6 +27,7 @@ local HeldGunController = require(script.Parent.Parent.Guns.HeldGunController)
 --//Modules
 local HuntCamera = require(script.Parent.HuntCamera)
 local HuntSounds = require(script.Parent.HuntSounds)
+local HuntStance = require(script.Parent.HuntStance)
 local RangeChoice = require(script.Parent.RangeChoice)
 
 local HuntShotController = {}
@@ -70,6 +71,7 @@ end
 function HuntShotController.Play(character: Model, root: BasePart, wildId: string, target: Vector3): (HuntConfig.Result?, Vector3)
 	local awaitResult = RequestResult(wildId)
 	Face(root, target)
+	HuntStance.Fire(target)
 	local muzzle = HeldGunController.Fire(character)
 	Bang()
 	task.wait(HuntConfig.SHOT_DELAY)

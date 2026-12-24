@@ -412,6 +412,12 @@ end
 -- Sections
 ------------------------------------------------------------------------
 
+local function RefreshTrainingTitle()
+	if activeTutorial ~= "Train" then return end
+	local hits = localPlayer:GetAttribute("TutorialDummyHits") or 0
+	tutorialText.Text = string.format("%s (%d/%d)", TutorialConfig.Text.Train, hits, TutorialConfig.TrainingShotsRequired)
+end
+
 local function ShowSection(sectionName: string)
 	stepCounter.Text = TextTemplate.Fill(TutorialConfig.STEP_TEXT, {
 		step = table.find(sectionsOrder, sectionName) or 1,
@@ -420,6 +426,7 @@ local function ShowSection(sectionName: string)
 	tutorialHint.Text = TutorialConfig.Hints[sectionName] or ""
 	stepIcon.Image = TutorialConfig.StepIcons[sectionName] or ""
 	tutorialText.Text = TutorialConfig.Text[sectionName] or sectionName
+	RefreshTrainingTitle()
 	bannerFilled = true
 	nextTargetRefresh = 0
 	reopenAt = os.clock() -- a flow that opens its own frame does so right away
@@ -515,6 +522,7 @@ function TutorialController.Start()
 		return
 	end
 
+	localPlayer:GetAttributeChangedSignal("TutorialDummyHits"):Connect(RefreshTrainingTitle)
 	character = localPlayer.Character or localPlayer.CharacterAdded:Wait()
 	localPlayer.CharacterAdded:Connect(function(newCharacter)
 		character = newCharacter

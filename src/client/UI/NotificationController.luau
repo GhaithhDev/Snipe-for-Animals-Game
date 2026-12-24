@@ -24,6 +24,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local GuiFadeUtils = require(ReplicatedStorage.Shared.Packages.GuiFadeUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local EternalToast = require(script.Parent.EternalToast)
 local UIRef = require(script.Parent.UIRef)
 
 
@@ -68,7 +69,7 @@ local function EnsureFrames()
 	template.Visible = false
 end
 
-local function ShowNotification(mode: string, message: string)
+local function ShowNotification(mode: string, message: string, data: any)
 	EnsureFrames()
 
 	local modeName = MODE_NAMES[mode] or "Info"
@@ -76,7 +77,11 @@ local function ShowNotification(mode: string, message: string)
 	local notif = template:Clone()
 	local textLabel = notif:WaitForChild("NotificationText") :: TextLabel
 	textLabel.Text = message
-	SetGradient(textLabel, modeName)
+	if mode == "eternal" and typeof(data) == "table" then
+		EternalToast.Style(textLabel, data)
+	else
+		SetGradient(textLabel, modeName)
+	end
 
 	local fadableProps = GuiFadeUtils.CollectFadableProperties(notif)
 	local uiScale = EnsureUIScale(notif)
@@ -115,11 +120,11 @@ local function ShowNotification(mode: string, message: string)
 	notif:Destroy()
 end
 
--- Same (kind, message) signature as the server's Notify.Send, so it can be
+-- Same (kind, message, data) signature as the server's Notify.Send, so it can be
 -- handed to Net:Connect directly. Spawned because a toast's hold time is a
 -- yield the caller shouldn't wait on.
-function NotificationController.Show(mode: string, message: string)
-	task.spawn(ShowNotification, mode, message)
+function NotificationController.Show(mode: string, message: string, data: any)
+	task.spawn(ShowNotification, mode, message, data)
 end
 
 function NotificationController.Start()

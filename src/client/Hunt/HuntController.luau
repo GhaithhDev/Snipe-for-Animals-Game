@@ -62,6 +62,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 --//Controllers
 local PopupController = require(script.Parent.Parent.UI.PopupController)
 local InventoryController = require(script.Parent.Parent.Inventory.InventoryController)
+local HidePetsController = require(script.Parent.Parent.Animals.HidePetsController)
 local HideHUDController = require(script.Parent.Parent.UI.HideHUDController)
 local UIRef = require(script.Parent.Parent.UI.UIRef)
 local BlackBars = require(script.Parent.Parent.UIEffects.BlackBars)
@@ -82,6 +83,7 @@ local HuntCamera = require(script.Parent.HuntCamera)
 local HuntDice = require(script.Parent.HuntDice)
 local HuntInput = require(script.Parent.HuntInput)
 local HuntPlayer = require(script.Parent.HuntPlayer)
+local HuntStance = require(script.Parent.HuntStance)
 local HuntSpeedLines = require(script.Parent.HuntSpeedLines)
 local HuntState = require(script.Parent.HuntState)
 
@@ -145,6 +147,7 @@ local function Cleanup()
 	-- The holds lift first: if anything below throws on a half-destroyed rig,
 	-- the player still gets their popups, HUD and backpack back.
 	PopupController.SetBlocked(HUD_HOLD, false)
+	HidePetsController.SetHunting(false)
 	InventoryController.SetBackpackHold("Hunt", false)
 	HideHUDController.SetHold(HUD_HOLD, false)
 	BlackBars.Hide()
@@ -155,6 +158,7 @@ local function Cleanup()
 
 	local _, humanoid, root = HuntPlayer.GetRig()
 	HuntCamera.Restore(humanoid)
+	HuntStance.Stop()
 	HuntPlayer.Unlock(root)
 	HuntState.Phase = "Idle"
 end
@@ -230,6 +234,7 @@ local function PlayHunt(line: BasePart, character: Model, root: BasePart, wildId
 		BlackBars.Hide()
 		Unfreeze()
 		WildAnimalsController.FocusShot(nil)
+		HuntStance.Relax()
 		HuntState.Phase = "Aiming"
 		HuntAimController.ShowRefused()
 		return
@@ -290,6 +295,7 @@ end
 -- the gun-toss cutscene (letterboxed); behind a second one, starts aiming.
 -- Each snap happens while the circle has the screen covered.
 local function StartBehindTransition(line: BasePart, character: Model, humanoid: Humanoid, root: BasePart, entryPoint: Vector3)
+	HidePetsController.SetHunting(true)
 	InventoryController.SetBackpackHold("Hunt", true)
 	HideHUDController.SetHold(HUD_HOLD, true)
 	PopupController.Dismiss()
@@ -299,7 +305,9 @@ local function StartBehindTransition(line: BasePart, character: Model, humanoid:
 	end
 	HuntPlayer.Lock(line, character, humanoid, root, entryPoint)
 	BlackBars.Show()
-	if not HuntEntryController.Play(character, root) then
+	if not HuntEntryController.Play(character, root, function()
+		HuntStance.Begin(character, root, humanoid)
+	end) then
 		return
 	end
 

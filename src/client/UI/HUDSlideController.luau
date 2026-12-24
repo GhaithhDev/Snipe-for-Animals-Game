@@ -13,9 +13,7 @@
 	The hidden state is "disabled, everything back at its resting position", not
 	"disabled, everything parked off screen". Snapping the elements home as the
 	slide out finishes is what keeps this from fighting everyone else who owns a
-	HUD element's Position: ActiveIconsBar retimes Night/Morning between its
-	two authored attributes whenever an event or boost icon shows, and elements
-	replicate at any time. All of that lands normally while the HUD is away, and the next slide out reads
+	HUD element's Position, and elements replicate at any time. All of that lands normally while the HUD is away, and the next slide out reads
 	each element's live Position as its resting spot - so what comes back is
 	where the owner wants it, not a stale copy taken at boot.
 ]]
@@ -87,7 +85,7 @@ local generation = 0
 
 -- Taken from the element's rendered size rather than its authored Size, which is
 -- what makes it right for the ones under a UIAspectRatioConstraint
--- (SpeedBackground, Night/Morning), for ActiveBoosts, whose height is entirely
+-- (SpeedBackground), for ActiveBoosts, whose height is entirely
 -- AutomaticSize, and for anything sized in offsets.
 --
 -- Only meaningful while the HUD is enabled and laid out, so the last good

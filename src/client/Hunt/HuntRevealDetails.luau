@@ -8,8 +8,8 @@
 	(REVEAL_DETAIL_STAGGER apart):
 	  Rarity    fades in under the name in its rarity gradient
 	  Income    pops in and counts up from $0 to the animal's $/s
-	  Size      pops in: the size tier and roll ("LARGE x3.4") in the tier's
-	            colour
+	  Size      pops in: the size tier ("LARGE") in the tier's colour, nothing
+	            for the smallest
 	  New       badge, only the first time this animal's been had: bursts in
 	            from nothing, spinning into its designed tilt, with sparks
 	  Continue  fades in, then keeps breathing until the card goes
@@ -128,15 +128,28 @@ local function Sparks(origin: UDim2, color: Color3, count: number, distance: num
 	GuiBurst.Play(spark, revealFrame, origin, { Count = count, Distance = distance })
 end
 
+-- The rarity's gradient, lightened a little so it reads over the sunburst.
+local function StyleRarity(label: TextLabel, rarity: string?)
+	RarityGradient.Apply(label, rarity)
+	local gradient = label:FindFirstChildOfClass("UIGradient")
+	if gradient then
+		local stops = {}
+		for i, point in gradient.Color.Keypoints do
+			stops[i] = ColorSequenceKeypoint.new(point.Time, point.Value:Lerp(Color3.new(1,1,1), 0.26))
+		end
+		gradient.Color = ColorSequence.new(stops)
+	end
+end
+
 local function ShowRarity(rarity: string?)
 	local label = rarityElement.Gui :: TextLabel
 	label.Text = rarity or ""
-	RarityGradient.Apply(label, rarity)
+	StyleRarity(label, rarity)
 	Fade(rarityElement, true, HuntConfig.REVEAL_RARITY_FADE_TIME)
 end
 
 local function FormatIncome(moneyPerSecond: number): string
-	return (HuntConfig.REVEAL_INCOME_TEXT:gsub("{money}", NumberFormat.Format(moneyPerSecond)))
+	return (HuntConfig.REVEAL_INCOME_TEXT:gsub("{money}", NumberFormat.FormatTenths(moneyPerSecond)))
 end
 
 -- Counts the income label up from 0 to `target`, quick then settling.
@@ -156,10 +169,11 @@ end
 local function ShowSize(roll: number)
 	local tier = AnimalsConfig.GetSizeTier(roll)
 	local label = size.Gui :: TextLabel
-	label.Text = HuntConfig.REVEAL_SIZE_TEXT
-		:gsub("{tier}", string.upper(tier.Name))
-		:gsub("{roll}", string.format("%.1f", roll))
-	label.TextColor3 = tier.Color
+	if tier.MinRoll == AnimalsConfig.SCALE_ROLL_MIN then
+		return
+	end
+	label.Text = string.upper(tier.Name)
+	label.TextColor3 = tier.Color:Lerp(Color3.new(1, 1, 1), 0.22)
 	PopIn(size, HuntConfig.REVEAL_SIZE_POP_TIME)
 	HuntSounds.Play(HuntConfig.REVEAL_SIZE_SOUND)
 end

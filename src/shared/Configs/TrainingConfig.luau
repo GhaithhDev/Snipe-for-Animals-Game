@@ -21,21 +21,21 @@ TrainingConfig.MODELS_FOLDER = "TrainingDummies"
 -- is how fast the player fires at it (looks only; the x2 boost doubles it).
 -- Placeholder balance - tune against HuntConfig.AREA_RANGE.
 TrainingConfig.Levels = {
-	[1] = { RangePerSecond = 2, ShotsPerSecond = 1.5 },
-	[2] = { UpgradeCost = 12_000, RangePerSecond = 6, ShotsPerSecond = 2 },
-	[3] = { UpgradeCost = 100_000, RangePerSecond = 20, ShotsPerSecond = 2.5 },
-	[4] = { UpgradeCost = 600_000, RangePerSecond = 60, ShotsPerSecond = 3 },
-	[5] = { UpgradeCost = 6_000_000, RangePerSecond = 200, ShotsPerSecond = 3.5 },
-	[6] = { UpgradeCost = 100_000_000, RangePerSecond = 700, ShotsPerSecond = 4 },
-	[7] = { UpgradeCost = 1_600_000_000, RangePerSecond = 2500, ShotsPerSecond = 5 },
-	[8] = { UpgradeCost = 6_000_000_000, RangePerSecond = 5000, ShotsPerSecond = 5 },
-	[9] = { UpgradeCost = 20_000_000_000, RangePerSecond = 9900, ShotsPerSecond = 5.5 },
-	[10] = { UpgradeCost = 65_000_000_000, RangePerSecond = 16500, ShotsPerSecond = 5.5 },
-	[11] = { UpgradeCost = 200_000_000_000, RangePerSecond = 27000, ShotsPerSecond = 6 },
-	[12] = { UpgradeCost = 600_000_000_000, RangePerSecond = 42000, ShotsPerSecond = 6 },
-	[13] = { UpgradeCost = 2000_000_000_000, RangePerSecond = 65000, ShotsPerSecond = 6.5 },
-	[14] = { UpgradeCost = 6000_000_000_000, RangePerSecond = 98000, ShotsPerSecond = 7 },
-	[15] = { UpgradeCost = 18000_000_000_000, RangePerSecond = 150000, ShotsPerSecond = 7.5 },
+	[1] = { RangePerSecond = 2, ShotsPerSecond = 1 },
+	[2] = { UpgradeCost = 12_000, RangePerSecond = 6, ShotsPerSecond = 1.5 },
+	[3] = { UpgradeCost = 100_000, RangePerSecond = 20, ShotsPerSecond = 2 },
+	[4] = { UpgradeCost = 600_000, RangePerSecond = 60, ShotsPerSecond = 2 },
+	[5] = { UpgradeCost = 6_000_000, RangePerSecond = 200, ShotsPerSecond = 2 },
+	[6] = { UpgradeCost = 100_000_000, RangePerSecond = 700, ShotsPerSecond = 2 },
+	[7] = { UpgradeCost = 1_600_000_000, RangePerSecond = 2500, ShotsPerSecond = 2 },
+	[8] = { UpgradeCost = 6_000_000_000, RangePerSecond = 5000, ShotsPerSecond = 2 },
+	[9] = { UpgradeCost = 20_000_000_000, RangePerSecond = 9900, ShotsPerSecond = 2 },
+	[10] = { UpgradeCost = 65_000_000_000, RangePerSecond = 16500, ShotsPerSecond = 2 },
+	[11] = { UpgradeCost = 200_000_000_000, RangePerSecond = 27000, ShotsPerSecond = 2 },
+	[12] = { UpgradeCost = 600_000_000_000, RangePerSecond = 42000, ShotsPerSecond = 2 },
+	[13] = { UpgradeCost = 2000_000_000_000, RangePerSecond = 65000, ShotsPerSecond = 2 },
+	[14] = { UpgradeCost = 6000_000_000_000, RangePerSecond = 98000, ShotsPerSecond = 2 },
+	[15] = { UpgradeCost = 18000_000_000_000, RangePerSecond = 150000, ShotsPerSecond = 2 },
 }
 
 TrainingConfig.RANGE_TICK_INTERVAL = 1 -- seconds between Range-stat gains while training
@@ -59,6 +59,9 @@ TrainingConfig.STAND_OFFSET = Vector3.new(0, -3.5, -4.5)
 -- second, damped by HIT_DAMPING, over HIT_SETTLE_TIME seconds.
 TrainingConfig.SHOT_SOUND = "GunShot"
 TrainingConfig.SHOT_VOLUME = 0.35
+-- The streak each shot draws from the muzzle to the dummy: its colour, its
+-- thickness in studs and the seconds it fades over.
+TrainingConfig.TRACER = { Color = Color3.fromRGB(255, 246, 193), Width = 0.065, FadeTime = 0.085 }
 TrainingConfig.HIT_VFX = "AnimalHit"
 TrainingConfig.HIT_SQUASH = 0.12
 TrainingConfig.HIT_SETTLE_TIME = 0.35
@@ -156,11 +159,10 @@ TrainingConfig.PROGRESS = {
 	HEADER_FIXED_CHARS = 7,
 	RANGE_TEXT = "RANGE: ",
 	NEXT_TEXT = "NEXT: ",
-	ALL_UNLOCKED_TEXT = "ALL AREAS UNLOCKED",
-	ALL_UNLOCKED_RATIO_TEXT = "100%", -- the bar's text past the last area
-	-- The bar's Cutoff gradient Offset.X when full: just past 0.5, so no
-	-- unfilled sliver shows.
-	FULL_CUTOFF = 0.51,
+	-- The next area and its bar show once Range is this share of what it needs.
+	GOAL_FROM = 0.7,
+	-- The Range amount's text size, times the title's.
+	AMOUNT_TEXT_SCALE = 1.3,
 	AMOUNT_COLOR = "#FF5543", -- the Range amount
 	AREA_COLOR = "#FFCA64", -- the next area's name
 }
