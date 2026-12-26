@@ -130,6 +130,11 @@ local function giveBack(instant: boolean)
 	RevealBanner.Hide(instant)
 end
 
+-- Whether a reveal has the screen (the tutorial's banner and arrows step aside).
+function WeaponRevealController.IsPlaying(): boolean
+	return RevealScreen.IsHeld()
+end
+
 -- Plays the reveal of `weaponId`, yielding until it ends.
 function WeaponRevealController.Play(weaponId: string)
 	local character = Players.LocalPlayer.Character

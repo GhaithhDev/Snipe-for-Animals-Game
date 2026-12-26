@@ -8,14 +8,11 @@
 	(IntroGate.IsSettled).
 ]]
 
---//Services
-local RunService = game:GetService("RunService")
-
 --//Controllers
+local HUDSlideController = require(script.Parent.HUDSlideController)
 local HideHUDController = require(script.Parent.HideHUDController)
 local IntroGate = require(script.Parent.IntroGate)
 local PopupController = require(script.Parent.PopupController)
-local UIRef = require(script.Parent.UIRef)
 
 local HOLD = "Intro"
 
@@ -33,12 +30,7 @@ function IntroHandoffController.Init()
 end
 
 function IntroHandoffController.Start()
-	-- The slide measures each HUD element as it leaves, so the HUD has to be
-	-- laid out before it's put away, or it would slide back in from the wrong
-	-- place.
-	UIRef.HUD()
-	RunService.RenderStepped:Wait()
-	RunService.RenderStepped:Wait()
+	HUDSlideController.WaitUntilLaidOut()
 	if IntroGate.IsActive() then
 		HideHUDController.SetHold(HOLD, true)
 	end

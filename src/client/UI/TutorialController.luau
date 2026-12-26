@@ -12,9 +12,12 @@
 
 	Targets that can stream in or be respawned under the player (the training dummy, the
 	shooting line) are re-picked every TutorialConfig.TargetRefreshInterval seconds from
-	one RenderStepped loop. Nothing is pointed at while a hunt is playing out, and the
-	banner is away - the camera is HuntController's then (the aim screen has its own
-	"Shoot an animal!").
+	one RenderStepped loop. Nothing is pointed at while a hunt or a bought gun's
+	reveal is playing out, and the banner is away - the camera is theirs then (the aim
+	screen has its own "Shoot an animal!").
+
+	The HUD stays away for the whole tutorial (HideHUDController.SetForcedHidden) and
+	slides in once the last section is done.
 
 	The UI sections (Leave, BuyGun, BuyTrail, DailyReward) are "flows": while
 	their frame is closed the arrow + trail lead to the shop stand (DailyRewards has no
@@ -50,7 +53,10 @@ local DailyRewardsController = require(script.Parent.DailyRewardsController)
 local GuideTrail = require(script.Parent.GuideTrail)
 local GunLadderClient = require(script.Parent.Parent.Guns.GunLadderClient)
 local GunShopController = require(script.Parent.Parent.Guns.GunShopController)
+local WeaponRevealController = require(script.Parent.Parent.Guns.WeaponReveal.WeaponRevealController)
 local HuntController = require(script.Parent.Parent.Hunt.HuntController)
+local HUDSlideController = require(script.Parent.HUDSlideController)
+local HideHUDController = require(script.Parent.HideHUDController)
 local ObjectiveIndicatorController = require(script.Parent.ObjectiveIndicatorController)
 local PopupController = require(script.Parent.PopupController)
 local TrainingController = require(script.Parent.Parent.Plot.TrainingController)
@@ -78,6 +84,7 @@ local renderConnection: RBXScriptConnection? = nil
 local playerBase: Instance? = nil
 local currentTarget: Instance? = nil -- what the trail and the indicator point at right now
 local nextTargetRefresh = 0
+local screenWasTaken = false -- IsScreenTaken at the last Update
 local bannerFilled = false -- nothing to show on the banner until the first ShowSection
 local reopenAt: number? = nil -- when a flow's self-opened frame gets reopened after being closed early
 local closing: { frame: Frame, connection: RBXScriptConnection }? = nil -- the close phase, while a done section's frame is still open
@@ -379,10 +386,15 @@ local function RefreshFlow(sectionName: string, flow: Flow)
 	SetHighlight(flow.Button(frame))
 end
 
--- Up while a section is active, except during a hunt: the banner draws over
--- everything, so it would cover the bullet cam and the reveal.
+-- A hunt or a bought gun's reveal has the camera and the screen.
+local function IsScreenTaken(): boolean
+	return HuntController.IsHunting() or WeaponRevealController.IsPlaying()
+end
+
+-- Up while a section is active, unless the screen is taken: the banner draws over
+-- everything, so it would cover the bullet cam and the reveals.
 local function RefreshBanner()
-	tutorialFrame.Visible = bannerFilled and activeTutorial ~= nil and not HuntController.IsHunting()
+	tutorialFrame.Visible = bannerFilled and activeTutorial ~= nil and not IsScreenTaken()
 end
 
 local function RefreshTarget()
@@ -390,8 +402,9 @@ local function RefreshTarget()
 	if closing then
 		return -- the X is spotlit; nothing else to point at until the frame closes
 	end
-	if HuntController.IsHunting() then
+	if IsScreenTaken() then
 		ClearTarget()
+		ClearHighlight()
 		return
 	end
 	local flow = activeTutorial and sectionFlows[activeTutorial]
@@ -435,7 +448,10 @@ end
 
 local function Update()
 	local now = os.clock()
-	if now >= nextTargetRefresh then
+	local screenTaken = IsScreenTaken()
+	-- At once when the screen is taken or given back, not up to an interval late.
+	if now >= nextTargetRefresh or screenTaken ~= screenWasTaken then
+		screenWasTaken = screenTaken
 		nextTargetRefresh = now + TutorialConfig.TargetRefreshInterval
 		RefreshTarget()
 	end
@@ -455,6 +471,7 @@ local function OnSectionCompleted()
 
 	if not activeTutorial then
 		tutorialFrame.Visible = false
+		HideHUDController.SetForcedHidden(false)
 		if renderConnection then
 			renderConnection:Disconnect()
 			renderConnection = nil
@@ -547,9 +564,11 @@ function TutorialController.Start()
 	end)
 
 	OnSectionCompleted()
+	HUDSlideController.WaitUntilLaidOut()
 	if not activeTutorial then
 		return
 	end
+	HideHUDController.SetForcedHidden(true)
 
 	renderConnection = RunService.RenderStepped:Connect(Update)
 	WaitUntilBase()

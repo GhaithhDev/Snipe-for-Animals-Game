@@ -21,6 +21,7 @@
 --//Services
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 --//Configs
@@ -320,6 +321,15 @@ local function apply(nextShown: boolean)
 			settle(entry)
 		end
 	end)
+end
+
+-- Yields until the HUD is there and has been laid out. The slide measures each
+-- element as it leaves, so whoever hides the HUD while the game is still
+-- loading waits for this first, or it would slide back in from the wrong place.
+function HUDSlideController.WaitUntilLaidOut()
+	UIRef.HUD()
+	RunService.RenderStepped:Wait()
+	RunService.RenderStepped:Wait()
 end
 
 -- Deferred rather than run here, because SetHold can be called twice within one
