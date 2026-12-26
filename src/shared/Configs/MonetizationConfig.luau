@@ -5,40 +5,40 @@
 -- DevProducts: repeatable/consumable purchases, fulfilled dynamically via
 -- MonetizationService.RegisterConsumable by whichever feature owns them.
 
--- PLACEHOLDER ProductIds (0) - replace with real Developer Product IDs from
--- the Creator Dashboard. MonetizationService.Start() warns loudly for any
--- entry still at 0.
+-- Every id is a Developer Product of this game (universe 10780759306). A
+-- product only sells in the game that owns it, so a copy of the game needs its
+-- own. All but OfflineEarningsBoost were created through Open Cloud on
+-- 2026-12-26 at 1 Robux each - set the real prices on the Creator Dashboard.
+-- An entry at 0 is a placeholder; MonetizationService.Start() warns about it.
 return {
 	GamePasses = {
-		-- Was the Speed pass tiers - rename them "Range" on the Creator Dashboard.
 		RangePass = {
-			Tier2 = 3712827501,
-			Tier4 = 3712827520,
-			Tier8 = 3712827542,
-			Tier16 = 3712827577,
+			Tier2 = 3753038622,
+			Tier4 = 3753038958,
+			Tier8 = 3753038981,
+			Tier16 = 3753039004,
 		},
 
 		-- Permanent multiplier unlocks sold in the Shop's Gamepasses section.
 		-- Keys must stay in sync with BoostPassesConfig.
 		Boosts = {
-			Money2x = 3711171394,
-			-- Was the 2x Speed pass - rename it "2x Range" on the Creator Dashboard.
-			Range2x = 3711171430,
+			Money2x = 3753039022,
+			Range2x = 3753039039,
 		},
 		
 		Trails = {
-			Green = 3712827136,
-			Blue = 3712827158,
-			Purple = 3712827176,
-			Red = 3712827202,
-			Yellow = 3712827234,
+			Green = 3753039059,
+			Blue = 3753039082,
+			Purple = 3753039097,
+			Red = 3753039123,
+			Yellow = 3753039142,
 		},
 		Auras = {
-			Purple = 3712827272,
-			Red = 3712827290,
-			Yellow = 3712827336,
-			Green = 3712827395,
-			Blue = 3712827428,
+			Purple = 3753039166,
+			Red = 3753039190,
+			Yellow = 3753039203,
+			Green = 3753039223,
+			Blue = 3753039241,
 		},
 	},
 
@@ -47,52 +47,48 @@ return {
 		OfflineEarningsBoost = 3745009948,
 
 		ServerBoost = {
-			3712826906, --2x
-			3712826931, --4x
-			3712826948, -- 6x
-			3712826967, --8x
-			3712826998, --10x
+			3753039535, --2x
+			3753039553, --4x
+			3753039558, -- 6x
+			3753039582, --8x
+			3753039609, --10x
 		},
 
-		-- Were the Speed boosts - rename them "Range Boost" on the Creator Dashboard.
 		RangeBoost = {
-			3712826652, -- 10 minutes
-			3712826674, -- 30 minutes
-			3712826690, -- 60 minutes
+			3753039637, -- 10 minutes
+			3753039662, -- 30 minutes
+			3753039685, -- 60 minutes
 		},
 		
 		MoneyPack = {
-			3712826366,
-			3712826385,
-			3712826405,
-			3712826422,
-			3712826445,
+			3753039711,
+			3753039734,
+			3753039752,
+			3753039774,
+			3753039803,
 		},
 
-		-- Were the Speed packs - rename them "Range Pack" on the Creator Dashboard.
-		RangePack = { 3711171220, 3711171252, 3711171274, 3711171298, 3711171324 },
+		RangePack = { 3753039839, 3753039870, 3753039907, 3753039928, 3753039956 },
 
-		-- The Robux daily deal (OffersConfig, DailyDealService). Created through
-		-- Open Cloud on 2026-11-27, thumbnails from tools/product_thumbnails.py.
-		DailyDeal = 3736968630,
+		-- The Robux daily deal (OffersConfig, DailyDealService).
+		DailyDeal = 3753039983,
 
 		-- Gifting a shop item to another player (ShopGiftService), one product
-		-- per ShopGiftConfig.Items gift id. Created through Open Cloud on
-		-- 2026-11-27. A gift id left at 0 is free in Studio and hides its Gift
-		-- button live. The Range ones were the Speed gifts - rename them too.
+		-- per ShopGiftConfig.Items gift id. A gift id left at 0 is free in
+		-- Studio and hides its Gift button live.
 		Gifts = {
-			Money2x = 3736968878,
-			Range2x = 3736968900,
-			MoneyPack1 = 3736968922,
-			MoneyPack2 = 3736968944,
-			MoneyPack3 = 3736968968,
-			MoneyPack4 = 3736968989,
-			MoneyPack5 = 3736969013,
-			RangePack1 = 3736969031,
-			RangePack2 = 3736969046,
-			RangePack3 = 3736969065,
-			RangePack4 = 3736969092,
-			RangePack5 = 3736969114,
+			Money2x = 3753040192,
+			Range2x = 3753040225,
+			MoneyPack1 = 3753040256,
+			MoneyPack2 = 3753040285,
+			MoneyPack3 = 3753040307,
+			MoneyPack4 = 3753040321,
+			MoneyPack5 = 3753040333,
+			RangePack1 = 3753040352,
+			RangePack2 = 3753040369,
+			RangePack3 = 3753040394,
+			RangePack4 = 3753040418,
+			RangePack5 = 3753040447,
 		},
 	},
 

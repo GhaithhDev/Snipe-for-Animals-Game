@@ -16,6 +16,7 @@ Studio and live only in the place file.
 | `src/shared/Configs` | `ReplicatedStorage.Shared.Configs` | Every tunable value |
 | `src/shared/Packages` | `ReplicatedStorage.Shared.Packages` | Reusable helpers |
 | `src/shared/Modules` | `ReplicatedStorage.Shared.Modules` | Game logic both sides use |
+| `src/first` | `ReplicatedFirst.Intro` | The loading screen (its GUI is `ReplicatedFirst.IntroScreen`). `IntroConfig` is mapped here too, because this runs before `Shared` arrives |
 | not on disk | `ReplicatedStorage.Shared.Assets`, `StarterGui`, `Workspace` | Models, UI, effects, map |
 
 **Edit scripts on disk, never in Studio.** Rojo overwrites script edits made in

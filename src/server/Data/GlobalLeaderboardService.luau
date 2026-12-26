@@ -43,7 +43,7 @@ local BOARD_DEFINITIONS = {
 		-- cash-scale ordered keys, and leaving them in would pin lifetime balances
 		-- above every real Cash/s entry forever. The old store is untouched, so the
 		-- cash ranking is still there if it's ever wanted back.
-		StoreName = "GlobalCashPerSecondLeaderboard",
+		StoreName = "GlobalCashPerSecondLeaderboard_2",
 		BoardPath = { "Functional", "LeaderBoards", "Cash", "BoardPart" },
 		DataKey = "CashPerSecond",
 		GetValue = function(player: Player): number

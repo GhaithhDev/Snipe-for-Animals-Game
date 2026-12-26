@@ -7,17 +7,17 @@
 	step pops it bigger, ticks a little higher and updates the labels over and
 	under it - "[1 in N]", the odds of a roll that big, and the size tier
 	("BIG", "LARGE") in its colour. Reaching a new tier pops the tier label
-	harder with sparks and a sparkle. The camera keeps the egg framed as it
-	grows.
+	harder with sparks and a sparkle, and a pulse in its colour bursts round
+	the egg. The camera holds the egg at a set share of the screen as it grows.
 
-	Then it hatches: it rocks harder and harder, ticking, and bursts in a
-	quick white flash with a VFX burst, a boom, a shake and a vibration. The
-	reveal (HuntRevealController) starts on that frame.
+	Then it hatches (HuntEggHatch), and the reveal (HuntRevealController)
+	starts on the frame it bursts.
 
 	Reads from StarterGui.HuntGui:
 	  Egg   Frame (hidden; centred, the camera keeps the egg in the middle of
 	        it); Odds (TextLabel, above the egg), Size (TextLabel, under it),
 	        Spark (hidden GuiBurst template)
+	Reads Shared.Assets.VFX.EggPulse, an Attachment built for VFXUtils.
 ]]
 
 --//Services
@@ -31,18 +31,14 @@ local HuntConfig = require(ReplicatedStorage.Shared.Configs.HuntConfig)
 --//Packages
 local GuiBurst = require(ReplicatedStorage.Shared.Packages.GuiBurst)
 local GuiScaleUtils = require(ReplicatedStorage.Shared.Packages.GuiScaleUtils)
-local HapticUtils = require(ReplicatedStorage.Shared.Packages.HapticUtils)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local TweenUtils = require(ReplicatedStorage.Shared.Packages.TweenUtils)
 local VFXUtils = require(ReplicatedStorage.Shared.Packages.VFXUtils)
 
---//Controllers
-local CameraShakeController = require(script.Parent.Parent.Camera.CameraShakeController)
-local FlashScreen = require(script.Parent.Parent.UIEffects.FlashScreen)
-
 --//Modules
 local HuntCamera = require(script.Parent.HuntCamera)
+local HuntEggHatch = require(script.Parent.HuntEggHatch)
 local HuntImpactController = require(script.Parent.HuntImpactController)
 local HuntProps = require(script.Parent.HuntProps)
 local HuntRevealHype = require(script.Parent.HuntRevealHype)
@@ -143,68 +139,50 @@ local function EggSize(egg: Model): number
 	return math.max(size.X, size.Y, size.Z)
 end
 
--- Keeps the growing egg framed from `facing`.
-local function Frame(egg: Model, facing: Vector3)
-	HuntCamera.FrameOn(function()
-		return HuntCamera.Framing(EggCenter(egg), EggSize(egg), facing, HuntConfig.EGG_CAMERA_DISTANCE, HuntConfig.EGG_CAMERA_HEIGHT)
-	end, function()
-		return EggCenter(egg)
-	end, HuntConfig.EGG_CAMERA_TIME)
+-- A ring and stars round the egg in `color`, sized to where it's growing to.
+local function Pulse(framed: HuntCamera.Framed, color: Color3)
+	local template = HuntProps.GetVFX(HuntConfig.EGG_PULSE_VFX)
+	if template and template:IsA("Attachment") then
+		VFXUtils.Burst(template, CFrame.new(framed.Center), {
+			Size = framed.Height / HuntConfig.EGG_PULSE_SIZE,
+			Tint = color,
+		})
+	end
 end
 
--- Steps the egg from roll SCALE_ROLL_MIN up to `roll`.
-local function Climb(egg: Model, ground: Vector3, roll: number): boolean
+-- Steps the egg from roll SCALE_ROLL_MIN up to `roll`, `framed` (what the
+-- camera follows) going straight to each step's settled size.
+local function Climb(egg: Model, ground: Vector3, roll: number, framed: HuntCamera.Framed): boolean
 	local first = AnimalsConfig.SCALE_ROLL_MIN
 	local last = math.max(math.floor(roll), first)
 	local steps = last - first + 1
 	local stepTime = math.min(HuntConfig.CLIMB_STEP_TIME, HuntConfig.CLIMB_MAX_TIME / steps)
 	local tier: Tier? = nil
+	local startSize = EggSize(egg)
+	local start = table.clone(framed)
 	for step = first, last do
 		local stepTier = ShowStep(step)
-		if tier and stepTier ~= tier then
-			NewTier(stepTier)
+		-- The last whole step grows straight to the exact roll.
+		local size = HuntConfig.GetEggSize(if step == last then roll else step)
+		local ratio = size / startSize
+		framed.Height = start.Height * ratio
+		framed.Width = start.Width * ratio
+		framed.Depth = start.Depth * ratio
+		framed.Center = ground + Vector3.yAxis * framed.Height / 2
+		if stepTier ~= tier then
+			Pulse(framed, stepTier.Color)
+			if tier then
+				NewTier(stepTier)
+			end
 		end
 		tier = stepTier
 		local alpha = if steps > 1 then (step - first) / (steps - 1) else 1
 		HuntSounds.Play(HuntConfig.CLIMB_SOUND, HuntSounds.PitchAt(HuntConfig.CLIMB_PITCH, alpha))
-		-- The last whole step grows straight to the exact roll.
-		local size = HuntConfig.GetEggSize(if step == last then roll else step)
 		if not GrowTo(egg, ground, size, stepTime) then
 			return false
 		end
 	end
 	return true
-end
-
--- Rocks the egg about its bottom, harder and harder, ticking each swing.
-local function Wobble(egg: Model, ground: Vector3, facing: Vector3): boolean
-	local rest = egg:GetPivot()
-	local fromGround = CFrame.new(ground):ToObjectSpace(rest)
-	local lastSide = 0
-	return HuntState.Animate("Playing", HuntConfig.HATCH_WOBBLE_TIME, function(alpha, elapsed)
-		local swing = math.sin(2 * math.pi * HuntConfig.HATCH_WOBBLE_SPEED * elapsed)
-		local angle = math.rad(HuntConfig.HATCH_WOBBLE_ANGLE) * alpha * alpha * swing
-		egg:PivotTo(CFrame.new(ground) * CFrame.fromAxisAngle(facing, angle) * fromGround)
-		local side = if swing >= 0 then 1 else -1
-		if side ~= lastSide then
-			lastSide = side
-			HuntSounds.Play(HuntConfig.HATCH_SOUND, HuntSounds.PitchAt(HuntConfig.HATCH_PITCH, alpha))
-		end
-	end)
-end
-
-local function Burst(egg: Model)
-	task.spawn(FlashScreen.Flash, HuntConfig.HATCH_FLASH)
-	local template = HuntProps.GetVFX(HuntConfig.HATCH_VFX)
-	if template and template:IsA("Attachment") then
-		VFXUtils.Burst(template, CFrame.new(EggCenter(egg)), {
-			Size = math.clamp(EggSize(egg) / HuntConfig.REVEAL_VFX_SIZE, 0.6, 3),
-		})
-	end
-	HuntSounds.Play(HuntConfig.HATCH_BURST_SOUND)
-	CameraShakeController.Shake(HuntConfig.HATCH_SHAKE)
-	HapticUtils.Play(HuntConfig.HATCH_HAPTIC)
-	egg:Destroy()
 end
 
 local function HideLabels()
@@ -243,7 +221,8 @@ function HuntEggController.Play(result: HuntConfig.Result, landing: HuntImpactCo
 	if not egg then
 		return { Center = landing.Ground, Size = HuntConfig.EGG_START_SIZE }
 	end
-	Frame(egg, landing.Facing)
+	local framed = HuntCamera.Measure(egg, EggCenter(egg), landing.Facing)
+	HuntCamera.FillFrame(framed, landing.Facing, HuntConfig.EGG_FRAMING, HuntConfig.EGG_CAMERA_TIME)
 	eggFrame.Visible = true
 	HuntRevealHype.Rays(egg,true)
 	oddsLabel.AnchorPoint = Vector2.new(.5,1)
@@ -254,25 +233,26 @@ function HuntEggController.Play(result: HuntConfig.Result, landing: HuntImpactCo
 	RunService:BindToRenderStep("HuntEggLabels",Enum.RenderPriority.Camera.Value+6,function()
 		local camera = workspace.CurrentCamera
 		if not camera or not egg.Parent or eggFrame.AbsoluteSize.Y<1 then return end
-		local box,bounds = egg:GetBoundingBox()
-		local half = camera.CFrame.UpVector*bounds.Y*.5
+		local box, bounds = egg:GetBoundingBox()
+		local center = Vector3.new(framed.Center.X, box.Position.Y, framed.Center.Z)
+		local half = camera.CFrame.UpVector * bounds.Y * 0.5
 		-- Screen points, which leave out the top bar the way AbsolutePosition does.
-		local top = camera:WorldToScreenPoint(box.Position+half)
-		local bottom = camera:WorldToScreenPoint(box.Position-half)
+		local top = camera:WorldToScreenPoint(center + half)
+		local bottom = camera:WorldToScreenPoint(center - half)
 		local y,h = eggFrame.AbsolutePosition.Y,eggFrame.AbsoluteSize.Y
 		oddsLabel.Position = UDim2.fromScale(.5,math.clamp((top.Y-y)/h-.035,.025,.34))
 		sizeLabel.Position = UDim2.fromScale(.5,math.clamp((bottom.Y-y)/h+.035,.66,1))
 	end)
 	ShowStep(AnimalsConfig.SCALE_ROLL_MIN)
 	task.wait(HuntConfig.CLIMB_START_DELAY)
-	local climbed = HuntState.Is("Playing") and Climb(egg, landing.Ground, result.Roll)
-	if not (climbed and Wobble(egg, landing.Ground, landing.Facing)) then
+	local climbed = HuntState.Is("Playing") and Climb(egg, landing.Ground, result.Roll, framed)
+	if not (climbed and HuntEggHatch.Wobble(egg, landing.Ground, landing.Facing, framed)) then
 		HideLabels()
 		return nil
 	end
 	HideLabels()
-	local hatched = { Center = EggCenter(egg), Size = EggSize(egg) }
-	Burst(egg)
+	local hatched = { Center = framed.Center, Size = EggSize(egg) }
+	HuntEggHatch.Burst(egg, framed)
 	return hatched
 end
 

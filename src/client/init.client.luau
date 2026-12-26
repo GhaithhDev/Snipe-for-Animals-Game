@@ -1,5 +1,8 @@
 require(script.Data.WaitForDataController)
 
+-- Progress for the loading screen (src/first).
+local BootReport = require(script.Preload.BootReport)
+
 local Controllers = {}
 
 local inittedControllers = 0
@@ -24,13 +27,14 @@ for _, controller in controllersToInit do
 	end
 end
 
--- Init all Controllers - synchronous (no task.spawn) so every controller is
+-- Init all Controllers - in order (no task.spawn) so every controller is
 -- registered in `Controllers` before the Start loop below runs. A module that
 -- doesn't return a table is skipped rather than returned on: aborting here used
 -- to take every remaining Init *and* the whole Start loop with it (same as
 -- init.server.luau).
 for _, controller in controllersToInit do
 	if not controller:IsA("ModuleScript") then continue end
+	BootReport.Breathe()
 
 	local returnval = require(controller)
 	if typeof(returnval) ~= "table" then continue end
@@ -53,6 +57,7 @@ for _, controller in controllersToInit do
 	end
 
 	inittedControllers += 1
+	BootReport.Initted(inittedControllers, allControllers)
 	print("Init'd controller: "..controller.Name)
 	print(tostring(inittedControllers) .. " / "..tostring(allControllers).." Controllers Init'd")
 
@@ -72,6 +77,11 @@ for _, controller in Controllers do
 	end
 end
 
+-- Settled = its Start returned or errored. The loading screen waits for all of
+-- them, with a timeout of its own for a Start that never returns.
+local settledControllers = 0
+BootReport.Settled(settledControllers, allStartableControllers)
+
 for controllerName , controller in Controllers do
 	if controller["Start"] and typeof(controller["Start"]) == "function" then
 		task.spawn(function()
@@ -80,6 +90,8 @@ for controllerName , controller in Controllers do
 				startedControllers += 1
 				print(tostring(startedControllers) .. " / "..tostring(allStartableControllers).." Controllers Started")
 			end)
+			settledControllers += 1
+			BootReport.Settled(settledControllers, allStartableControllers)
 			if not success then
 
 				if game:GetService("RunService"):IsStudio() then

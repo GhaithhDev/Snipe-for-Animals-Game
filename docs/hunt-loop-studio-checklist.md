@@ -30,6 +30,7 @@ place must be **saved** for any of it to stick.
 | `VFX.BulletTrail` | Throw Food's `FoodTrail`, recoloured warm and shortened. |
 | `VFX.AnimalHit` | Throw Food's `AxeHit`, sparks tinted per hit. |
 | `VFX.MuzzleFlash` | Cut down from `AxeHit`: a small warm flash and a few sparks. |
+| `VFX.EggPulse` | Ring, stars and glints that burst round the egg at each new size tier, tinted to the tier. |
 | `BillBoards.RangeIncreaseGui` | Renamed from `SpeedIncreaseGui` (label `RangeIncreaseAmount`). |
 
 ## UI (`StarterGui`)

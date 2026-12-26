@@ -19,6 +19,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
+local IntroGate = require(script.Parent.IntroGate)
 local RewardClaimedOverlay = require(script.Parent.RewardClaimedOverlay)
 local UIRef = require(script.Parent.UIRef)
 
@@ -244,7 +245,7 @@ local function autoOpenIfReady(popupController)
 	if not DailyRewardsConfig.AutoOpenOnJoin or not popupController then
 		return
 	end
-	task.delay(DailyRewardsConfig.AutoOpenDelaySeconds, function()
+	local function openInTurn()
 		-- Read, don't wait: a 10s WaitForChild here made "still replicating" look
 		-- identical to "tutorial not finished", so a slow join silently lost the
 		-- auto-open. If the value genuinely isn't here yet, neither is the status
@@ -275,6 +276,11 @@ local function autoOpenIfReady(popupController)
 			return
 		end
 		popupController.Open(frame)
+	end
+	-- The delay counts from when the player can see the game, not from when the
+	-- controllers started behind the loading screen.
+	IntroGate.WhenFinished(function()
+		task.delay(DailyRewardsConfig.AutoOpenDelaySeconds, openInTurn)
 	end)
 end
 

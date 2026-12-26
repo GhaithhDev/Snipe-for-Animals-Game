@@ -24,6 +24,7 @@ local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 local RewardClaimedOverlay = require(script.Parent.RewardClaimedOverlay)
 local UIRef = require(script.Parent.UIRef)
 local NoticeCount = require(script.Parent.NoticeCount)
+local IntroGate = require(script.Parent.IntroGate)
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 local ZoneController = require(script.Parent.Parent.Zones.ZoneController)
 
@@ -238,6 +239,9 @@ end
 -- Same gates as the daily rewards auto-open: never during the tutorial, and
 -- never over another open panel. Also only in the Bases area.
 local function tryAutoOpen()
+	if not IntroGate.IsSettled() then
+		return
+	end
 	if not autoOpenPending or not popupController or popupController.IsBlocked() then
 		return
 	end

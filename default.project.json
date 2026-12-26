@@ -3,6 +3,16 @@
   "tree": {
     "$className": "DataModel",
 
+    "ReplicatedFirst": {
+      "$ignoreUnknownInstances": true,
+      "Intro": {
+        "$path": "src/first",
+        "IntroConfig": {
+          "$path": "src/shared/Configs/IntroConfig.luau"
+        }
+      }
+    },
+
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared",

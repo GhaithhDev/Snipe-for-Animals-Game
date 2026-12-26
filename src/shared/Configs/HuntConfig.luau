@@ -592,9 +592,11 @@ HuntConfig.POOF_SOUND = "Pop_Up_Sound"
 -- The egg (Shared.Assets.Eggs.<animal> Egg) pops out of the poof: it starts
 -- EGG_START_SIZE studs long, springs EGG_POP_HEIGHT up and lands EGG_POP_TIME
 -- later (squash EGG_LAND_SQUASH, a dust puff at EGG_LAND_DUST of the full
--- burst, EGG_LAND_SOUND). The camera eases in to frame it from the side the
--- shot came from: EGG_CAMERA_DISTANCE times its size away, EGG_CAMERA_HEIGHT
--- of that up, over EGG_CAMERA_TIME.
+-- burst, EGG_LAND_SOUND). From the hit until the egg lands, the camera frames
+-- the spot from the side the shot came from: EGG_CAMERA_DISTANCE times the
+-- animal's size away, EGG_CAMERA_HEIGHT of that up, easing in over
+-- EGG_CAMERA_TIME seconds. The climb then moves in to EGG_FRAMING, over the
+-- same time.
 HuntConfig.EGG_START_SIZE = 3
 HuntConfig.EGG_POP_HEIGHT = 5
 HuntConfig.EGG_POP_TIME = 0.45
@@ -604,6 +606,36 @@ HuntConfig.EGG_LAND_SOUND = "WoodUILand"
 HuntConfig.EGG_CAMERA_DISTANCE = 2.6
 HuntConfig.EGG_CAMERA_HEIGHT = 0.3
 HuntConfig.EGG_CAMERA_TIME = 0.5
+
+-- The close-up that holds the egg through the climb and the hatch
+-- (HuntCamera.FillFrame). It follows the size the egg settles at, so it doesn't
+-- cancel out each growth pop.
+HuntConfig.EGG_FRAMING = {
+	-- How much of the screen's height the egg fills at its starting size (0-1).
+	Height = 0.42,
+	-- Added to Height as the egg grows (0-1), nearing the full amount for an
+	-- egg many times its starting size, so a big egg also looks bigger.
+	Growth = 0.08,
+	-- The most of the screen's width the egg may fill (0-1). Wide eggs and
+	-- portrait phones are framed by this instead of Height.
+	Width = 0.82,
+	-- The camera settles at least about this many times the egg's half depth
+	-- away (a little less while it lags or pushes in), so parts reaching toward
+	-- it (Kraken Egg's tentacles) don't loom into the lens.
+	Clearance = 2,
+	-- Studs the camera stands above the egg's middle per stud it stands back.
+	Slope = 0.18,
+	-- How fast the camera catches up with a growing egg, per second (higher is
+	-- snappier).
+	FollowRate = 9,
+	-- The egg may look at most this many times its framed size while the camera
+	-- catches up.
+	MaxLag = 1.15,
+}
+
+-- How the fallen animal and the landed egg wobble back into shape after their
+-- squash: SQUASH_SPRING wobbles a second, dying away at SQUASH_DAMPING per
+-- second (higher settles sooner).
 HuntConfig.SQUASH_SPRING = 2.5
 HuntConfig.SQUASH_DAMPING = 6
 
@@ -613,15 +645,19 @@ HuntConfig.SQUASH_DAMPING = 6
 -- for each whole step. A step takes CLIMB_STEP_TIME, shortened so the whole
 -- climb fits in CLIMB_MAX_TIME. Every step pops the egg (EGG_STEP_POP of its
 -- size) and the labels, and ticks CLIMB_SOUND higher (CLIMB_PITCH across the
--- climb); a new tier plays TIER_SOUND with sparks. The egg is
+-- climb); a new tier plays TIER_SOUND with sparks, and the first step and every
+-- new tier burst Shared.Assets.VFX.<EGG_PULSE_VFX> round the egg in the tier's
+-- colour (an egg EGG_PULSE_SIZE studs tall = 1x). The egg is
 -- EGG_START_SIZE * roll ^ EGG_GROW_EXPONENT studs long at each roll, capped at
 -- EGG_MAX_SIZE.
 HuntConfig.CLIMB_STEP_TIME = 0.35
 HuntConfig.CLIMB_MAX_TIME = 4
 HuntConfig.CLIMB_START_DELAY = 0.3
-HuntConfig.EGG_STEP_POP = 1.12
+HuntConfig.EGG_STEP_POP = 1.15
 HuntConfig.EGG_GROW_EXPONENT = 0.5
 HuntConfig.EGG_MAX_SIZE = 14
+HuntConfig.EGG_PULSE_VFX = "EggPulse"
+HuntConfig.EGG_PULSE_SIZE = 5
 HuntConfig.CLIMB_SOUND = "Count"
 HuntConfig.CLIMB_PITCH = NumberRange.new(0.9, 1.6)
 HuntConfig.TIER_SOUND = "Sparkle"
@@ -632,14 +668,24 @@ HuntConfig.LABEL_POP_TIME = 0.25
 HuntConfig.EGG_ODDS_TEXT = "[1 in {odds}]"
 
 -- The hatch: the egg wobbles harder and harder for HATCH_WOBBLE_TIME (up to
--- HATCH_WOBBLE_ANGLE degrees, HATCH_WOBBLE_SPEED swings a second, HATCH_SOUND
--- ticking), then bursts in a quick white flash (a FlashScreen mode, HATCH_FLASH,
--- short enough not to hide the reveal's pull-out) with
--- Shared.Assets.VFX.<HATCH_VFX>, HATCH_BURST_SOUND, a shake and a vibration,
--- and the animal is standing where it was.
-HuntConfig.HATCH_WOBBLE_TIME = 0.9
+-- HATCH_WOBBLE_ANGLE degrees, speeding up from HATCH_WOBBLE_START of its speed to
+-- HATCH_WOBBLE_SPEED swings a second, HATCH_SOUND ticking), then bursts in a
+-- quick white flash (a FlashScreen mode, HATCH_FLASH, short enough not to hide
+-- the reveal's pull-out) with Shared.Assets.VFX.<HATCH_VFX>, HATCH_BURST_SOUND,
+-- a shake and a vibration, and the animal is standing where it was.
+HuntConfig.HATCH_WOBBLE_TIME = 1.28
 HuntConfig.HATCH_WOBBLE_ANGLE = 18
-HuntConfig.HATCH_WOBBLE_SPEED = 7
+HuntConfig.HATCH_WOBBLE_SPEED = 5
+HuntConfig.HATCH_WOBBLE_START = 0.5
+-- Degrees the egg has turned about its upright axis by the end of the wobble.
+HuntConfig.HATCH_TURN = 32
+-- How much closer the camera has pushed in by the end of the wobble, as a
+-- fraction of its distance.
+HuntConfig.HATCH_PUSH_IN = 0.06
+-- The colour the egg heats up to over the wobble, and how solid that colour is
+-- by the end (0 invisible, 1 solid).
+HuntConfig.HATCH_CHARGE_COLOR = Color3.fromRGB(255, 92, 45)
+HuntConfig.HATCH_CHARGE_FILL = 0.48
 HuntConfig.HATCH_SOUND = "UI_Tick"
 -- HATCH_SOUND's pitch, rising from Min to Max as the wobble builds.
 HuntConfig.HATCH_PITCH = NumberRange.new(1, 1.5)

@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snipe for Animals Setup Guide</title>
+<style>
+  @page { size: A4; margin: 13mm 14mm 14mm 14mm; }
+  :root {
+    --ink: #1b2228;
+    --muted: #59646d;
+    --line: #dce3e8;
+    --soft: #f4f7f9;
+    --accent: #1f6f9c;
+    --accent-dark: #164e6e;
+    --accent-soft: #e4f0f7;
+    --food: #f2b632;
+    --food-soft: #fff6df;
+    --warn: #b3261e;
+    --warn-soft: #fdecea;
+    --code: #8a3b12;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    margin: 0 auto; max-width: 820px; padding: 0 16px;
+    background: #ffffff; color: var(--ink);
+    font: 9.8pt/1.45 "Segoe UI", -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  }
+  h1, h2, h3 { line-height: 1.2; color: var(--accent-dark); }
+  h2 {
+    font-size: 17pt; margin: 0 0 4pt; padding-top: 2pt;
+    break-before: page; page-break-before: always;
+  }
+  h2 .n {
+    display: inline-block; min-width: 26pt; margin-right: 6pt;
+    color: #fff; background: var(--accent); border-radius: 5pt;
+    text-align: center; font-size: 13pt; padding: 1pt 5pt; vertical-align: 2pt;
+  }
+  .lede { color: var(--muted); margin: 0 0 12pt; font-size: 10.5pt; }
+  h3 { font-size: 11.5pt; margin: 11pt 0 4pt; break-after: avoid; }
+  p { margin: 0 0 7pt; }
+  ol, ul { margin: 0 0 9pt; padding-left: 18pt; }
+  li { margin-bottom: 3pt; }
+  b { color: #111; }
+  code {
+    font-family: "Cascadia Code", Consolas, "Courier New", monospace; font-size: 8.9pt;
+    background: var(--soft); border: 1px solid var(--line); border-radius: 3px;
+    padding: 0 3px; color: var(--code); overflow-wrap: anywhere;
+  }
+  pre {
+    font-family: "Cascadia Code", Consolas, "Courier New", monospace; font-size: 8.5pt; line-height: 1.45;
+    background: #f6f9fb; border: 1px solid var(--line); border-left: 3px solid var(--accent);
+    border-radius: 4px; padding: 7pt 10pt; margin: 6pt 0 10pt;
+    white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid;
+  }
+  pre code { background: none; border: 0; padding: 0; color: #24303a; }
+  .path {
+    break-after: avoid; page-break-after: avoid;
+    display: block; font-family: Consolas, monospace; font-size: 8.9pt;
+    background: var(--accent-soft); color: var(--accent-dark);
+    border-radius: 4px; padding: 4pt 8pt; margin: 4pt 0 8pt;
+  }
+  .path::before { content: "Explorer ▸ "; font-weight: 700; font-family: "Segoe UI", sans-serif; }
+  table { width: 100%; border-collapse: collapse; margin: 5pt 0 9pt; font-size: 8.6pt; break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 3pt 6pt; text-align: left; vertical-align: top; }
+  th { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
+  tbody tr:nth-child(even) td { background: #f9fbfc; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .note, .warn, .tip {
+    border-radius: 5px; padding: 7pt 10pt; margin: 8pt 0 10pt; font-size: 9.4pt; break-inside: avoid;
+  }
+  .note { background: var(--food-soft); border: 1px solid #efd58f; }
+  .warn { background: var(--warn-soft); border: 1px solid #f1b3ad; }
+  .tip  { background: var(--accent-soft); border: 1px solid #b5d3e6; }
+  .note b:first-child, .warn b:first-child, .tip b:first-child { margin-right: 3pt; }
+  .warn b:first-child { color: var(--warn); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12pt; }
+  .two > * { min-width: 0; }
+  .tag {
+    display: inline-block; font-size: 7.5pt; font-weight: 700; letter-spacing: .4px;
+    text-transform: uppercase; border-radius: 8pt; padding: 0 6pt; vertical-align: 1pt; margin-left: 4pt;
+  }
+  .t-studio { background: #e3eefc; color: #1d4f91; }
+  .t-web { background: #efe6fb; color: #5b2d91; }
+  .t-script { background: #fde8dc; color: #8a3b12; }
+
+  /* cover */
+  .cover { min-height: 255mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .kicker {
+    font-size: 9.5pt; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: var(--accent);
+  }
+  .cover h1 { font-size: 34pt; margin: 8pt 0 6pt; color: var(--ink); max-width: 470pt; }
+  .cover .sub { font-size: 13pt; color: var(--muted); max-width: 440pt; margin-bottom: 26pt; }
+  .loop { display: flex; flex-wrap: wrap; gap: 6pt; align-items: center; margin-bottom: 26pt; }
+  .loop span {
+    background: var(--soft); border: 1px solid var(--line); border-radius: 14pt;
+    padding: 3pt 10pt; font-size: 9.5pt; font-weight: 600;
+  }
+  .loop span.hi { background: var(--food-soft); border-color: #efd58f; }
+  .loop i { color: var(--muted); font-style: normal; }
+  .cover .legend { font-size: 9.4pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10pt; max-width: 470pt; }
+
+  /* toc */
+  .toc { list-style: none; padding: 0; margin: 8pt 0 0; }
+  .toc li { display: flex; gap: 10pt; padding: 5pt 0; border-bottom: 1px dashed var(--line); margin: 0; }
+  .toc .n { width: 20pt; font-weight: 700; color: var(--accent); flex: none; }
+  .toc .d { color: var(--muted); font-size: 9pt; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding-left: 20pt; position: relative; margin-bottom: 6pt; }
+  .checklist li::before {
+    content: ""; position: absolute; left: 0; top: 2pt; width: 10pt; height: 10pt;
+    border: 1.5px solid var(--accent); border-radius: 2px;
+  }
+  @media screen {
+    body { padding-top: 24px; padding-bottom: 48px; }
+    h2 { margin-top: 44px; padding-top: 18px; border-top: 3px solid var(--accent-soft); }
+    .cover { min-height: auto; padding: 40px 0; }
+  }
+  @media (max-width: 640px) {
+    .two { grid-template-columns: 1fr; }
+    table { display: block; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= COVER ================= -->
+<section class="cover">
+  <div class="kicker">Template setup guide</div>
+  <h1>Snipe for Animals</h1>
+  <div class="sub">Everything you need to make this template your own game: publishing it under your group, taking over the animations and Robux products, and tuning or extending the game from its config scripts.</div>
+
+  <div class="loop">
+    <span>Shoot the training dummy</span><i>→</i>
+    <span>Gain Range</span><i>→</i>
+    <span class="hi">Snipe a wild animal</span><i>→</i>
+    <span>The gun's dice roll your luck</span><i>→</i>
+    <span>Its egg grows and hatches</span><i>→</i>
+    <span>Place it in your pen</span><i>→</i>
+    <span>Animals earn Cash</span><i>→</i>
+    <span>Better guns &amp; upgrades</span>
+  </div>
+
+  <div class="legend">
+    You don't need to know how to code. Each step says where to click in Studio's Explorer and what to change.
+    Steps are tagged <span class="tag t-studio">Studio</span> for work done in Studio's windows,
+    <span class="tag t-web">Website</span> for work on the Roblox Creator Dashboard, and
+    <span class="tag t-script">Script</span> for changing a value inside a config script.
+  </div>
+</section>
+
+<section>
+  <h3 style="font-size:14pt;margin-top:0">Contents</h3>
+  <ul class="toc">
+    <li><span class="n">1</span><span><b>First launch</b> <span class="d">: open the place, save it under your group, turn on API services, name your save data</span></span></li>
+    <li><span class="n">2</span><span><b>How the game is organised</b> <span class="d">: the loop, the twelve areas down the valley, and where everything lives</span></span></li>
+    <li><span class="n">3</span><span><b>Re-upload the animations</b> <span class="d">: required, or the animals and the gun poses won't animate</span></span></li>
+    <li><span class="n">4</span><span><b>Your group</b> <span class="d">: the join-the-group Range reward</span></span></li>
+    <li><span class="n">5</span><span><b>Monetization</b> <span class="d">: replace every Robux product ID with your own</span></span></li>
+    <li><span class="n">6</span><span><b>Admin access &amp; the Admin Panel</b> <span class="d">: whitelist yourself; what every command does</span></span></li>
+    <li><span class="n">7</span><span><b>The hunt</b> <span class="d">: Range → distance, area edges, wild animals, the Eternal, sizes and mutations</span></span></li>
+    <li><span class="n">8</span><span><b>Guns &amp; luck dice</b> <span class="d">: the fifteen guns and what their dice do</span></span></li>
+    <li><span class="n">9</span><span><b>Range, training &amp; rebirths</b> <span class="d">: the dummy, multipliers, trails and auras</span></span></li>
+    <li><span class="n">10</span><span><b>Animals &amp; the economy</b> <span class="d">: income, base upgrades, selling, fusing, riding</span></span></li>
+    <li><span class="n">11</span><span><b>Rewards &amp; events</b> <span class="d">: daily, playtime, free-gift and leave rewards; UFO and Golden Hour</span></span></li>
+    <li><span class="n">12</span><span><b>Adding new content</b> <span class="d">: a new animal, gun, trail, aura or area</span></span></li>
+    <li><span class="n">13</span><span><b>Tutorial, leaderboard &amp; analytics</b></span></li>
+    <li><span class="n">14</span><span><b>Pre-launch checklist</b></span></li>
+    <li><span class="n">A</span><span><b>Appendix: editing with Rojo</b> <span class="d">: optional, for people who use VS Code</span></span></li>
+  </ul>
+
+  <div class="tip"><b>How to read a path.</b> A path like <code>ReplicatedStorage ▸ Shared ▸ Configs ▸ MonetizationConfig</code> means: in the Explorer, expand <b>ReplicatedStorage</b>, then <b>Shared</b>, then <b>Configs</b>, and double-click <b>MonetizationConfig</b> to open it in the script editor. Change only the values (numbers and text in quotes), keep the names on the left of each <code>=</code> as they are, and press <b>Ctrl+S</b> when you're done. Later chapters shorten <code>ReplicatedStorage ▸ Shared ▸ Configs</code> to <code>Configs</code>, and <code>ReplicatedStorage ▸ Shared ▸ Assets</code> to <code>Assets</code>.</div>
+
+  <div class="note"><b>Output window.</b> Keep the <b>Output</b> window open while you work. The game checks parts of its own setup when it starts: it warns about a product ID still set to <code>0</code>, and about a missing or misplaced area-end marker, and stops with a red error if the guns or area Range values are out of order. After each change, press <b>Play</b> and look for new warnings or errors.</div>
+</section>
+
+<!-- ================= 1 ================= -->
+<section>
+  <h2><span class="n">1</span>First launch</h2>
+  <p class="lede">Get your own copy of the place running with saving, leaderboards and the admin tools working.</p>
+
+  <h3>1.1 Open and save under your group <span class="tag t-studio">Studio</span></h3>
+  <ol>
+    <li>Double-click the provided place file. It opens in Roblox Studio already built, with nothing else to install.</li>
+    <li><b>File ▸ Save to Roblox As…</b> and set the creator to <b>your group</b>, not your personal account. Your Robux products, animations and group reward all need to belong to the same owner as the game (chapters 3–5).</li>
+    <li>Name it and click <b>Save</b>. You now have your own independent copy.</li>
+  </ol>
+
+  <h3>1.2 Turn on API services <span class="tag t-studio">Studio</span></h3>
+  <p>In <b>Game Settings ▸ Security</b>, turn on <b>Enable Studio Access to API Services</b> and save. Player saving, the global leaderboard and the Admin Panel's cross-server commands use DataStores and MessagingService. With this off they fail in Studio, and the Output fills with <code>DataStoreService</code> errors. Published servers have access either way. The game makes no outside web requests, so leave <b>Allow HTTP Requests</b> off.</p>
+
+  <h3>1.3 Set the server size <span class="tag t-web">Website</span></h3>
+  <p>The map has <b>five bases</b>, one per player. Set your place's maximum players to <b>5</b>. In a bigger server, a sixth player would have no base to train in or place animals on.</p>
+
+  <h3>1.4 Name your save data <span class="tag t-script">Script</span></h3>
+  <p>Player data is stored with <b>ProfileStore</b>. Studio and live servers use separate stores, so your test sessions can never damage real players' saves. Both names are on one line near the top of <code>ServerScriptService ▸ Server ▸ Data</code>:</p>
+<pre><code>local Key = RunService:IsStudio() and "Studio_Store_45" or "Test_Store_3"</code></pre>
+  <table>
+    <thead><tr><th>Where you play</th><th>Store name</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td>Roblox Studio</td><td><code>Studio_Store_45</code></td><td>Change the number whenever you want to wipe your Studio progress and start fresh.</td></tr>
+      <tr><td>Published game</td><td><code>Test_Store_3</code></td><td>Rename it once, <b>before</b> launch, for example to <code>Release_Store_1</code>.</td></tr>
+    </tbody>
+  </table>
+  <div class="warn"><b>Never rename the live store after launch.</b> Every real player's progress would reset to zero at once.</div>
+  <p>New players start with the values in <code>Server ▸ Data ▸ Template</code>: 0 Cash, 0 Range (which already reaches the first animals), training dummy level 1, base level 1, the free <b>Firefly</b> gun and no rebirths.</p>
+
+  <h3>1.5 Test it</h3>
+  <p>Press <b>Play</b>. A new profile starts the tutorial straight away: shoot an animal, place it in your pen, train on the dummy. If that works and the Output has no red errors, you're ready for the next chapters.</p>
+  <div class="tip"><b>Skipping the loading screen.</b> While you test, set <code>SHOW_IN_STUDIO = false</code> in <code>Configs ▸ IntroConfig</code>. Live servers always show it. The same script also has a copy in <code>ReplicatedFirst ▸ Intro</code>, and that copy is the one the loading screen reads, so change it there too.</div>
+</section>
+
+<!-- ================= 2 ================= -->
+<section>
+  <h2><span class="n">2</span>How the game is organised</h2>
+  <p class="lede">A short tour, so the rest of the guide makes sense.</p>
+
+  <h3>2.1 The loop</h3>
+  <ol>
+    <li><b>Hunt.</b> Stepping onto the glowing <b>shooting line</b> puts the player into aim: a scope view gliding down one long valley, with wild animals crossing it from side to side. <b>Range</b> decides how far down they can shoot; a wall marks the limit.</li>
+    <li><b>Luck rolls.</b> On a shot, the gun rolls its <b>luck dice</b> while the camera chases the bullet. The dice multiplied together are the shot's luck.</li>
+    <li><b>The egg.</b> The animal drops an egg, which grows step by step to the size that was rolled and then hatches. Luck makes bigger sizes and <b>Gold, Diamond and Rainbow</b> mutations more likely.</li>
+    <li><b>Place it.</b> The player is sent home holding the animal. In the pen it earns <b>Cash</b> every second; bigger and mutated ones earn more.</li>
+    <li><b>Train.</b> Each base has a <b>training dummy</b>. Standing in its ring shoots it automatically and earns <b>Range</b> every second. A tap-to-boost <b>×2</b> button pops up meanwhile, and there's a Flappy Bird minigame to play.</li>
+    <li><b>Spend Cash</b> on better guns (more luck), dummy upgrades (more Range per second), base upgrades (more pen slots), trails and auras (Range multipliers). <b>Rebirth</b> resets Range for a permanent multiplier.</li>
+  </ol>
+  <p>The server decides everything a shot wins: whether it was in reach, the dice, the size and the mutation. The client only plays it out.</p>
+
+  <h3>2.2 The twelve areas</h3>
+  <p>The areas sit end to end along one straight line running out from the shooting line. Each is 192 studs long.</p>
+  <table>
+    <thead><tr><th class="num">#</th><th>Area key</th><th class="num">Starts at</th><th class="num">Ends at</th><th class="num">Range to reach</th><th>Rarest animal</th><th>Its rarity</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>GreenFields</td><td class="num">0</td><td class="num">192</td><td class="num">0</td><td>Wolf</td><td>Rare</td></tr>
+      <tr><td class="num">2</td><td>WetLands</td><td class="num">192</td><td class="num">384</td><td class="num">50</td><td>Frog</td><td>Legendary</td></tr>
+      <tr><td class="num">3</td><td>SandLands</td><td class="num">384</td><td class="num">576</td><td class="num">250</td><td>Scorpion</td><td>Cosmic</td></tr>
+      <tr><td class="num">4</td><td>WildWoods</td><td class="num">576</td><td class="num">768</td><td class="num">1,200</td><td>Tiger</td><td>Secret</td></tr>
+      <tr><td class="num">5</td><td>FrozenLands</td><td class="num">768</td><td class="num">960</td><td class="num">5K</td><td>Yeti</td><td>Secret</td></tr>
+      <tr><td class="num">6</td><td>LavaLands</td><td class="num">960</td><td class="num">1,152</td><td class="num">20K</td><td>Lava Turtle</td><td>Secret</td></tr>
+      <tr><td class="num">7</td><td>OceanDepths</td><td class="num">1,152</td><td class="num">1,344</td><td class="num">75K</td><td>Kraken</td><td>Eternal</td></tr>
+      <tr><td class="num">8</td><td>AncientLands</td><td class="num">1,344</td><td class="num">1,536</td><td class="num">250K</td><td>T-Rex</td><td>Eternal</td></tr>
+      <tr><td class="num">9</td><td>CosmicLands</td><td class="num">1,536</td><td class="num">1,728</td><td class="num">1M</td><td>Saturn Turtle</td><td>Eternal</td></tr>
+      <tr><td class="num">10</td><td>CherryBlossom</td><td class="num">1,728</td><td class="num">1,920</td><td class="num">4M</td><td>Sakura Kitsune</td><td>Eternal</td></tr>
+      <tr><td class="num">11</td><td>Enchanted Mushroom Forest</td><td class="num">1,920</td><td class="num">2,112</td><td class="num">15M</td><td>Mushroom Golem</td><td>Eternal</td></tr>
+      <tr><td class="num">12</td><td>Stormpeak Highlands</td><td class="num">2,112</td><td class="num">2,304</td><td class="num">50M</td><td>Storm Griffin</td><td>Eternal</td></tr>
+    </tbody>
+  </table>
+  <p>Distances are in studs from where Green Fields begins. The <b>area key</b> is the exact spelling every config and world folder uses, capitals and spaces included.</p>
+
+  <h3>2.3 Where things live</h3>
+  <table>
+    <thead><tr><th style="width:36%">Explorer location</th><th>What's in it</th></tr></thead>
+    <tbody>
+      <tr><td><code>ReplicatedStorage ▸ Shared ▸ Configs</code></td><td>All the settings. Nearly every chapter of this guide edits a script in here.</td></tr>
+      <tr><td><code>ReplicatedStorage ▸ Shared ▸ Assets</code></td><td>Models and templates the game clones: <code>Animals</code>, <code>Eggs</code>, <code>MutationModels</code> (the Gold, Diamond and Rainbow versions of both), <code>Guns</code>, <code>Hunt</code> (the bullet and the Max Range wall), <code>Trails</code>, <code>Auras</code>, <code>Gradients</code> (rarity colours), <code>BillBoards</code>, <code>BaseModels</code> (training dummies and upgrade signs), <code>VFX</code>, <code>AnimationsToReupload</code>.</td></tr>
+      <tr><td><code>Workspace ▸ Map</code></td><td>The world: the <code>Hub</code> and the twelve <code>Areas</code>. Each area's <code>AnimalEntrances</code> holds the gates its animals cross between.</td></tr>
+      <tr><td><code>Workspace ▸ Functional</code></td><td>Marker parts the scripts read: <code>ShootingLine</code> (its front face points down the valley), <code>AreaEndAt</code> and <code>AreaFloors</code> (one part per area), <code>PlotSpawnLocations</code>, <code>BaseItemsSpawnCFrames</code>, <code>OpenFrames</code> (stand in one to open that shop), <code>SellPets</code>, <code>LeaderBoards</code>, <code>EventAreas</code>, <code>CountdownPart</code> (the Eternal timer), <code>Spawns</code>.</td></tr>
+      <tr><td><code>ServerStorage ▸ ServerAssets ▸ Plots</code></td><td>The 15 base models <code>PlotLevel1</code> – <code>PlotLevel15</code>, one per base level.</td></tr>
+      <tr><td><code>StarterGui</code></td><td>The UI: <code>HUD</code>, <code>Main</code> (the pop-up frames), <code>HuntGui</code>, <code>HuntScope</code>, <code>WeaponReveal</code>, <code>Tutorial</code>, <code>BackpackGui</code> and others. The loading screen is <code>ReplicatedFirst ▸ IntroScreen</code>. Restyle freely, but keep the names of frames and buttons, because the scripts find them by name.</td></tr>
+      <tr><td><code>SoundService ▸ SFX</code></td><td>All sound effects, looked up by name.</td></tr>
+      <tr><td><code>ServerScriptService ▸ Server</code> / <code>StarterPlayerScripts ▸ Client</code></td><td>The game code. You only need to open it for the store name (1.4) and the starting values in <code>Data ▸ Template</code>.</td></tr>
+    </tbody>
+  </table>
+  <div class="note"><b>Streaming is on.</b> <code>Workspace.StreamingEnabled</code> is true and the scripts are written for it. Leave it on.</div>
+</section>
+
+<!-- ================= 3 ================= -->
+<section>
+  <h2><span class="n">3</span>Re-upload the animations</h2>
+  <p class="lede"><b>Required.</b> Roblox only lets a game play animations owned by the game's owner (or by Roblox). The IDs in the template belong to the original author, so in your copy the animals will slide without walking and the guns won't be held properly until you publish the animations yourself.</p>
+
+  <h3>3.1 What you need to publish</h3>
+  <p>The source of every animation is in the place, as a <code>KeyframeSequence</code> with the same name as its line in <code>AnimationsConfig</code>:</p>
+  <div class="path">ReplicatedStorage ▸ Shared ▸ Assets ▸ AnimationsToReupload</div>
+  <table>
+    <thead><tr><th>Animation</th><th class="num">Lines</th><th class="num">Uploads</th><th>Folder</th></tr></thead>
+    <tbody>
+      <tr><td>Animal walks, <code>&lt;Name&gt;Walk</code> (e.g. <code>WolfWalk</code>)</td><td class="num">72</td><td class="num">63</td><td><code>Animations</code> and <code>Filled</code></td></tr>
+      <tr><td>Gun poses: <code>PistolHold</code>, <code>PistolShoot</code>, <code>RifleHold</code>, <code>RifleShoot</code>, <code>ShotgunHold</code>, <code>ShotgunShoot</code>, <code>MiniGunHold</code>, <code>MiniGunShoot</code></td><td class="num">8</td><td class="num">8</td><td><code>Others</code></td></tr>
+      <tr><td><code>RiderSitR15</code>, the pose while riding an animal</td><td class="num">1</td><td class="num">1</td><td><code>Others</code></td></tr>
+      <tr><td><b>Total</b></td><td class="num"><b>81</b></td><td class="num"><b>72</b></td><td></td></tr>
+    </tbody>
+  </table>
+  <p><code>RiderSitR6</code> is Roblox's own animation. It works in every game and needs no upload.</p>
+
+  <h3>3.2 Animals that share a walk</h3>
+  <p>These use the same animation, so upload the first one and paste its ID into every line of the row:</p>
+  <table>
+    <thead><tr><th>Upload once</th><th>Paste the same ID into</th></tr></thead>
+    <tbody>
+      <tr><td><code>TigerWalk</code></td><td><code>Frozen TigerWalk</code>, <code>Lava TigerWalk</code></td></tr>
+      <tr><td><code>ScorpionWalk</code></td><td><code>Frozen ScorpionWalk</code>, <code>Lava ScorpionWalk</code></td></tr>
+      <tr><td><code>TurtleWalk</code></td><td><code>Lava TurtleWalk</code></td></tr>
+      <tr><td><code>FrogWalk</code></td><td><code>Lava FrogWalk</code></td></tr>
+      <tr><td><code>SpiderWalk</code></td><td><code>Lava SpiderWalk</code></td></tr>
+      <tr><td><code>MammothWalk</code></td><td><code>Lava MammothWalk</code></td></tr>
+      <tr><td><code>YetiWalk</code></td><td><code>Big FootWalk</code></td></tr>
+    </tbody>
+  </table>
+  <div class="note"><b>Clips you can skip.</b> The folder also holds clips this game doesn't play, kept from the template it was built from: everything ending in <code>Sleep</code>, <code>Wakeup</code> or <code>Run</code>, plus <code>Udin Din Din Dun EggWalk</code>, <code>ChickenWalk (old version)</code>, <code>Carry</code> and <code>BatSwing</code>. <code>Meteor AxolotlWalk</code> is in there twice; the two are identical, so upload either.</div>
+
+  <h3>3.3 Publish each one <span class="tag t-studio">Studio</span></h3>
+  <ol>
+    <li>In the Explorer, right-click a KeyframeSequence (e.g. <code>ChickenWalk</code>) and choose <b>Save to Roblox…</b>.</li>
+    <li>Set the creator to <b>your group</b> (the owner of the game), keep the name, and submit.</li>
+    <li>Copy the new asset ID it shows.</li>
+  </ol>
+
+  <h3>3.4 Paste the new IDs <span class="tag t-script">Script</span></h3>
+  <div class="path">ReplicatedStorage ▸ Shared ▸ Configs ▸ Animations ▸ AnimationsConfig</div>
+<pre><code>ChickenWalk = "rbxassetid://…",          -- ← replace the number
+["Pipi KiwiWalk"] = "rbxassetid://…",
+RifleHold = "rbxassetid://…",
+RifleShoot = "rbxassetid://…",
+RiderSitR15 = "rbxassetid://…",</code></pre>
+  <p>The name on the left of <code>=</code> matches the KeyframeSequence name, so it's a one-for-one swap. Keep the quotes and the <code>rbxassetid://</code> prefix.</p>
+  <div class="tip"><b>Work in this order.</b> Do the <code>Pistol</code> and <code>Rifle</code> poses first: they're on screen all the time, and the fifteen guns use only those two sets. Then do the animals of the early areas. <code>Shotgun</code> and <code>MiniGun</code> are ready for guns you add yourself (12.2).</div>
+
+  <h3>3.5 Check them</h3>
+  <p>Press <b>Play</b> with your group's copy open. The gun should be held up in both aim and training, kick on each shot, and the animals should walk rather than slide. Ride an animal to check the sitting pose. An animation the game isn't allowed to play shows up in the Output as a failed load with its ID.</p>
+  <div class="note"><b>Sounds.</b> Audio can be restricted to the uploader's games. If a sound in <code>SoundService ▸ SFX</code> is silent in your published game, upload your own under your group and paste its ID into that Sound's <code>SoundId</code>.</div>
+</section>
+
+<!-- ================= 4 ================= -->
+<section>
+  <h2><span class="n">4</span>Your group</h2>
+  <p class="lede">Players who join your group can claim a one-time Range bonus at the Group Reward chest.</p>
+  <div class="path">ReplicatedStorage ▸ Shared ▸ Configs ▸ GroupRewardsConfig</div>
+<pre><code>GroupRewardsConfig.GroupId = 423275116          -- your group's ID
+GroupRewardsConfig.RangeRewardAmount = 15000    -- Range granted once</code></pre>
+  <ol>
+    <li><span class="tag t-web">Website</span> Your group ID is the number in its web address: <code>roblox.com/communities/<b>423275116</b>/…</code>.</li>
+    <li><span class="tag t-script">Script</span> Replace <code>423275116</code> with it.</li>
+    <li><span class="tag t-script">Script</span> Check the amount. <b>15,000 Range is a big head start:</b> it takes a new player straight into Frozen Lands, the fifth area (table 2.2). Lower it if you want them to work through the early areas; 200, for example, reaches most of the way through Wet Lands.</li>
+  </ol>
+</section>
+
+<!-- ================= 5 ================= -->
+<section>
+  <h2><span class="n">5</span>Monetization</h2>
+  <p class="lede">The most important step before launch: make every Robux button sell a product you own.</p>
+
+  <div class="warn"><b>All IDs in the template belong to the original author's game.</b> If you publish without replacing them, purchases fail and the money can't come to you.</div>
+
+  <h3>5.1 Everything is a Developer Product</h3>
+  <p>This template sells <b>everything</b> as a <b>Developer Product</b>, including permanent unlocks such as 2× Money, the Range Pass tiers, trails and auras. The game records permanent purchases in the player's save, so to the player they work like passes. You never need to create a Game Pass.</p>
+
+  <h3>5.2 Replace the IDs <span class="tag t-web">Website</span> <span class="tag t-script">Script</span></h3>
+  <ol>
+    <li>On the <b>Creator Dashboard</b>, open your game ▸ <b>Monetization ▸ Developer Products</b>.</li>
+    <li>Create one product for each entry in the tables below, with any name, icon and price you like, then copy its <b>Product ID</b>.</li>
+    <li>Paste each ID over the matching number in the config. Keep every name exactly as it is.</li>
+  </ol>
+  <div class="path">ReplicatedStorage ▸ Shared ▸ Configs ▸ MonetizationConfig</div>
+  <div class="note"><b>Unnamed lists go by position.</b> <code>ServerBoost</code>, <code>RangeBoost</code>, <code>MoneyPack</code> and <code>RangePack</code> are plain lists. Replace the numbers in order, smallest first, and keep the same number of entries. A product set to <code>0</code> prints a "placeholder ProductId" warning at start-up, so setting them all to 0 first is a handy way to see what's left.</div>
+
+  <h3>5.3 Permanent unlocks: <code>GamePasses</code> section (16 products)</h3>
+  <table>
+    <thead><tr><th>Category</th><th>Entries</th><th>What the buyer gets</th></tr></thead>
+    <tbody>
+      <tr><td><code>RangePass</code></td><td><code>Tier2</code>, <code>Tier4</code>, <code>Tier8</code>, <code>Tier16</code></td><td>Permanent ×2 / ×4 / ×8 / ×16 training Range. Bought in order.</td></tr>
+      <tr><td><code>Boosts</code></td><td><code>Money2x</code>, <code>Range2x</code></td><td>Permanent 2× animal income; permanent 2× training Range.</td></tr>
+      <tr><td><code>Trails</code></td><td><code>Green Blue Purple Red Yellow</code></td><td>That trail, for Robux instead of Cash.</td></tr>
+      <tr><td><code>Auras</code></td><td><code>Purple Red Yellow Green Blue</code></td><td>That aura, for Robux instead of Cash.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>5.4 Repeatable purchases: <code>DevProducts</code> section (32 products)</h3>
+  <table>
+    <thead><tr><th>Entry</th><th>How many</th><th>What the buyer gets</th></tr></thead>
+    <tbody>
+      <tr><td><code>OfflineEarningsBoost</code></td><td>1</td><td>Claims the waiting offline earnings ×5.</td></tr>
+      <tr><td><code>ServerBoost</code></td><td>5 (2×, 4×, 6×, 8×, 10×)</td><td>A training Range multiplier for everyone in the server for 15 minutes. Each purchase restarts the 15 minutes.</td></tr>
+      <tr><td><code>RangeBoost</code></td><td>3 (10, 30, 60 min)</td><td>Personal ×2 training Range for that long.</td></tr>
+      <tr><td><code>MoneyPack</code></td><td>5 (smallest → largest)</td><td>Cash worth 5 / 10 / 25 / 50 / 100 minutes of the buyer's income, never less than a minimum (10.4).</td></tr>
+      <tr><td><code>RangePack</code></td><td>5 (smallest → largest)</td><td>Range worth 10 / 30 / 60 / 120 / 240 minutes of the buyer's training, never less than a minimum (10.4).</td></tr>
+      <tr><td><code>DailyDeal</code></td><td>1</td><td>The animal of the day: a different Cosmic-or-rarer animal each UTC day, one per player per day.</td></tr>
+      <tr><td><code>Gifts</code></td><td>12</td><td>The same <code>Money2x</code>, <code>Range2x</code>, five money packs and five Range packs, bought <b>for another player</b> in the server.</td></tr>
+    </tbody>
+  </table>
+  <p>That's <b>48</b> products in total. For the daily deal, use a general name and icon ("Daily Deal"), because the same product sells a different animal every day. Its rules are in <code>Configs ▸ OffersConfig</code>. In a live game, the Gift button hides for any gift ID left at <code>0</code>.</p>
+
+  <h3>5.5 Automatic "pain-point" offers</h3>
+  <p>When a purchase fails with "Not Enough Money", the game offers the Cash pack that would cover it. When a player clicks an animal past their reach, it offers the Range pack that would reach it. Offers start only once the tutorial is done and the player has won an animal in the area set in <code>MIN_AREA</code>.</p>
+  <div class="path">ReplicatedStorage ▸ Shared ▸ Configs ▸ PainPointOffersConfig</div>
+<pre><code>Cooldowns = { Cash = 2, Range = 60 }   -- seconds before the same offer can repeat
+GLOBAL_COOLDOWN = 2                    -- seconds between any two offers
+MIN_AREA = "WetLands"                  -- "GreenFields" = offer from the start</code></pre>
+</section>
+
+<!-- ================= 6 ================= -->
+<section>
+  <h2><span class="n">6</span>Admin access &amp; the Admin Panel</h2>
+  <p class="lede">An in-game panel for testing, moderation and live events. Press <b>P</b> to open it.</p>
+
+  <h3>6.1 Whitelist yourself <span class="tag t-script">Script</span></h3>
+  <div class="path">ReplicatedStorage ▸ Shared ▸ Configs ▸ AdminConfig</div>
+<pre><code>AdminConfig.WHITELIST_ACTIVE = not RunService:IsStudio()   -- leave as it is
+AdminConfig.Whitelist = {
+    4176117504,      -- ← remove the template's ID…
+    YOUR_USER_ID,    -- ← …and add yours (and your team's)
+}
+AdminConfig.OPEN_KEYBIND = Enum.KeyCode.P</code></pre>
+  <p><span class="tag t-web">Website</span> Your User ID is the number in your profile's web address: <code>roblox.com/users/<b>123456789</b>/profile</code>. Put one ID per line, each followed by a comma.</p>
+  <div class="warn"><b>Remove the template's ID before you publish.</b> Anyone on the list can ban players, reset their data and shut servers down. In Studio everyone can use the panel; in a live game only the list can, and the server checks it on every command.</div>
+
+  <h3>6.2 Commands</h3>
+  <p>Amounts can be typed the way the game shows them: <code>2.5M</code>, <code>1B</code>, <code>10k</code>. The <b>Player</b> and <b>Give</b> tabs also reach players on other servers or offline, in which case they're applied the next time that player joins.</p>
+  <table>
+    <thead><tr><th style="width:16%">Tab</th><th>Commands</th></tr></thead>
+    <tbody>
+      <tr><td><b>Player</b></td><td>Add or set Cash, add or set Range, set the training dummy level (1–15) and base level (1–15), clear the inventory, reset data. A reset keeps what the player bought with Robux.</td></tr>
+      <tr><td><b>Give</b></td><td>Any animal at a chosen size, any gun, any permanent unlock from 5.3, any trail or aura.</td></tr>
+      <tr><td><b>Mod</b></td><td>Kick, Ban and Unban (bans work only in a live game), Freeze, Unfreeze, Respawn, Kill, Go To, Bring, Spectate, Inspect.</td></tr>
+      <tr><td><b>Me</b></td><td>Your own character: Fly, Noclip, Freecam, Invisible, walk speed, jump height, teleport to an area.</td></tr>
+      <tr><td><b>Server</b></td><td>Announce a message, run a Range Boost, or shut down, on every live server at once. Server Info shows a card about this one.</td></tr>
+      <tr><td><b>Events</b></td><td>Start or end an event on every live server.</td></tr>
+    </tbody>
+  </table>
+  <div class="tip"><b>Testing the far areas.</b> Use <b>Set Range</b> on yourself: 50M reaches Stormpeak Highlands (table 2.2). Changes you make while playing in Studio go to the Studio store only, so they never affect live players' saves.</div>
+</section>
+
+<!-- ================= 7 ================= -->
+<section>
+  <h2><span class="n">7</span>The hunt</h2>
+  <p class="lede">How far a shot reaches, what's out there to shoot, and what it can become.</p>
+  <div class="path">ReplicatedStorage ▸ Shared ▸ Configs ▸ HuntConfig</div>
+  <div class="note"><b>Big numbers.</b> Underscores are just digit separators: <code>1_000_000</code> is one million. You can write numbers with or without them.</div>
+
+  <h3>7.1 Range → distance <span class="tag t-script">Script</span></h3>
+<pre><code>HuntConfig.AREA_RANGE = {
+    GreenFields = 0,
+    WetLands = 50,
+    SandLands = 250,
+    WildWoods = 1_200,
+    ...
+    ["Stormpeak Highlands"] = 50_000_000,
+}
+HuntConfig.MAX_RANGE = 200_000_000   -- reaches the far end of the last area
+HuntConfig.MIN_DISTANCE = 80         -- studs a player with 0 Range can shoot</code></pre>
+  <p>Read each line as <i>"this much Range reaches exactly this area's starting edge"</i>. Between two lines the distance grows evenly, so changing one area's number only affects the stretch on either side of it. Keep the numbers rising in area order, or the game stops with an error.</p>
+
+  <h3>7.2 Where each area ends <span class="tag t-studio">Studio</span></h3>
+  <p>Each area ends at its marker part in <code>Workspace ▸ Functional ▸ AreaEndAt</code>, named after the area key and standing on its far edge. The next area starts where it ends. To make an area longer or shorter, <b>move its marker</b> and rebuild the scenery and its <code>AreaFloors</code> part to match. Only the position along the valley counts. Markers must run in area order; if one is missing or out of order, the game warns and uses a 500-stud placeholder.</p>
+
+  <h3>7.3 Wild animals</h3>
+<pre><code>HuntConfig.ANIMALS_PER_AREA = 12   -- animals each player has in every area
+HuntConfig.WILD_WALK_SPEED = 10    -- studs a second they cross at
+HuntConfig.RESPAWN_DELAY = 1       -- seconds before a replacement sets off</code></pre>
+  <p>Every player has their own animals, so nobody can take someone else's shot. Which animals an area has, and how often each appears, is in <code>Configs ▸ AreasConfig</code>:</p>
+<pre><code>GreenFields = {
+    { Name = "Chicken", Weight = 1 },
+    { Name = "Pipi Avocado", Weight = 0.8 },
+    ...
+    { Name = "Wolf", Weight = 0.2 },
+},</code></pre>
+  <p><code>Weight</code> is relative to the rest of that area: Chicken's 1 against Wolf's 0.2 makes chickens five times as common. Animals walk in and out through the gates in each area's <code>AnimalEntrances</code> (<code>West1</code> to <code>East1</code>, and so on).</p>
+
+  <h3>7.4 The Eternal</h3>
+  <p>Every <code>ETERNAL_INTERVAL = 6 * 60</code> seconds, one random Eternal animal crosses for the <b>whole server</b>, announced to everyone. Whoever shoots it first wins it. It takes <code>ETERNAL_CROSSING_TIME = 45</code> seconds to cross, and the sign at <code>Functional ▸ CountdownPart</code> counts down to the next one. Eternals can also turn up as very rare animals on a player's own list.</p>
+
+  <h3>7.5 Sizes</h3>
+  <p>Every animal won rolls a size from 1 to 100. Each extra step is a coin flip (<code>SCALE_ROLL_BASE_CONTINUE_CHANCE = 0.5</code> in <code>AnimalsConfig</code>), and luck improves those odds. Income goes up in step with size: a size 5 animal earns 5 times a size 1.</p>
+  <table>
+    <thead><tr><th>Label</th><th class="num">Normal</th><th class="num">Big</th><th class="num">Large</th><th class="num">Huge</th><th class="num">Giant</th><th class="num">Colossal</th><th class="num">Titanic</th></tr></thead>
+    <tbody><tr><td>From size</td><td class="num">1</td><td class="num">2</td><td class="num">3</td><td class="num">5</td><td class="num">8</td><td class="num">12</td><td class="num">20</td></tr></tbody>
+  </table>
+  <p>To make luck matter more for size, raise <code>SCALE_ROLL_LUCK_EXPONENT</code> (0.25) a little at a time.</p>
+
+  <h3>7.6 Mutations</h3>
+  <div class="path">Configs ▸ MutationsConfig</div>
+  <table>
+    <thead><tr><th>Mutation</th><th class="num"><code>Chance</code> at ×1 luck</th><th class="num">Income &amp; sell price</th></tr></thead>
+    <tbody>
+      <tr><td>Gold</td><td class="num">30%</td><td class="num">×2</td></tr>
+      <tr><td>Diamond</td><td class="num">20%</td><td class="num">×3</td></tr>
+      <tr><td>Rainbow</td><td class="num">10%</td><td class="num">×5</td></tr>
+    </tbody>
+  </table>
+  <p>So 60% of shots give a mutated animal even without luck. Luck adds up to 5 more points to each (<code>LUCK_BONUS</code>). Lower the <code>Chance</code> values to make mutations rarer; their sum must stay below 1.</p>
+
+  <h3>7.7 The range adjuster</h3>
+  <p>The gear next to the Range number on the HUD lets a player hunt with <b>less</b> than their full Range, to go back to an earlier area (for example, to finish its page in the Animal Index). The choice lasts until they leave. Its settings are in <code>Configs ▸ RangeAdjustConfig</code>.</p>
+
+  <h3>7.8 How it looks</h3>
+  <p>Everything below the <b>Presentation</b> heading in <code>HuntConfig</code> is look and feel: the camera, the bullet's flight, the dice, the egg, the hatch and the reveal. Each block has a comment saying what it does, and none of it changes what a player wins.</p>
+  <ul>
+    <li><code>BULLET_TIME_MAX = 5</code>: the longest a bullet flies, in seconds.</li>
+    <li><code>CLIMB_MAX_TIME = 4</code>: the longest the egg spends growing, in seconds.</li>
+    <li><code>REVEAL_HYPE</code>: the extra show (flash, confetti, cheer) for Legendary animals and rarer.</li>
+  </ul>
+</section>
+
+<!-- ================= 8 ================= -->
+<section>
+  <h2><span class="n">8</span>Guns &amp; luck dice</h2>
+  <p class="lede">A gun never changes how far a player can shoot; that's Range. A gun decides <b>luck</b>.</p>
+  <div class="path">ReplicatedStorage ▸ Shared ▸ Configs ▸ GunsConfig</div>
+
+  <h3>8.1 The dice</h3>
+  <p>Every shot rolls all of the gun's dice, and the numbers are <b>multiplied</b> together. Three dice landing on 2, 5 and 6 give ×60 luck. A better die simply can't roll low:</p>
+  <table>
+    <thead><tr><th>Die</th><th>Faces</th></tr></thead>
+    <tbody>
+      <tr><td><code>Normal</code></td><td>1, 2, 3, 4, 5, 6</td></tr>
+      <tr><td><code>Gold</code></td><td>2, 3, 4, 5, 6</td></tr>
+      <tr><td><code>Rainbow</code></td><td>3, 4, 5, 6</td></tr>
+    </tbody>
+  </table>
+
+  <h3>8.2 The fifteen guns</h3>
+  <p>Bought with Cash at the Gun Shop, strictly in order. Once owned, any gun can be equipped again.</p>
+  <table>
+    <thead><tr><th class="num">#</th><th>Gun</th><th class="num">Price</th><th>Rarity</th><th>Dice</th><th class="num">Best luck</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>Firefly (starter)</td><td class="num">free</td><td>Common</td><td>1 Normal</td><td class="num">×6</td></tr>
+      <tr><td class="num">2</td><td>High Noon</td><td class="num">2.5K</td><td>UnCommon</td><td>1 Gold</td><td class="num">×6</td></tr>
+      <tr><td class="num">3</td><td>Bubblegum</td><td class="num">25K</td><td>Rare</td><td>1 Normal + 1 Gold</td><td class="num">×36</td></tr>
+      <tr><td class="num">4</td><td>Viper</td><td class="num">250K</td><td>Rare</td><td>2 Gold</td><td class="num">×36</td></tr>
+      <tr><td class="num">5</td><td>Hornet</td><td class="num">2.5M</td><td>Epic</td><td>1 Normal + 2 Gold</td><td class="num">×216</td></tr>
+      <tr><td class="num">6</td><td>Tundra</td><td class="num">25M</td><td>Epic</td><td>3 Gold</td><td class="num">×216</td></tr>
+      <tr><td class="num">7</td><td>Clockwork</td><td class="num">250M</td><td>Legendary</td><td>1 Normal + 3 Gold</td><td class="num">×1,296</td></tr>
+      <tr><td class="num">8</td><td>Reef Fang</td><td class="num">2.5B</td><td>Mythic</td><td>3 Gold + 1 Rainbow</td><td class="num">×1,296</td></tr>
+      <tr><td class="num">9</td><td>Glacier</td><td class="num">25B</td><td>Secret</td><td>1 Normal + 3 Gold + 1 Rainbow</td><td class="num">×7,776</td></tr>
+      <tr><td class="num">10</td><td>Red Comet</td><td class="num">250B</td><td>Cosmic</td><td>3 Gold + 2 Rainbow</td><td class="num">×7,776</td></tr>
+      <tr><td class="num">11</td><td>Cherry Blossom</td><td class="num">750B</td><td>Cosmic</td><td>2 Gold + 3 Rainbow</td><td class="num">×7,776</td></tr>
+      <tr><td class="num">12</td><td>Drakefire</td><td class="num">2.25T</td><td>Cosmic</td><td>1 Gold + 4 Rainbow</td><td class="num">×7,776</td></tr>
+      <tr><td class="num">13</td><td>Aurora</td><td class="num">6.75T</td><td>Eternal</td><td>5 Rainbow</td><td class="num">×7,776</td></tr>
+      <tr><td class="num">14</td><td>Solar Lance</td><td class="num">20.25T</td><td>Eternal</td><td>1 Gold + 5 Rainbow</td><td class="num">×46,656</td></tr>
+      <tr><td class="num">15</td><td>Event Horizon</td><td class="num">60.75T</td><td>Eternal</td><td>6 Rainbow</td><td class="num">×46,656</td></tr>
+    </tbody>
+  </table>
+  <p>Change a gun's <code>Price</code> or <code>Dice</code> freely. The shop's price and dice follow the config, and the numbers in the table above are worked out from it.</p>
+  <div class="warn"><b>Don't rename a gun on its own.</b> Its name is also its model's name in <code>Assets ▸ Guns</code> and is stored in players' saves. If you rename one after launch, rename the model too and add <code>["Old Name"] = "New Name"</code> to <code>LegacyNames</code>, so owners keep it.</div>
+</section>
+
+<!-- ================= 9 ================= -->
+<section>
+  <h2><span class="n">9</span>Range, training &amp; rebirths</h2>
+  <p class="lede">Range opens up the map. Most of it comes from the training dummy.</p>
+
+  <h3>9.1 The training dummy <span class="tag t-script">Script</span></h3>
+  <div class="path">Configs ▸ TrainingConfig</div>
+  <table>
+    <thead><tr><th class="num">Level</th><th class="num"><code>UpgradeCost</code></th><th class="num"><code>RangePerSecond</code></th><th class="num">Level</th><th class="num"><code>UpgradeCost</code></th><th class="num"><code>RangePerSecond</code></th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td class="num">—</td><td class="num">2</td><td class="num">9</td><td class="num">20B</td><td class="num">9,900</td></tr>
+      <tr><td class="num">2</td><td class="num">12K</td><td class="num">6</td><td class="num">10</td><td class="num">65B</td><td class="num">16,500</td></tr>
+      <tr><td class="num">3</td><td class="num">100K</td><td class="num">20</td><td class="num">11</td><td class="num">200B</td><td class="num">27,000</td></tr>
+      <tr><td class="num">4</td><td class="num">600K</td><td class="num">60</td><td class="num">12</td><td class="num">600B</td><td class="num">42,000</td></tr>
+      <tr><td class="num">5</td><td class="num">6M</td><td class="num">200</td><td class="num">13</td><td class="num">2T</td><td class="num">65,000</td></tr>
+      <tr><td class="num">6</td><td class="num">100M</td><td class="num">700</td><td class="num">14</td><td class="num">6T</td><td class="num">98,000</td></tr>
+      <tr><td class="num">7</td><td class="num">1.6B</td><td class="num">2,500</td><td class="num">15</td><td class="num">18T</td><td class="num">150,000</td></tr>
+      <tr><td class="num">8</td><td class="num">6B</td><td class="num">5,000</td><td class="num"></td><td class="num"></td><td class="num"></td></tr>
+    </tbody>
+  </table>
+  <p>Each level has its own model in <code>Assets ▸ BaseModels ▸ TrainingDummies</code>, named after its number, so if you add levels, raise <code>MAX_LEVEL</code> and add models too. <code>ShotsPerSecond</code> is only how fast the player is seen shooting; it doesn't change the gain.</p>
+  <p>The base rate is multiplied by the Range Pass tier, the <code>Range2x</code> unlock, the equipped trail and aura, the rebirth multiplier and any running boosts. The on-screen <b>×2</b> button doubles it for 5 seconds; its settings are the <code>X2Boost</code> block of the same file.</p>
+
+  <h3>9.2 Trails and auras</h3>
+  <p><code>Configs ▸ TrailsConfig</code> and <code>Configs ▸ AurasConfig</code>: each item has a <code>CashCost</code> and a <code>Multiplier</code> on training Range. The two multipliers stack.</p>
+  <table>
+    <thead><tr><th>Trail</th><th class="num">Cost</th><th class="num">×Range</th><th>Aura</th><th class="num">Cost</th><th class="num">×Range</th></tr></thead>
+    <tbody>
+      <tr><td>Green</td><td class="num">8K</td><td class="num">1.5</td><td>Purple</td><td class="num">30K</td><td class="num">1.2</td></tr>
+      <tr><td>Blue</td><td class="num">1M</td><td class="num">2</td><td>Red</td><td class="num">4M</td><td class="num">1.5</td></tr>
+      <tr><td>Purple</td><td class="num">40M</td><td class="num">3</td><td>Yellow</td><td class="num">150M</td><td class="num">2</td></tr>
+      <tr><td>Red</td><td class="num">1B</td><td class="num">4</td><td>Green</td><td class="num">3B</td><td class="num">3</td></tr>
+      <tr><td>Yellow</td><td class="num">10B</td><td class="num">5</td><td>Blue</td><td class="num">30B</td><td class="num">4</td></tr>
+    </tbody>
+  </table>
+  <div class="note"><b>The shop cards have their own label.</b> Each card's "x… Range Boost" text is typed in by hand in <code>StarterGui ▸ Main ▸ Frames ▸ Aura/Trail</code>. If you change a <code>Multiplier</code>, update that text as well. The price updates by itself.</div>
+
+  <h3>9.3 Rebirths</h3>
+  <div class="path">Configs ▸ RebirthConfig</div>
+  <p>A rebirth resets the player's <b>Range</b> to 0 and gives a permanent training multiplier. Cash, animals, guns, upgrades and cosmetics are kept.</p>
+  <table>
+    <thead><tr><th>Rebirth</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">4</th><th class="num">5</th><th class="num">6</th><th class="num">7</th><th class="num">8</th><th class="num">9</th><th class="num">10</th></tr></thead>
+    <tbody>
+      <tr><td><code>RangeRequired</code></td><td class="num">100K</td><td class="num">500K</td><td class="num">2.5M</td><td class="num">10M</td><td class="num">50M</td><td class="num">250M</td><td class="num">1B</td><td class="num">5B</td><td class="num">20B</td><td class="num">50B</td></tr>
+      <tr><td><code>Multiplier</code></td><td class="num">×1.5</td><td class="num">×2</td><td class="num">×2.5</td><td class="num">×3</td><td class="num">×4</td><td class="num">×5</td><td class="num">×6</td><td class="num">×8</td><td class="num">×10</td><td class="num">×12</td></tr>
+    </tbody>
+  </table>
+  <p>Range keeps counting past the 200M that reaches the end of the valley, which is what the later rebirths are for.</p>
+
+  <h3>9.4 Flappy Bird</h3>
+  <p>While training, players can open a Flappy Bird minigame. Each pipe passed pays <code>SecondsOfRangePerPipe = 3</code> seconds of their training rate, and never less than 5 Range (<code>Configs ▸ MiniGamesConfig</code>).</p>
+</section>
+
+<!-- ================= 10 ================= -->
+<section>
+  <h2><span class="n">10</span>Animals &amp; the economy</h2>
+  <p class="lede">Animals pay the Cash that buys everything else.</p>
+
+  <h3>10.1 Animals <span class="tag t-script">Script</span></h3>
+  <div class="path">Configs ▸ AnimalsConfig</div>
+<pre><code>Chicken = {
+    MoneyPerSecond = 10,        -- Cash per second at size 1
+    Rarity = "Common",
+    BaseScale = 0.2790,         -- model size at size 1
+    Image = "rbxassetid://…",   -- icon in the inventory and the Index
+    ...                         -- plus the icons of its mutated versions
+},</code></pre>
+  <p>72 animals, 6 per area. Rarities, weakest first: Common, UnCommon, Rare, Epic, Legendary, Mythic, Secret, Cosmic, Eternal. Spell them exactly like this. Rarity only sets the colour and the reveal; how often an animal appears is its <code>Weight</code> (7.3).</p>
+
+  <h3>10.2 Income</h3>
+  <p>An animal in the pen earns <b><code>MoneyPerSecond</code> × size × mutation</b>, paid every second. On top of that:</p>
+  <ul>
+    <li><code>Money2x</code>, the timed Money boosts and Golden Hour (11.4) each multiply it.</li>
+    <li><b>Friend boost</b> (<code>FriendBoostConfig</code>): each friend in the server adds <code>PercentPerFriend = 10</code>%.</li>
+    <li><b>Offline earnings</b> (<code>OfflineEarningsConfig</code>): the pen keeps earning while the player is away, at full rate, for up to 6 hours. Absences under a minute pay nothing.</li>
+    <li><b>Animal Index</b> (<code>IndexConfig</code>): the first time a player gets each animal, they can claim 150 × its <code>MoneyPerSecond</code> in Cash and 1 × in Range.</li>
+  </ul>
+
+  <h3>10.3 Base upgrades</h3>
+  <div class="path">Configs ▸ BaseUpgradesConfig</div>
+  <table>
+    <thead><tr><th>Level</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">4</th><th class="num">5</th><th class="num">6</th><th class="num">7</th><th class="num">8</th><th class="num">9</th><th class="num">10</th><th class="num">11</th><th class="num">12</th><th class="num">13</th><th class="num">14</th><th class="num">15</th></tr></thead>
+    <tbody>
+      <tr><td>Cost</td><td class="num">—</td><td class="num">12K</td><td class="num">50K</td><td class="num">150K</td><td class="num">400K</td><td class="num">1M</td><td class="num">2.5M</td><td class="num">6M</td><td class="num">15M</td><td class="num">50M</td><td class="num">150M</td><td class="num">400M</td><td class="num">1.2B</td><td class="num">4B</td><td class="num">12B</td></tr>
+      <tr><td>Slots</td><td class="num">5</td><td class="num">8</td><td class="num">9</td><td class="num">10</td><td class="num">11</td><td class="num">13</td><td class="num">14</td><td class="num">15</td><td class="num">16</td><td class="num">17</td><td class="num">18</td><td class="num">19</td><td class="num">20</td><td class="num">22</td><td class="num">24</td></tr>
+    </tbody>
+  </table>
+  <p>Each level uses the matching <code>PlotLevel&lt;n&gt;</code> model, so if you add levels, add models too.</p>
+
+  <h3>10.4 Selling, packs, fusing &amp; riding</h3>
+  <ul>
+    <li><b>Selling</b> (<code>SellConfig</code>): an animal sells for 60 seconds of its income. A player can carry <code>MAX_ANIMALS = 100</code> animals (<code>InventoryConfig</code>); beyond that they must sell or place some before hunting again.</li>
+    <li><b>Packs</b> (<code>PacksConfig</code>): each pays <code>Minutes</code> of the buyer's own income or training rate, and never less than <code>Minimum</code>, so every pack stays worth buying late in the game.</li>
+    <li><b>Fuse</b> (<code>FuseConfig</code>): three animals of the same kind become one, weighing their average times a roll between half and double. It keeps the rarest mutation of the three.</li>
+    <li><b>Riding</b> (<code>MountConfig</code>): players can ride any animal by pressing <code>R</code>. The <code>MountPoint</code> attachment in the animal's model marks where the rider sits.</li>
+    <li><b>Gifting</b> (<code>GiftConfig</code>): players can give a held animal to someone nearby, who has 10 seconds to accept.</li>
+  </ul>
+</section>
+
+<!-- ================= 11 ================= -->
+<section>
+  <h2><span class="n">11</span>Rewards &amp; events</h2>
+  <p class="lede">The retention features. All of their rewards use the same set of reward types.</p>
+
+  <h3>11.1 Reward types</h3>
+  <table>
+    <thead><tr><th>Type</th><th>Fields</th><th>Pays</th></tr></thead>
+    <tbody>
+      <tr><td><code>CashMinutes</code> / <code>RangeMinutes</code></td><td><code>Minutes</code>, <code>Amount</code></td><td>That many minutes of the player's own income or training rate, and never less than <code>Amount</code>.</td></tr>
+      <tr><td><code>AreaPet</code></td><td><code>RareOdds</code> (optional)</td><td>A random animal from the furthest area the player has won one in. <code>RareOdds = 3</code> triples the chance of the two rarest. Never an Eternal.</td></tr>
+      <tr><td><code>Cash</code> / <code>Range</code></td><td><code>Amount</code></td><td>A fixed amount.</td></tr>
+      <tr><td><code>Pet</code></td><td><code>Name</code>, <code>Scale</code> (optional)</td><td>A specific animal.</td></tr>
+      <tr><td><code>MoneyBoost</code> / <code>RangeBoost</code></td><td><code>DurationMinutes</code>, <code>Multiplier</code></td><td>Multiplied income or training Range for that long (×2 if left out).</td></tr>
+    </tbody>
+  </table>
+  <div class="tip"><b>Prefer the scaling types.</b> Playtime and free-gift rewards start over every time a player joins a server, so a fixed late-game animal would be a free skip for anyone who rejoins.</div>
+
+  <h3>11.2 Where each reward list lives</h3>
+  <table>
+    <thead><tr><th>Feature</th><th>Config</th><th>Key settings</th></tr></thead>
+    <tbody>
+      <tr><td>Daily rewards (7-day streak)</td><td><code>DailyRewardsConfig</code></td><td><code>Rewards[1..7]</code>. 24 hours between claims; after 48 hours without one, the streak restarts at day 1.</td></tr>
+      <tr><td>Playtime rewards</td><td><code>PlaytimeRewardsConfig</code></td><td>Tiers at 5, 10, 15, 20, 30, 45, 60 and 90 minutes in the current server. Keep them in ascending order.</td></tr>
+      <tr><td>Free gift spins</td><td><code>FreeGiftsConfig</code></td><td>Three wheels, ready every 5, 15 and 60 minutes of play. Each prize has a <code>Weight</code>.</td></tr>
+      <tr><td>Leave reward</td><td><code>LeaveRewardConfig</code></td><td>Offered when a player opens the Roblox menu and closes it again. 10 minutes of Cash plus a 5-minute ×2 Money boost, once per session.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>11.3 Weights, not percentages</h3>
+  <p>A prize's real chance is its <code>Weight</code> divided by the total of all weights in that wheel. Two prizes at 32 and one at 16 are 40%, 40% and 20%. The panel shows players these chances.</p>
+
+  <h3>11.4 Events</h3>
+  <p>A random event starts every 10 minutes and lasts 3 (<code>Configs ▸ Events ▸ EventsConfig</code>). Admins can start one at any time (6.2).</p>
+  <ul>
+    <li><b>UFO</b>: UFOs fly over <code>Functional ▸ EventAreas ▸ UFO</code> and abduct players, giving each 60 seconds' worth of training Range (<code>UFOEventConfig</code>).</li>
+    <li><b>Golden Hour</b>: the sky turns gold and every animal earns ×2 Cash (<code>GoldenHourEventConfig</code>).</li>
+  </ul>
+</section>
+
+<!-- ================= 12 ================= -->
+<section>
+  <h2><span class="n">12</span>Adding new content</h2>
+  <p class="lede">Everything is looked up <b>by name</b>. Almost every mistake here is a spelling mismatch, so copy and paste names rather than retyping them.</p>
+
+  <h3>12.1 A new animal</h3>
+  <p>Example: a <b>Fox</b> in GreenFields.</p>
+  <ol>
+    <li><span class="tag t-studio">Studio</span> Put a rigged Model named exactly <code>Fox</code> in <code>Assets ▸ Animals</code> (start by duplicating an animal of a similar shape). Keep its <code>MountPoint</code> attachment, moved to where a rider should sit.</li>
+    <li><span class="tag t-studio">Studio</span> Put its egg in <code>Assets ▸ Eggs</code>, named <code>Fox Egg</code>.</li>
+    <li><span class="tag t-studio">Studio</span> Add recoloured copies of both to <code>Assets ▸ MutationModels</code>: <code>Fox</code> in <code>Animals ▸ Gold</code>, <code>Diamond</code> and <code>Rainbow</code>, and <code>Fox Egg</code> in the same three folders under <code>Eggs</code>. Compare with an existing animal: Rainbow models carry extra tags and attributes that make them cycle colours.</li>
+    <li><span class="tag t-script">Script</span> <code>AnimalsConfig</code>: copy an existing animal's whole entry, rename it <code>Fox</code>, and change its values and images.</li>
+    <li><span class="tag t-script">Script</span> <code>AreasConfig</code>: add <code>{ Name = "Fox", Weight = 0.3 },</code> to <code>Areas.GreenFields</code>, keeping the list weakest first.</li>
+    <li><span class="tag t-script">Script</span> <code>AnimationsConfig</code>: publish a walk cycle (chapter 3) and add <code>FoxWalk = "rbxassetid://…",</code></li>
+  </ol>
+  <p>Try a few values of <code>BaseScale</code> with the admin <b>Grant Animal</b> command until it looks right next to the others. The Animal Index, rewards, selling, fusing, gifting and admin menus pick it up from the configs.</p>
+
+  <h3>12.2 A new gun</h3>
+  <ol>
+    <li><span class="tag t-studio">Studio</span> Duplicate a gun in <code>Assets ▸ Guns</code>, rename it, and restyle it. Keep its PrimaryPart and the attachment named <code>Muzzle</code>, where the bullet leaves.</li>
+    <li><span class="tag t-script">Script</span> <code>GunsConfig.Guns</code>: add an entry with the next <code>Order</code>. There can be no gaps.
+<pre><code>["Starfall"] = { Scoped = true, Order = 16, Price = 180_000_000_000_000, Rarity = "Eternal",
+    Dice = { "Rainbow", "Rainbow", "Rainbow", "Rainbow", "Rainbow", "Rainbow" },
+    Image = "", Animations = "Rifle" },</code></pre></li>
+  </ol>
+  <p><code>Animations</code> is how it's held: <code>Pistol</code>, <code>Rifle</code>, <code>Shotgun</code> or <code>MiniGun</code>. With <code>Image</code> left empty, the shop shows the 3D model. <code>Scoped = true</code> aims through the scope; leave it out for a plain crosshair.</p>
+
+  <h3>12.3 A new trail</h3>
+  <ol>
+    <li><span class="tag t-studio">Studio</span> Duplicate a folder in <code>Assets ▸ Trails</code> and rename it with the new id (e.g. <code>Orange</code>). Inside, keep the names <code>Attachment0</code>, <code>Attachment1</code> and <code>TrailEffect</code>.</li>
+    <li><span class="tag t-script">Script</span> <code>TrailsConfig.Items</code>: <code>Orange = { Name = "Orange Trail", CashCost = 50_000_000_000, Multiplier = 6 },</code></li>
+    <li><span class="tag t-studio">Studio</span> In <code>StarterGui ▸ Main ▸ Frames ▸ Aura/Trail ▸ Trails</code>, duplicate a card, name it <code>Orange</code> and update its text.</li>
+    <li><span class="tag t-script">Script</span> Add a product for it under <code>GamePasses.Trails</code> in <code>MonetizationConfig</code>.</li>
+  </ol>
+
+  <h3>12.4 A new aura</h3>
+  <p>The same steps as a trail, using <code>Assets ▸ Auras</code>, <code>AurasConfig</code>, the <code>Auras</code> cards and <code>GamePasses.Auras</code>. Always duplicate a whole existing aura and change only its colours and texture.</p>
+
+  <h3>12.5 A new area</h3>
+  <p>This is a bigger job, mostly world-building. Areas run in a line, so a new one goes <b>past</b> the current last area:</p>
+  <ol>
+    <li><span class="tag t-studio">Studio</span> Build the area as a folder in <code>Workspace ▸ Map ▸ Areas</code>, continuing the valley. Copy an existing area's <code>AnimalEntrances</code> into it. Each gate has an <code>Exit</code> attribute, the exact ground position animals walk from, so update that on every gate after moving it.</li>
+    <li><span class="tag t-studio">Studio</span> In <code>Functional</code>, add a marker to <code>AreaEndAt</code> on its far edge (7.2) and a floor part to <code>AreaFloors</code>, both named after the new area key. Duplicate existing ones.</li>
+    <li><span class="tag t-script">Script</span> <code>AreasConfig</code>: add the key to the end of <code>AreaOrder</code>, and its animals to <code>Areas</code> (12.1).</li>
+    <li><span class="tag t-script">Script</span> <code>HuntConfig.AREA_RANGE</code>: give it more Range than the area before it, and keep <code>MAX_RANGE</code> above that.</li>
+    <li><span class="tag t-studio">Studio</span> In <code>StarterGui ▸ HuntGui ▸ AreaBanners</code>, duplicate a banner and rename it to the area key. The gradient in its <code>AreaName</code> label is the area's colour everywhere.</li>
+    <li><span class="tag t-studio">Studio</span> Duplicate a button in <code>StarterGui ▸ Main ▸ Frames ▸ AnimalIndex ▸ Biomes ▸ BiomesList ▸ ScrollingFrame</code>, and add a line for it to <code>IndexConfig.BiomeButtonToArea</code>.</li>
+  </ol>
+</section>
+
+<!-- ================= 13 ================= -->
+<section>
+  <h2><span class="n">13</span>Tutorial, leaderboard &amp; analytics</h2>
+
+  <h3>13.1 Tutorial</h3>
+  <div class="path">Configs ▸ TutorialConfig</div>
+  <p>New players are guided through 7 steps: <b>Hunt → PlacePet → Train → Leave → BuyGun → BuyTrail → DailyReward</b>. Before each shop step the game gives the player the Cash for it, so no one gets stuck.</p>
+  <ul>
+    <li><code>Text</code> and <code>Hints</code>: the banner's title and the smaller line under it. Rewrite freely.</li>
+    <li><code>IndicatorLabel</code>: the label under the arrow in the world.</li>
+    <li><code>CloseText</code>: shown when a shop step is done but the window is still open.</li>
+  </ul>
+  <p>Reordering or removing steps needs code changes. To see the tutorial again yourself, change the Studio store name (1.4).</p>
+
+  <h3>13.2 Global leaderboard</h3>
+  <p>The board at <code>Workspace ▸ Functional ▸ LeaderBoards ▸ Cash</code> ranks players across all servers. In <code>Configs ▸ LeaderboardConfig</code>: <code>TopCount = 50</code> rows (100 at most), and the board refreshes every <code>DisplayRefreshInterval = 60</code> seconds. In a new game it starts empty and fills after a minute or two.</p>
+
+  <h3>13.3 Funnels (Creator Hub analytics)</h3>
+  <p>Two funnels are recorded with no setup. They appear on the Creator Dashboard under your game's <b>Analytics ▸ Funnels</b> once players arrive:</p>
+  <table>
+    <thead><tr><th>Funnel</th><th>Steps</th><th>Use it to…</th></tr></thead>
+    <tbody>
+      <tr><td><b>Onboarding</b></td><td>Reaching the tutorial, then one step per tutorial section.</td><td>See which tutorial step new players quit at.</td></tr>
+      <tr><td><b>AnimalShotByArea</b></td><td>One step per area, recorded when a player shoots an animal there.</td><td>See which area is the real wall. The fix is usually the Range needed for the next one (7.1).</td></tr>
+    </tbody>
+  </table>
+
+  <h3>13.4 Settings, sounds &amp; look</h3>
+  <ul>
+    <li>The in-game <b>Settings</b> window has a sound-effects slider and toggles for hiding your own or other players' animals. <b>Tab</b> hides the HUD (<code>HideGuiConfig</code>).</li>
+    <li>You can swap the <code>SoundId</code> of any Sound in <code>SoundService ▸ SFX</code> without touching code; just keep its name.</li>
+    <li>Rarity colours come from the gradients in <code>Assets ▸ Gradients</code>.</li>
+    <li>The loading screen's look is <code>ReplicatedFirst ▸ IntroScreen</code>. Put your own game's name and art there.</li>
+  </ul>
+</section>
+
+<!-- ================= 14 ================= -->
+<section>
+  <h2><span class="n">14</span>Pre-launch checklist</h2>
+  <p class="lede">Go through every item before you make the game public.</p>
+  <ul class="checklist">
+    <li>The place is saved under <b>your group</b>, API services are on, and the maximum players is <b>5</b> (chapter 1).</li>
+    <li>The live store in <code>Server ▸ Data</code> has its final name, and nobody will rename it again (1.4).</li>
+    <li>All <b>72</b> animations are published under your group and their IDs pasted into <code>AnimationsConfig</code>, shared ones included. Guns are held and kick, animals walk, riders sit (chapter 3).</li>
+    <li>Every sound you rely on plays in the published game, not just in Studio.</li>
+    <li><code>GroupRewardsConfig.GroupId</code> is your group, and you're happy with the reward amount (chapter 4).</li>
+    <li>All <b>48</b> IDs in <code>MonetizationConfig</code> are Developer Products from your game, and the Output shows no "placeholder ProductId" warnings. Test one of each kind: a permanent unlock, a pack, a boost, the daily deal and a gift (chapter 5).</li>
+    <li>The template's User ID is <b>removed</b> from <code>AdminConfig.Whitelist</code> and yours is added. A friend who isn't on the list can't open the panel in the live game (chapter 6).</li>
+    <li>If you changed <code>AREA_RANGE</code> or moved a marker, you hunted at a few values with the admin <b>Set Range</b>, and each area opens where you expect (chapter 7).</li>
+    <li>If you changed trail or aura multipliers, their shop cards say the new number (9.2).</li>
+    <li>The loading screen shows your game's name and art.</li>
+    <li>You played through the whole tutorial with a fresh profile (change the Studio store name).</li>
+    <li>With a second player, you checked gifting, that you see each other's guns and animals, and that only one of you can win the Eternal.</li>
+  </ul>
+  <div class="tip"><b>After launch.</b> Check the Onboarding funnel after the first few hundred players. If a large share quit at one step, work on that step first.</div>
+</section>
+
+<!-- ================= A ================= -->
+<section>
+  <h2><span class="n">A</span>Appendix: editing with Rojo</h2>
+  <p class="lede">Optional, for developers who prefer VS Code and Git. The <code>src</code> folder syncs into Studio with <b>Rojo</b>:</p>
+  <table>
+    <thead><tr><th>Folder</th><th>Syncs to</th></tr></thead>
+    <tbody>
+      <tr><td><code>src/shared</code></td><td><code>ReplicatedStorage ▸ Shared</code> (the <code>Assets</code> folder stays in the place file)</td></tr>
+      <tr><td><code>src/server</code></td><td><code>ServerScriptService ▸ Server</code></td></tr>
+      <tr><td><code>src/client</code></td><td><code>StarterPlayer ▸ StarterPlayerScripts ▸ Client</code></td></tr>
+      <tr><td><code>src/first</code></td><td><code>ReplicatedFirst ▸ Intro</code> (the loading screen, with its own copy of <code>IntroConfig</code>)</td></tr>
+    </tbody>
+  </table>
+  <ol>
+    <li>Install Rojo 7.7. With <b>Aftman</b>, running <code>aftman install</code> in the project folder installs the right version from <code>aftman.toml</code>.</li>
+    <li>Install the Rojo plugin in Studio.</li>
+    <li>In the project folder, run <code>rojo serve</code>. In Studio, open the Rojo plugin and press <b>Connect</b>.</li>
+    <li>From now on, edit the scripts in the files, not in Studio: Rojo overwrites Studio's copy.</li>
+  </ol>
+  <div class="tip"><b>Adding animations later.</b> <code>tools/PrepAnimations.luau</code> copies every animation listed in <code>AnimationsConfig</code> that isn't in <code>AnimationsToReupload</code> yet into that folder. How to run it is in the comment at its top.</div>
+  <div class="warn"><b>Rojo only manages scripts.</b> UI, models, the <code>Assets</code> templates and world parts exist only in the place file. Always save the place in Studio as well, or Studio-side changes are lost.</div>
+</section>
+
+</body>
+</html>

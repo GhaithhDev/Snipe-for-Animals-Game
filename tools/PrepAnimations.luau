@@ -3,7 +3,8 @@
 
 	Edit-mode tool, not synced by Rojo. Copies every AnimationsConfig entry that
 	has no KeyframeSequence yet into Shared.Assets.AnimationsToReupload, so
-	whoever takes over the template can republish it. Animal clips
+	whoever takes over the template can republish it. A clip already in any of
+	its subfolders counts, so running it again adds nothing twice. Animal clips
 	(<Animal>Walk/Run/Sleep/Wakeup) go to Animations, player clips to Others.
 	Roblox-owned ids play in any game, so they're skipped.
 
@@ -43,7 +44,7 @@ function module.PrepAnimations()
 
 	local added, skipped, failed = {}, {}, {}
 	for animationName, animationId in AnimationsConfig do
-		if animationsFolder:FindFirstChild(animationName) or othersFolder:FindFirstChild(animationName) then continue end
+		if reuploadFolder:FindFirstChild(animationName, true) then continue end
 		if IsRobloxOwned(animationId) then
 			table.insert(skipped, animationName)
 			continue

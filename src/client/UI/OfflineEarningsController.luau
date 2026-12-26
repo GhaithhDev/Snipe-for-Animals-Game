@@ -35,6 +35,7 @@ local TextTemplate = require(ReplicatedStorage.Shared.Packages.TextTemplate)
 local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
 
 --//Modules
+local IntroGate = require(script.Parent.IntroGate)
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 local UIRef = require(script.Parent.UIRef)
 
@@ -123,7 +124,7 @@ local function showIfEarned()
 	fillStatus(status)
 	pending = true
 
-	while popupController.IsBlocked() or anotherPopupIsOpen() do
+	while not IntroGate.IsSettled() or popupController.IsBlocked() or anotherPopupIsOpen() do
 		task.wait(OfflineEarningsConfig.POPUP_RETRY_INTERVAL)
 	end
 	popupController.Open(frame)

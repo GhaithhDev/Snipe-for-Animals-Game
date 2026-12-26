@@ -10,6 +10,8 @@
 	  FollowBullet  behind and above the flying bullet, every frame, easing the
 	                field of view toward SetFovTarget's (speed feel, slow-mo)
 	  FrameOn       eases to a fixed framing of a point and drifts there (the
+	                hit, and the egg dropping)
+	  FillFrame     holds something growing at a set share of the screen (the
 	                egg's climb and hatch)
 	  RevealPull    from close on the egg's spot, pull out to the animal, drift
 	  Restore       back to following the player's character
@@ -36,6 +38,27 @@ local HuntCamera = {}
 local DRIVE_STEP = "HuntCamera"
 
 export type Shot = (elapsed: number, deltaTime: number) -> CFrame
+
+-- What FillFrame frames, in studs as seen by the camera. The caller changes it
+-- as the subject grows.
+export type Framed = {
+	Center: Vector3,
+	Height: number,
+	Width: number, -- across the view
+	Depth: number, -- along the view
+	Push: number, -- how much closer to stand, as a fraction of the distance
+}
+
+-- How FillFrame frames it; HuntConfig.EGG_FRAMING explains each value.
+export type FramingStyle = {
+	Height: number,
+	Growth: number,
+	Width: number,
+	Clearance: number,
+	Slope: number,
+	FollowRate: number,
+	MaxLag: number,
+}
 
 local driving = false
 -- What the field of view was before the hunt touched it, for Punch to
@@ -160,8 +183,8 @@ function HuntCamera.Framing(center: Vector3, size: number, facing: Vector3, dist
 end
 
 -- Eases from wherever the camera is to looking at `getTarget()` from
--- `getEye()` over `time` (both re-read every frame, so a growing egg stays
--- framed), then keeps drifting there until the next Drive.
+-- `getEye()` over `time` (both re-read every frame), then keeps drifting there
+-- until the next Drive.
 function HuntCamera.FrameOn(getEye: () -> Vector3, getTarget: () -> Vector3, time: number)
 	local from = Workspace.CurrentCamera.CFrame
 	HuntCamera.Drive(function(elapsed)
@@ -174,6 +197,53 @@ function HuntCamera.FrameOn(getEye: () -> Vector3, getTarget: () -> Vector3, tim
 				HuntConfig.REVEAL_DRIFT_DISTANCE,
 				HuntConfig.REVEAL_DRIFT_ANGLE
 			)
+	end)
+end
+
+-- `model`'s size as seen from `facing` (flat, from the model toward the
+-- camera), for FillFrame.
+function HuntCamera.Measure(model: Model, center: Vector3, facing: Vector3): Framed
+	local _, bounds = model:GetBoundingBox()
+	local pivot = model:GetPivot()
+	local function Across(direction: Vector3): number
+		return pivot:VectorToObjectSpace(direction):Abs():Dot(bounds)
+	end
+	return {
+		Center = center,
+		Height = bounds.Y,
+		Width = Across(facing:Cross(Vector3.yAxis)),
+		Depth = Across(facing),
+		Push = 0,
+	}
+end
+
+-- How far away `framed` fills its share of the screen.
+local function FillDistance(framed: Framed, startHeight: number, style: FramingStyle): number
+	local camera = Workspace.CurrentCamera
+	local viewport = camera.ViewportSize
+	local aspect = math.max(viewport.X / math.max(viewport.Y, 1), 0.1)
+	local screenHeight = 2 * math.tan(math.rad(camera.FieldOfView) / 2) -- studs in view per stud away
+	local growth = math.clamp(1 - startHeight / framed.Height, 0, 1)
+	local byHeight = framed.Height / ((style.Height + growth * style.Growth) * screenHeight)
+	local byWidth = framed.Width / (style.Width * aspect * screenHeight)
+	local byDepth = framed.Depth / 2 * style.Clearance
+	return math.max(byHeight, byWidth, byDepth) * (1 - framed.Push)
+end
+
+-- Eases from wherever the camera is, over `time`, to looking at `framed` from
+-- `facing` with it filling its share of the screen. `framed` is re-read every
+-- frame and followed as it changes, until the next Drive.
+function HuntCamera.FillFrame(framed: Framed, facing: Vector3, style: FramingStyle, time: number)
+	local from = Workspace.CurrentCamera.CFrame
+	local startHeight = framed.Height
+	local distance = FillDistance(framed, startHeight, style)
+	HuntCamera.Drive(function(elapsed, deltaTime)
+		local goal = FillDistance(framed, startHeight, style)
+		local follow = 1 - math.exp(-style.FollowRate * deltaTime)
+		distance = math.max(distance + (goal - distance) * follow, goal / style.MaxLag)
+		local eye = HuntCamera.Framing(framed.Center, distance, facing, 1, style.Slope)
+		local alpha = Ease(elapsed / time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		return from:Lerp(CFrame.lookAt(eye, framed.Center), alpha)
 	end)
 end
 
